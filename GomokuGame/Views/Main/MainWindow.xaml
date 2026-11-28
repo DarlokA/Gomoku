@@ -4,6 +4,7 @@
         xmlns:vm="clr-namespace:GomokuGame.ViewModels"
         xmlns:conv="clr-namespace:GomokuGame.Converters"
         Title="Крестики-нолики 5 в ряд"
+        Icon="/GomokuGame;component/Assets/window-icon.png"
         SizeToContent="WidthAndHeight"
         ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen">

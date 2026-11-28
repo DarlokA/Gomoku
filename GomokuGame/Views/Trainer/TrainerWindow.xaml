@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:GomokuGame.Converters"
         Title="Обучение / Трейнер"
+        Icon="/GomokuGame;component/Assets/window-icon.png"
         Width="680" Height="660"
         MinWidth="600" MinHeight="540"
         WindowStartupLocation="CenterOwner"

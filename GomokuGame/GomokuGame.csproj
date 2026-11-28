@@ -9,10 +9,17 @@
     <BaseOutputPath></BaseOutputPath>
     <StartupObject></StartupObject>
     <Platforms>x64</Platforms>
+    <ApplicationIcon>Assets\gomoku-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <Page Include="App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\gomoku-icon.png" />
+    <Resource Include="Assets\gomoku-icon.ico" />
+    <Resource Include="Assets\window-icon.png" />
   </ItemGroup>
 
 
