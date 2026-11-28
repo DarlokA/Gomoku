@@ -2,6 +2,7 @@ using GomokuGame.Models;
 using GomokuGame.Services;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -165,9 +166,65 @@ namespace GomokuGame.ViewModels
         private string _fileB = "network";
         public string FileB { get => _fileB; set { if (SetProperty(ref _fileB, value)) UpdatePreview(); } }
 
+        // --- Дополнительные параметры ---
+        // Пустая топология = тренер использует свой default (TopologyParser.DefaultValue).
+        private string _topology = "";
+        public string Topology
+        {
+            get => _topology;
+            set
+            {
+                if (SetProperty(ref _topology, value))
+                {
+                    OnPropertyChanged(nameof(IsTopologyDefault));
+                    UpdatePreview();
+                }
+            }
+        }
+
+        /// <summary>Топология не задана — будет использовано значение по умолчанию тренера.</summary>
+        public bool IsTopologyDefault => string.IsNullOrWhiteSpace(_topology);
+
+        // Путь к зеркалу вывода консоли (consolelog:) — работает со всеми командами.
+        private string _consoleLogPath = "";
+        public string ConsoleLogPath
+        {
+            get => _consoleLogPath;
+            set { if (SetProperty(ref _consoleLogPath, value)) UpdatePreview(); }
+        }
+
         // --- Превью команды и лог ---
         private string _commandPreview = "";
         public string CommandPreview { get => _commandPreview; private set => SetProperty(ref _commandPreview, value); }
+
+        /// <summary>
+        /// Редактируемая командная строка. Биндится с LostFocus (коммит).
+        /// При изменении полей UI (через UpdatePreview) также обновляется программно —
+        /// парсинг при этом блокируется флагом _isApplyingParsedCommand.
+        /// </summary>
+        private string _commandLineText = "";
+        public string CommandLineText
+        {
+            get => _commandLineText;
+            set
+            {
+                if (SetProperty(ref _commandLineText, value))
+                {
+                    // Рекурсия запрещена: ParseCommandLine → сеттеры → UpdatePreview →
+                    // программное write в это же свойство.
+                    if (!_isApplyingParsedCommand)
+                        ParseCommandLine(value);
+
+                    SaveCommandToSettings();
+                }
+            }
+        }
+
+        /// <summary>Применить командную строку из текстового поля (коммит по кнопке или Enter).</summary>
+        public ICommand ApplyCommandLineCommand { get; }
+
+        // Флаг для защиты от рекурсии парсинга
+        private bool _isApplyingParsedCommand = false;
 
         private readonly StringBuilder _logBuilder = new();
         private string _logText = "";
@@ -190,6 +247,8 @@ namespace GomokuGame.ViewModels
         public bool CanStop => IsRunning;
 
         public ICommand BrowseExeCommand { get; }
+        public ICommand BrowseConsoleLogCommand { get; }
+        public ICommand ResetTopologyCommand { get; }
         public ICommand StartCommand { get; }
         public ICommand StopCommand { get; }
         public ICommand ClearLogCommand { get; }
@@ -206,6 +265,9 @@ namespace GomokuGame.ViewModels
                 _settings.TrainerExePath = TryGuessTrainerPath();
 
             BrowseExeCommand = new RelayCommand(BrowseExe);
+            BrowseConsoleLogCommand = new RelayCommand(BrowseConsoleLog);
+            ResetTopologyCommand = new RelayCommand(() => Topology = "");
+            ApplyCommandLineCommand = new RelayCommand(ApplyCommandLine);
             StartCommand = new RelayCommand(Start, () => CanStart);
             StopCommand = new RelayCommand(Stop, () => CanStop);
             ClearLogCommand = new RelayCommand(() => { _logBuilder.Clear(); LogText = ""; });
@@ -214,7 +276,205 @@ namespace GomokuGame.ViewModels
             _runner.Exited += OnRunnerExited;
             _runner.ErrorOccurred += OnRunnerError;
 
-            UpdatePreview();
+            // Загрузка сохранённой командной строки (если есть)
+            if (!string.IsNullOrWhiteSpace(_settings.TrainerCommand))
+            {
+                CommandLineText = _settings.TrainerCommand;
+            }
+            else
+            {
+                UpdatePreview();
+            }
+        }
+
+        private void SaveCommandToSettings()
+        {
+            if (!string.IsNullOrWhiteSpace(CommandPreview))
+            {
+                _settings.TrainerCommand = CommandPreview;
+                SettingsService.Save(_settings);
+            }
+        }
+
+        /// <summary>
+        /// Коммит редактируемой командной строки: парсит поле и заполняет UI.
+        /// Вызывается по кнопке «Применить» или Enter в TextBox (бэворк — UpdateSourceTrigger=LostFocus).
+        /// </summary>
+        private void ApplyCommandLine()
+        {
+            ParseCommandLine(CommandLineText);
+        }
+
+        /// <summary>
+        /// Парсит командную строку из текстового поля и заполняет свойства UI.
+        /// Обрабатывает токен "train"/"match"/"matchlog", а также ключи в формате key:value
+        /// с поддержкой кавычек для значений, содержащих пробелы.
+        /// </summary>
+        private void ParseCommandLine(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+
+            // Разбиваем на токены, учитывая кавычки
+            var tokens = new List<string>();
+            var current = new StringBuilder();
+            bool inQuotes = false;
+            foreach (char c in text)
+            {
+                if (c == '"')
+                {
+                    inQuotes = !inQuotes;
+                }
+                else if (c == ' ' && !inQuotes)
+                {
+                    if (current.Length > 0)
+                    {
+                        tokens.Add(current.ToString());
+                        current.Clear();
+                    }
+                }
+                else
+                {
+                    current.Append(c);
+                }
+            }
+            if (current.Length > 0)
+                tokens.Add(current.ToString());
+
+            if (tokens.Count == 0) return;
+
+            // Флаг: сеттеры полей вызывают UpdatePreview, тот не должен перепарсить строку
+            _isApplyingParsedCommand = true;
+            try
+            {
+                // Первый токен — exe (игнорируем, exe берётся из поля TrainerExePath)
+                // Второй токен — команда
+                int tokenIdx = 1;
+                if (tokenIdx < tokens.Count)
+                {
+                    string command = tokens[tokenIdx].ToLowerInvariant();
+                    switch (command)
+                    {
+                        case "train":
+                            IsTrainMode = true;
+                            break;
+                        case "match":
+                        case "matchlog":
+                            IsTrainMode = false;
+                            break;
+                    }
+                    tokenIdx++;
+                }
+
+                // Остальные токены — key:value
+                for (int i = tokenIdx; i < tokens.Count; i++)
+                {
+                    string token = tokens[i];
+                    int sep = token.IndexOf(':');
+                    if (sep <= 0) continue;
+
+                    string key = token.Substring(0, sep).ToLowerInvariant();
+                    string value = token.Substring(sep + 1);
+
+                    SetArg(key, value);
+                }
+            }
+            finally
+            {
+                _isApplyingParsedCommand = false;
+            }
+        }
+
+        private void SetArg(string key, string value)
+        {
+            switch (key)
+            {
+                case "board":
+                    if (int.TryParse(value, out int b)) BoardSize = b;
+                    break;
+                case "win":
+                    if (int.TryParse(value, out int w)) WinLength = w;
+                    break;
+                case "games":
+                    if (int.TryParse(value, out int g))
+                    {
+                        Games = g;
+                        IsInfinite = g <= 0;
+                    }
+                    break;
+                case "lr":
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lr)) LearningRate = lr;
+                    break;
+                case "epsilon":
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double ep)) Epsilon = ep;
+                    break;
+                case "decay":
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double dc)) Decay = dc;
+                    break;
+                case "seed":
+                    if (int.TryParse(value, out int sd)) Seed = sd;
+                    break;
+                case "mode":
+                    if (MatchesOption(Modes, value, out string? m)) Mode = m!;
+                    break;
+                case "save":
+                    SaveName = value;
+                    break;
+                case "demo":
+                    ShowDemo = value == "1";
+                    break;
+                case "chunk":
+                    if (int.TryParse(value, out int ch)) Chunk = ch;
+                    break;
+                case "algorithm":
+                    if (MatchesOption(Algorithms, value, out string? alg)) Algorithm = alg!;
+                    break;
+                case "correction":
+                    if (MatchesOption(CorrectionModes, value, out string? corr)) CorrectionMode = corr!;
+                    break;
+                case "warmup":
+                    if (int.TryParse(value, out int wu)) WarmupGames = wu;
+                    break;
+                case "snapshotevery":
+                    if (int.TryParse(value, out int se)) SnapshotEvery = se;
+                    break;
+                case "population":
+                    if (int.TryParse(value, out int p)) Population = p;
+                    break;
+                case "elitecount":
+                    if (int.TryParse(value, out int ec)) EliteCount = ec;
+                    break;
+                case "mutationsigma":
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double ms)) MutationSigma = ms;
+                    break;
+                case "gamesperpair":
+                    if (int.TryParse(value, out int gp)) GamesPerPair = gp;
+                    break;
+                case "cycles":
+                    if (int.TryParse(value, out int cy)) Cycles = cy;
+                    break;
+                case "x":
+                    FileA = value;
+                    break;
+                case "o":
+                    FileB = value;
+                    break;
+                case "topology":
+                    Topology = value;
+                    break;
+                case "consolelog":
+                    ConsoleLogPath = value;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Проверяет, содержит ли список значение (case-insensitive).
+        /// Возвращает найденный вариант (оригинальный регистр из списка) или null.
+        /// </summary>
+        private static bool MatchesOption(IList<string> list, string value, [NotNullWhen(true)] out string? matched)
+        {
+            matched = list.FirstOrDefault(o => string.Equals(o, value, StringComparison.OrdinalIgnoreCase));
+            return matched != null;
         }
 
         private static string TryGuessTrainerPath()
@@ -242,6 +502,21 @@ namespace GomokuGame.ViewModels
             }
         }
 
+        private void BrowseConsoleLog()
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Лог (*.txt)|*.txt|Все файлы|*.*",
+                Title = "Файл для зеркалирования вывода консоли",
+                FileName = string.IsNullOrWhiteSpace(ConsoleLogPath) ? "trainer_log.txt" : ConsoleLogPath,
+                OverwritePrompt = false // consolelog перезаписывает файл при старте, спрашивать не нужно
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                ConsoleLogPath = dlg.FileName;
+            }
+        }
+
         private List<string> BuildArgs()
         {
             var ci = CultureInfo.InvariantCulture;
@@ -249,13 +524,16 @@ namespace GomokuGame.ViewModels
 
             if (IsMatchMode)
             {
-                // match board:9 win:5 games:1000 x:network o:network
+                // match board:9 win:5 games:1000 x:network o:network [consolelog:...]
                 args.Add("match");
                 args.Add($"board:{BoardSize}");
                 args.Add($"win:{WinLength}");
                 args.Add($"games:{(IsInfinite ? 0 : Games)}");
                 args.Add($"x:{FileA}");
                 args.Add($"o:{FileB}");
+
+                if (!string.IsNullOrWhiteSpace(ConsoleLogPath))
+                    args.Add($"consolelog:{ConsoleLogPath}");
             }
             else
             {
@@ -274,6 +552,14 @@ namespace GomokuGame.ViewModels
                 args.Add($"demo:{(ShowDemo ? 1 : 0)}");
                 args.Add($"chunk:{Chunk}");
                 args.Add($"correction:{CorrectionMode}");
+
+                // topology: шлём только если пользователь её задал —
+                // иначе тренер применит своё значение по умолчанию.
+                if (!string.IsNullOrWhiteSpace(Topology))
+                    args.Add($"topology:{Topology.Trim()}");
+
+                if (!string.IsNullOrWhiteSpace(ConsoleLogPath))
+                    args.Add($"consolelog:{ConsoleLogPath}");
 
                 // league-специфичные
                 if (Algorithm == "league")
@@ -303,6 +589,17 @@ namespace GomokuGame.ViewModels
                 : Path.GetFileName(TrainerExePath);
             var quoted = args.Select(a => a.Contains(' ') ? $"\"{a}\"" : a);
             CommandPreview = exeName + " " + string.Join(" ", quoted);
+
+            // Синхронизация с редактируемым полем и сохранение
+            _isApplyingParsedCommand = true;
+            try
+            {
+                CommandLineText = CommandPreview;
+            }
+            finally
+            {
+                _isApplyingParsedCommand = false;
+            }
         }
 
         private void Start()

@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using GomokuGame.ViewModels;
 
 namespace GomokuGame
@@ -33,6 +34,16 @@ namespace GomokuGame
         private void OnClosingWindow(object? sender, CancelEventArgs e)
         {
             _vm?.OnWindowClosing();
+        }
+
+        /// <summary>Обработка Enter в поле командной строки — эквивалентна кнопке «Применить».</summary>
+        private void CommandLineTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && _vm?.ApplyCommandLineCommand.CanExecute(null) == true)
+            {
+                _vm.ApplyCommandLineCommand.Execute(null);
+                e.Handled = true;
+            }
         }
     }
 }

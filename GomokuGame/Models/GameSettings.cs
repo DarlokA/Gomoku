@@ -121,6 +121,22 @@ namespace GomokuGame.Models
             }
         }
 
+        private string _trainerCommand = "";
+        /// <summary>
+        /// Сохранённая командная строка тренера (BuildArgs) для восстановления
+        /// параметров UI при следующем открытии окна.
+        /// </summary>
+        public string TrainerCommand
+        {
+            get => _trainerCommand;
+            set
+            {
+                if (_trainerCommand == value) return;
+                _trainerCommand = value;
+                OnPropertyChanged();
+            }
+        }
+
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? name = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

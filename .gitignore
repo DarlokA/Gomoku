@@ -9,8 +9,6 @@
 /GomokuGame.Trainer/Сеть_A_2-С.txt
 /GomokuGame.Trainer/Сеть_A_2-С2.txt
 /GomokuGame.Trainer/Сеть_A_2.txt
-/GomokuGame.Trainer.MCP/logs
-/GomokuGame.Trainer.MCP/tests
 /GomokuGame.Trainer/NuGet/Migrations
 /GomokuGame/NuGet/Migrations
 *.bak

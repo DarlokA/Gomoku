@@ -1,16 +1,19 @@
 ﻿<Window x:Class="GomokuGame.TrainerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:GomokuGame.Converters"
         Title="Обучение / Трейнер"
-        Width="680" Height="640"
-        MinWidth="600" MinHeight="520"
+        Width="680" Height="660"
+        MinWidth="600" MinHeight="540"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False">
 	<Window.Resources>
 		<BooleanToVisibilityConverter x:Key="BoolToVis"/>
+		<converters:InverseBooleanConverter x:Key="InverseBool"/>
 	</Window.Resources>
 	<Grid Margin="16">
 		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto"/>
 			<RowDefinition Height="Auto"/>
 			<RowDefinition Height="Auto"/>
 			<RowDefinition Height="Auto"/>
@@ -151,22 +154,71 @@
 			</StackPanel>
 		</Grid>
 
-		<!-- Превью командной строки -->
-		<StackPanel Grid.Row="3" Margin="0,0,0,12">
-			<TextBlock Text="Командная строка:" FontWeight="SemiBold"/>
-			<TextBox Text="{Binding CommandPreview, Mode=OneWay}" IsReadOnly="True"
-                     TextWrapping="Wrap" Background="#F2F2F2" Margin="0,4,0,0"/>
+		<!-- Дополнительно: топология сети и лог консоли -->
+		<Grid Grid.Row="3" Margin="0,0,0,12">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="Auto"/>
+				<ColumnDefinition Width="*"/>
+				<ColumnDefinition Width="Auto"/>
+			</Grid.ColumnDefinitions>
+			<Grid.RowDefinitions>
+				<RowDefinition Height="Auto"/>
+				<RowDefinition Height="Auto"/>
+			</Grid.RowDefinitions>
+
+			<!-- Топология: только для train -->
+			<TextBlock Grid.Row="0" Grid.Column="0" Text="Топология:" Width="100"
+					   VerticalAlignment="Center"
+					   Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}"/>
+			<TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,8,0"
+					 Text="{Binding Topology, UpdateSourceTrigger=PropertyChanged}"
+					 ToolTip="Формат: {324,128,64,1}[Grade](Оценка позиции). Пусто — значение по умолчанию тренера."
+					 Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}"/>
+			<Button Grid.Row="0" Grid.Column="2" Content="По умолчанию" Padding="10,2"
+					Command="{Binding ResetTopologyCommand}"
+					IsEnabled="{Binding IsTopologyDefault, Converter={StaticResource InverseBool}}"
+					ToolTip="Очистить поле — тренер применит топологию по умолчанию"
+					Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}"/>
+
+			<!-- Лог консоли: для всех команд -->
+			<TextBlock Grid.Row="1" Grid.Column="0" Text="Лог консоли:" Width="100" Margin="0,8,0,0"
+					   VerticalAlignment="Center"/>
+			<TextBox Grid.Row="1" Grid.Column="1" Margin="0,8,8,0"
+					 Text="{Binding ConsoleLogPath, UpdateSourceTrigger=PropertyChanged}"
+					 ToolTip="Необязательно: файл, в который дублируется весь вывод тренера"/>
+			<Button Grid.Row="1" Grid.Column="2" Content="Обзор..." Margin="0,8,0,0" Padding="10,2"
+					Command="{Binding BrowseConsoleLogCommand}"/>
+		</Grid>
+
+		<!-- Командная строка (читаемая + редактируемая) -->
+		<StackPanel Grid.Row="4" Margin="0,0,0,12">
+			<Grid>
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="Auto"/>
+				</Grid.ColumnDefinitions>
+				<TextBlock Grid.Column="0" Text="Командная строка:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+				<TextBox Grid.Column="1" Margin="8,0,8,0"
+						 Text="{Binding CommandLineText, UpdateSourceTrigger=LostFocus, Mode=TwoWay}"
+						 TextWrapping="Wrap" Background="#F2F2F2"
+						 KeyDown="CommandLineTextBox_KeyDown"
+						 ToolTip="Введите команду вручную и нажмите Enter или кнопку «Применить»"/>
+				<Button Grid.Column="2" Content="Применить" Padding="8,2"
+						Command="{Binding ApplyCommandLineCommand}"
+						ToolTip="Применить командную строку к полям"/>
+			</Grid>
 		</StackPanel>
 
 		<!-- Кнопки -->
-		<StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,12">
+		<StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,12">
 			<Button Content="Очистить лог" Width="110" Margin="0,0,8,0" Padding="0,4" Command="{Binding ClearLogCommand}"/>
 			<Button Content="Остановить" Width="100" Margin="0,0,8,0" Padding="0,4" Command="{Binding StopCommand}"/>
 			<Button Content="Запустить" Width="100" Padding="0,4" IsDefault="True" Command="{Binding StartCommand}"/>
 		</StackPanel>
 
 		<!-- Лог -->
-		<Border Grid.Row="5" BorderBrush="#999" BorderThickness="1">
+		<Border Grid.Row="6" BorderBrush="#999" BorderThickness="1">
 			<ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
 				<TextBox x:Name="LogTextBox" Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True"
                          FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"

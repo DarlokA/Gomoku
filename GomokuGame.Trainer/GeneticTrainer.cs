@@ -1,4 +1,5 @@
 ﻿using GomokuGame.AI;
+using GomokuGame.AI.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,14 +22,30 @@ namespace GomokuGame.Trainer
         private readonly int _winLength;
         private readonly int _chunkGames;
         private readonly string _saveName;
+        private readonly NetworkTopology _topology;
+        private readonly int _seed;
+
+        /// <summary>Защита сохранения сети на диск (Ctrl+C и обычное сохранение).</summary>
+        public readonly object SaveLock = new object();
+
+        public string SavePath => PathHelper.GetSavePath(_saveName);
 
         private Individual[] _individuals = null!;
 
         private readonly AiPlayer.LearningMode _trainingMode;
 
-        public GeneticTrainer(int population, int eliteCount, double mutationSigma,
-                int gamesPerPair, int boardSize, int winLength, int chunkGames,
-                AiPlayer.LearningMode trainingMode, string saveName)
+        public GeneticTrainer(
+                int population,
+                int eliteCount,
+                double mutationSigma,
+                int gamesPerPair,
+                int boardSize,
+                int winLength,
+                int chunkGames,
+                AiPlayer.LearningMode trainingMode,
+                string saveName,
+                NetworkTopology topology,
+                int seed = 0)
         {
             _population = population;
             _eliteCount = eliteCount;
@@ -39,22 +56,29 @@ namespace GomokuGame.Trainer
             _chunkGames = chunkGames;
             _trainingMode = trainingMode;
             _saveName = saveName;
+            _topology = topology;
+            _seed = seed;
         }
 
         public void InitializePopulation(string? existingNetworkPath)
         {
-            _individuals = new Individual[_population];
-
+            // Топология передаётся и при загрузке, и при создании: если сохранённая
+            // сеть не совпадает с запрошенной топологией — AiPlayer.LoadOrCreate
+            // выбросит FormatException, а не подменит архитектуру молча.
             AiPlayer seedAi = existingNetworkPath != null && File.Exists(existingNetworkPath)
-                ? AiPlayer.LoadOrCreate(existingNetworkPath)
-                : AiPlayer.CreateFresh();
+                ? AiPlayer.LoadOrCreate(existingNetworkPath, _seed, _topology)
+                : AiPlayer.CreateFresh(_seed, _topology);
             seedAi.Mode = _trainingMode;
+
+            // При продолжении обучения сохраняем статистику и путь: базой служит
+            // загруженная сеть, а не пустая.
+            _individuals = new Individual[_population];
 
             for (int i = 0; i < _population; i++)
             {
                 AiPlayer ai = i < _eliteCount
-                    ? seedAi.Clone(/*cloneSeed:*/1000 + i)                 // чистый клон, без шума
-                    : MutateFrom(seedAi, _mutationSigma, /*cloneSeed:*/ 1000 + i); // мутант
+                    ? seedAi.Clone(seed: 1000 + i)                            // чистый клон, без шума
+                    : MutateFrom(seedAi, _mutationSigma, cloneSeed: 1000 + i); // мутант
                 ai.Mode = _trainingMode;
                 _individuals[i] = new Individual { Id = i, Ai = ai };
             }
@@ -118,6 +142,10 @@ namespace GomokuGame.Trainer
                     individual.CriticalBufferSize = stats.CriticalBufferSize;
                     individual.CriticalSamplesLearnedCount = stats.CriticalSamplesLearnedCount;
                     individual.AverageAttemptsToLearn = stats.AverageAttemptsToLearn;
+
+                    // Накопленный счётчик партий, чтобы сохранённая сеть несла статистику
+                    // так же, как после gradient-обучения.
+                    individual.Ai.TotalGamesPlayed += stats.GamesPlayed;
                 });
         }
 
@@ -190,20 +218,28 @@ namespace GomokuGame.Trainer
             _generationCounter++;
         }
 
-        // Множители силы шума по индексу слоя: входной слой мутируется сильнее всего,
-        // выходной — слабее всего (геометрическое затухание ×0,5 за каждый слой вглубь).
-        private static readonly double[] LayerSigmaMultipliers = { 1.0, 0.5, 0.25 };
+        /// <summary>
+        /// Сила шума по индексу слоя: входной слой мутируется сильнее всего,
+        /// каждый следующий — вдвое слабее (1.0, 0.5, 0.25, 0.125, ...).
+        /// Работает для произвольной глубины топологии, снизу ограничено 1/16,
+        /// чтобы выходной слой не «замерзал» полностью у глубоких сетей.
+        /// </summary>
+        private const double MinLayerSigmaMultiplier = 1.0 / 16.0;
 
         private static AiPlayer MutateFrom(AiPlayer parent, double sigma, int cloneSeed)
         {
             var clone = parent.Clone(cloneSeed);
-            var rng = new Random(); // отдельный rng для самого шума, не для весов внутри Layer
+
+            // Детерминированный шум: тот же cloneSeed даёт ту же мутацию,
+            // иначе ключ seed: не даёт воспроизводимости.
+            var rng = new Random(cloneSeed);
 
             for (int li = 0; li < clone.Network.LayerCount; li++)
             {
                 var layer = clone.Network.GetLayer(li);
-                int multIndex = Math.Min(li, LayerSigmaMultipliers.Length - 1);
-                double layerSigma = sigma * LayerSigmaMultipliers[multIndex];
+                double layerSigma = Math.Max(
+                    sigma * Math.Pow(0.5, li),
+                    sigma * MinLayerSigmaMultiplier);
 
                 for (int r = 0; r < layer.W.Length; r++)
                 {
@@ -231,10 +267,13 @@ namespace GomokuGame.Trainer
 
 
 
-        private void SaveBestToDisk(Individual best)
+        public void SaveBestToDisk(Individual best)
         {
-            best.Ai.NetworkPath = PathHelper.GetSavePath(_saveName);
-            best.Ai.Save();
+            lock (SaveLock)
+            {
+                best.Ai.NetworkPath = SavePath;
+                best.Ai.Save();
+            }
         }
     }
 }

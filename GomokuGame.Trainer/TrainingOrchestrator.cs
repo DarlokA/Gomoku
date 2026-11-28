@@ -22,13 +22,6 @@ namespace GomokuGame.Trainer
         /// </summary>
         public static void RunTraining(TrainingArguments arguments)
         {
-            if (arguments.Algorithm.Equals("genetic", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new FormatException(
-                    "Создание генетической популяции по топологии " +
-                    "ещё не подключено.");
-            }
-
             SingleNetworkFactory.ValidateTopology(arguments.Topology);
 
             PrintRequestedTopology(arguments.Topology);
@@ -397,6 +390,9 @@ namespace GomokuGame.Trainer
             int maxCycles = options.MaxCycles;
             bool infiniteCycles = maxCycles <= 0;
 
+            string savePath = GetSavePath(saveName);
+            string? existingPath = File.Exists(savePath) ? savePath : null;
+
             Console.WriteLine("=== GomokuGame Trainer / TRAIN (genetic) ===");
             Console.WriteLine($"Board:         {boardSize}x{boardSize}");
             Console.WriteLine($"Win len:       {winLength}");
@@ -407,15 +403,39 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"Training mode: {trainingMode}");
             Console.WriteLine($"Games/pair:    {gamesPerPair}");
             Console.WriteLine($"Cycles:        {(infiniteCycles ? "∞ (стоп — Ctrl+C)" : maxCycles.ToString())}");
+            Console.WriteLine($"Seed:          {arguments.Seed}");
             Console.WriteLine($"Save as:       {saveName}.json");
             Console.WriteLine();
 
-            string? existingPath = File.Exists(GetSavePath(saveName)) ? GetSavePath(saveName) : null;
-
-            var trainer = new GeneticTrainer(population, eliteCount, mutationSigma,
-                gamesPerPair, boardSize, winLength, chunk, trainingMode, saveName);
+            var trainer = new GeneticTrainer(
+                population, eliteCount, mutationSigma,
+                gamesPerPair, boardSize, winLength, chunk,
+                trainingMode, saveName,
+                arguments.Topology, arguments.Seed);
 
             trainer.InitializePopulation(existingPath);
+
+            // Ctrl+C → сохранить лучшую особь и выйти
+            Console.CancelKeyPress += (sender, e) =>
+            {
+                e.Cancel = true;
+                Console.WriteLine("\n=== Ctrl+C — сохраняем лучшую сеть и выходим ===");
+                lock (trainer.SaveLock)
+                {
+                    try
+                    {
+                        var best = trainer.GetBest();
+                        trainer.SaveBestToDisk(best);
+                        Console.WriteLine($"Saved best to: {trainer.SavePath}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"ОШИБКА при сохранении: {ex.Message}");
+                    }
+                }
+                Program.LogShutdown();
+                Environment.Exit(0);
+            };
 
             int cycle = 0;
             while (infiniteCycles || cycle < maxCycles)
