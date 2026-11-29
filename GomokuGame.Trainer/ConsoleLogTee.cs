@@ -95,7 +95,9 @@ namespace GomokuGame.Trainer
         {
             _fileWriter = new StreamWriter(
                 new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite),
-                Console.OutputEncoding); // та же кодировка, что и консоль → один к одному
+                Console.OutputEncoding,
+                bufferSize: 1024)
+            { AutoFlush = true }; // мгновенно писать в файл после каждого Console.WriteLine
 
             _originalOut = Console.Out;
             _originalErr = Console.Error;
