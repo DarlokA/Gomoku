@@ -403,7 +403,10 @@ namespace GomokuGame.AI
 
             var results = new (int x, int o, int d, int m)[threadCount];
 
-            Parallel.For(0, threadCount, t =>
+            // Та же модель: потоки, берущие работу из общей очереди. На процесс
+            // всего WorkerCount воркеров, поэтому даже при параллельных сериях
+            // их суммарное число не раздуется.
+            TaskManager.Instance.Run(threadCount, t =>
             {
                 int myGames = gamesPerThread + (t < remainder ? 1 : 0);
 

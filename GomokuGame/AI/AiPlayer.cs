@@ -327,12 +327,17 @@ namespace GomokuGame.AI
 
             var candidates = new MoveCandidate[empties.Count];
 
+            // Оценка всех кандидатов — через глобальный TaskManager вместо Parallel.For.
+            // Потоков не больше WorkerCount на процесс, очередь одна на процесс.
+            // Буфер доски — ThreadLocal: свой на каждый поток (воркер или вызывающий,
+            // который тоже обслуживает очередь), без гонки на временных ходах критичности.
             using (var threadLocalBoard = new ThreadLocal<GameBoard>(() => board.Clone()))
             {
-                Parallel.For(0, empties.Count, idx =>
+                TaskManager.Instance.Run(empties.Count, idx =>
                 {
+                    var localBoard = threadLocalBoard.Value!; // своя доска на поток — без гонок по временным ходам
+
                     var (r, c) = empties[idx];
-                    var localBoard = threadLocalBoard.Value!; // своя доска на поток — без гонки по временным ходам
 
                     var state = EncodeState(board, r, c, me, orientation); // чтение, доска не меняется
                     double value = UseRotatingEvaluation ?  EvaluateMoveStateless(board, r, c, me)

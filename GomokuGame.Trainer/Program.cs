@@ -54,6 +54,18 @@ namespace GomokuGame.Trainer
                     Console.Error.WriteLine(logError); // ошибка не попадёт в лог: файл всё равно не открыт
             }
 
+            // Опциональный аргумент threads:N — размер пула рабочих потоков процесса.
+            // По умолчанию — число логических ядер. Настраивается до начала расчётов,
+            // чтобы все алгоритмы (standard/bot/league/genetic/match) делили один пул.
+            if (arguments.TryGetValue("threads", out string? threadsValue)
+                && int.TryParse(threadsValue, out int requestedThreads)
+                && requestedThreads > 0)
+            {
+                TaskManager.Instance.Configure(requestedThreads);
+            }
+
+            Console.WriteLine($"Threads: {TaskManager.Instance.WorkerCount} (логические ядра: {Environment.ProcessorCount})");
+
             try
             {
             switch (command.ToLowerInvariant())
@@ -119,7 +131,7 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"O plays: {fileO}");
             Console.WriteLine();
 
-            int threadCount = Environment.ProcessorCount;
+            int threadCount = TaskManager.Instance.WorkerCount;
             Console.WriteLine($"Threads: {threadCount}");
 
             var sw = Stopwatch.StartNew();

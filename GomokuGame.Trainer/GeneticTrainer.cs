@@ -128,25 +128,30 @@ namespace GomokuGame.Trainer
             _cycleCounter++;
         }
 
-        // ---------- Фаза 1: обучение (конкурирует за потоки) ----------
+        // ---------- Фаза 1: обучение ----------
 
         private void TrainPhase()
         {
-            Parallel.ForEach(_individuals,
-                new ParallelOptions { MaxDegreeOfParallelism = _population },
-                individual =>
-                {
-                    var stats = GameSession.TrainMany(individual.Ai, _chunkGames, _boardSize, _winLength, progressEvery: _chunkGames);
-                    individual.LastLoss = stats.LastAverageLoss;
-                    individual.Epsilon = stats.Epsilon;
-                    individual.CriticalBufferSize = stats.CriticalBufferSize;
-                    individual.CriticalSamplesLearnedCount = stats.CriticalSamplesLearnedCount;
-                    individual.AverageAttemptsToLearn = stats.AverageAttemptsToLearn;
+            // Особи ставятся задачами в общий очередь TaskManager: потоков не больше
+            // WorkerCount на процесс, вложенная оценка ходов берёт те же воркеры,
+            // а не плодит собственные — «драки» за потоки нет.
+            var individuals = _individuals;
 
-                    // Накопленный счётчик партий, чтобы сохранённая сеть несла статистику
-                    // так же, как после gradient-обучения.
-                    individual.Ai.TotalGamesPlayed += stats.GamesPlayed;
-                });
+            TaskManager.Instance.Run(individuals.Length, i =>
+            {
+                var individual = individuals[i];
+
+                var stats = GameSession.TrainMany(individual.Ai, _chunkGames, _boardSize, _winLength, progressEvery: _chunkGames);
+                individual.LastLoss = stats.LastAverageLoss;
+                individual.Epsilon = stats.Epsilon;
+                individual.CriticalBufferSize = stats.CriticalBufferSize;
+                individual.CriticalSamplesLearnedCount = stats.CriticalSamplesLearnedCount;
+                individual.AverageAttemptsToLearn = stats.AverageAttemptsToLearn;
+
+                // Накопленный счётчик партий, чтобы сохранённая сеть несла статистику
+                // так же, как после gradient-обучения.
+                individual.Ai.TotalGamesPlayed += stats.GamesPlayed;
+            });
         }
 
         // ---------- Фаза 2: турнир all-vs-all, каждый за X и за O ----------
@@ -166,36 +171,45 @@ namespace GomokuGame.Trainer
                 }
             }
 
-            Parallel.ForEach(tasks,
-                new ParallelOptions { MaxDegreeOfParallelism = _population },
-                task =>
+            // Каждая пара получает ЭКСКЛЮЗИВНЫЕ клоны сетей. Иначе одна и та же особь
+            // обслуживала бы несколько пар одновременно (i-vs-j и i-vs-k в разных
+            // потоках), что даёт гонку в Random и в LastBestCandidate внутри AiPlayer.
+            // Клоны берутся от состояния особи на начало турнира — оценки не меняются.
+            var individuals = _individuals;
+
+            TaskManager.Instance.Run(tasks.Count, t =>
+            {
+                var task = tasks[t];
+
+                int seedX = t * 31 + 1;
+                int seedO = t * 31 + 1001;
+
+                var aiX = individuals[task.XIndex].Ai.Clone(seedX);
+                var aiO = individuals[task.OIndex].Ai.Clone(seedO);
+
+                // threadCount: 1 — партии этой пары не плодят собственные потоки,
+                // параллелизм уже обеспечен очередью TaskManager по задачам.
+                var stats = GameSession.PlayMatchSeries(
+                    aiX, aiO, _gamesPerPair, _boardSize, _winLength);
+
+                double xScore = stats.XWins * 1.0 + stats.Draws * 0.5;
+                double oScore = stats.OWins * 1.0 + stats.Draws * 0.5;
+
+                lock (individuals[task.XIndex])
                 {
-                    var aiX = _individuals[task.XIndex].Ai;
-                    var aiO = _individuals[task.OIndex].Ai;
-
-                    var stats = GameSession.PlayMatchSeriesParallel(
-                        aiX, aiO, _gamesPerPair, _boardSize, _winLength, threadCount: 1);
-                    // threadCount: 1 — партии этой пары не плодят собственные потоки,
-                    // параллелизм уже обеспечен верхним Parallel.ForEach по задачам
-
-                    double xScore = stats.XWins * 1.0 + stats.Draws * 0.5;
-                    double oScore = stats.OWins * 1.0 + stats.Draws * 0.5;
-
-                    lock (_individuals[task.XIndex])
-                    {
-                        _individuals[task.XIndex].Score += xScore;
-                        _individuals[task.XIndex].Wins += stats.XWins;
-                        _individuals[task.XIndex].Draws += stats.Draws;
-                        _individuals[task.XIndex].Losses += stats.OWins;
-                    }
-                    lock (_individuals[task.OIndex])
-                    {
-                        _individuals[task.OIndex].Score += oScore;
-                        _individuals[task.OIndex].Wins += stats.OWins;
-                        _individuals[task.OIndex].Draws += stats.Draws;
-                        _individuals[task.OIndex].Losses += stats.XWins;
-                    }
-                });
+                    individuals[task.XIndex].Score += xScore;
+                    individuals[task.XIndex].Wins += stats.XWins;
+                    individuals[task.XIndex].Draws += stats.Draws;
+                    individuals[task.XIndex].Losses += stats.OWins;
+                }
+                lock (individuals[task.OIndex])
+                {
+                    individuals[task.OIndex].Score += oScore;
+                    individuals[task.OIndex].Wins += stats.OWins;
+                    individuals[task.OIndex].Draws += stats.Draws;
+                    individuals[task.OIndex].Losses += stats.XWins;
+                }
+            });
         }
 
         // ---------- Фаза 3: отбор + разведение по кругу ----------
