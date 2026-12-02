@@ -2,6 +2,7 @@
 using GomokuGame.Services;
 using GomokuGame.AI.Training;
 using GomokuGame.AI.Configuration;
+using GomokuGame.AI.Plugins;
 
 namespace GomokuGame.AI
 {
@@ -80,6 +81,16 @@ namespace GomokuGame.AI
         public double LastAverageLoss { get; set; }
         public double BestWinRate { get; set; }
         public bool UseRotatingEvaluation { get; set; } = false;
+
+        /// <summary>
+        /// Плагин выбора хода (контракт GomokuGame.AI.Plugins.IMovePlugin).
+        /// Когда задан — сетевая часть выбора хода делегируется плагину:
+        /// вход — всё поле только для чтения, выход — координаты
+        /// (X — столбец, Y — строка, от нуля). ε-greedy и обучающая
+        /// обвязка (LastBestCandidate/LastMostCritical) остаются в AiPlayer.
+        /// По умолчанию null — работает прежний путь.
+        /// </summary>
+        public IMovePlugin? MovePlugin { get; set; }
 
         // ← НОВОЕ: накопленная статистика по ВСЕМ сессиям обучения этой сети.
         // Нужна, чтобы при продолжении "бесконечного" обучения после перезапуска
@@ -168,7 +179,14 @@ namespace GomokuGame.AI
 
             var network = SingleNetworkFactory.Create(configuration, rng);
 
-            return new AiPlayer(network, rng, configuration);
+            var player = new AiPlayer(network, rng, configuration);
+
+            // Буфер критичных семплов — на отдельном сиде (не совпадает с
+            // последовательностью инициализации сети). seed 0 = случайность.
+            if (seed != 0)
+                player.CriticalBuffer.Reseed(unchecked(seed ^ 0x5EED));
+
+            return player;
         }
 
         /// <summary>
@@ -207,6 +225,9 @@ namespace GomokuGame.AI
                 UseRotatingEvaluation = UseRotatingEvaluation, 
                 NetworkPath = NetworkPath
             };
+
+            // Клон детерминирован по seed и в подмеси буфера (буфер клона пуст).
+            copy.CriticalBuffer.Reseed(unchecked(seed ^ 0x5EED));
 
             return copy;
         }
@@ -321,6 +342,11 @@ namespace GomokuGame.AI
                 return empties[_rng.Next(empties.Count)];
             }
 
+            // Выбор хода плагином: сетевая часть — внутри плагина,
+            // ε-greedy выше уже отработал, обвязка обучения — ниже в методе.
+            if (MovePlugin != null)
+                return ChooseMoveViaPlugin(board, me, empties);
+
             int orientation = 0;
 
             bool canWinSomewhere = MoveCriticality.CouldWinNow(board, me, board.WinLength); // один раз
@@ -381,6 +407,121 @@ namespace GomokuGame.AI
                 ? tiedMostCritical[_rng.Next(tiedMostCritical.Count)]
                 : null;
             return best != null ? (best.Row, best.Col) : null;
+        }
+
+        /// <summary>
+        /// Выбор хода через плагин (IMovePlugin). Сетевая часть — внутри
+        /// плагина; критичность считается здесь же, прежним кодом, чтобы
+        /// LastBestCandidate/LastMostCritical остались идентичными.
+        /// Порядок кандидатов и тай-брейки совпадают с прямым путём:
+        /// плагин выбирает строгий аргмакс в том же обходе поля,
+        /// поэтому его ответ и есть лучший кандидат этого списка.
+        /// </summary>
+        private (int Row, int Col)? ChooseMoveViaPlugin(
+            GameBoard board,
+            CellState me,
+            List<(int Row, int Col)> empties)
+        {
+            var field = Playfield.From(board, me);
+
+            // Плагин с поддержкой обучения кодирует кандидатов и оценивает
+            // выбранную клетку сам; иначе — прежний EncodeState, Value = 0.
+            var trainingPlugin = MovePlugin as ITrainingMovePlugin;
+
+            var pluginMove = MovePlugin!.ChooseMove(field);
+            if (pluginMove == null) return null;
+
+            // X — столбец, Y — строка: конвертируем обратно в (Row, Col).
+            int chosenRow = pluginMove.Value.Y;
+            int chosenCol = pluginMove.Value.X;
+
+            bool canWinSomewhere = MoveCriticality.CouldWinNow(board, me, board.WinLength);
+
+            var candidates = new MoveCandidate[empties.Count];
+
+            using (var threadLocalBoard = new ThreadLocal<GameBoard>(() => board.Clone()))
+            {
+                Parallel.For(0, empties.Count, idx =>
+                {
+                    var (r, c) = empties[idx];
+                    var localBoard = threadLocalBoard.Value!; // своя доска на поток — без гонки по временным ходам
+
+                    var state = trainingPlugin != null
+                        ? trainingPlugin.EncodeState(field, c, r, 0)   // кодировка внутри плагина
+                        : EncodeState(board, r, c, me, 0);             // прежний путь (безобучающий плагин)
+                    double criticality = MoveCriticality.ComputeCriticalityForMove(localBoard, r, c, me, board.WinLength, canWinSomewhere);
+
+                    candidates[idx] = new MoveCandidate
+                    {
+                        Row = r,
+                        Col = c,
+                        Player = me,
+                        State = state,
+                        Value = 0.0, // сетевая оценка — ниже, только для выбранной клетки
+                        Criticality = criticality
+                    };
+                });
+            }
+
+            // Кандидат, выбранный плагином, — лучший по сетевой оценке
+            // (тай-брейк плагина: первая клетка в обходе — тот же порядок).
+            MoveCandidate? best = null;
+            double maxCriticality = 0;
+            var tiedMostCritical = new List<MoveCandidate>();
+
+            foreach (var candidate in candidates) // строго по порядку empties
+            {
+                if (candidate.Row == chosenRow && candidate.Col == chosenCol)
+                {
+                    // Значение сети для выбранной клетки — то же, что в прямом
+                    // пути: та же сеть, та же кодировка, та же ротация.
+                    candidate.Value = trainingPlugin != null
+                        ? trainingPlugin.EvaluateMove(field, chosenCol, chosenRow)
+                        : EvaluateMoveStateless(board, chosenRow, chosenCol, me);
+                    best = candidate;
+                }
+
+                if (candidate.Criticality > maxCriticality)
+                {
+                    maxCriticality = candidate.Criticality;
+                    tiedMostCritical.Clear();
+                    tiedMostCritical.Add(candidate);
+                }
+                else if (candidate.Criticality == maxCriticality && candidate.Criticality > 0)
+                {
+                    tiedMostCritical.Add(candidate);
+                }
+            }
+
+            LastBestCandidate = best;
+            LastMostCritical = tiedMostCritical.Count > 0
+                ? tiedMostCritical[_rng.Next(tiedMostCritical.Count)]
+                : null;
+            return (chosenRow, chosenCol);
+        }
+
+        /// <summary>
+        /// Кодировки клетки для обучающего примера («гарантированный x4»).
+        /// Если подключён обучающий плагин (ITrainingMovePlugin) — кодировки
+        /// даёт плагин; иначе — прежний прямой путь (4 ориентации GradeMain).
+        /// Вызывающая сторона (GameSession/MainViewModel) не должна знать,
+        /// какая внутри плагина схема кодировки.
+        /// </summary>
+        public double[][] EncodeTrainingStates(GameBoard board, int row, int col, CellState me)
+        {
+            if (MovePlugin is ITrainingMovePlugin trainingPlugin)
+            {
+                var field = Playfield.From(board, me);
+                var states = new double[trainingPlugin.TrainingStateCount][];
+                for (int i = 0; i < states.Length; i++)
+                    states[i] = trainingPlugin.EncodeState(field, col, row, i);
+                return states;
+            }
+
+            var direct = new double[4][];
+            for (int ori = 0; ori < 4; ori++)
+                direct[ori] = EncodeState(board, row, col, me, ori);
+            return direct;
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 ﻿using GomokuGame.AI;
+using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
 using GomokuGame.Services;
 using System.Collections.ObjectModel;
@@ -104,6 +105,13 @@ namespace GomokuGame.ViewModels
                 _ai = AiService.LoadOrCreateNamed(_settings.SelectedNetwork);
                 _ai.Epsilon = 0.0;
                 _ai.UseRotatingEvaluation = false;   // ← TTA при игре в UI
+
+                // Игра идёт через плагин (контракт IMovePlugin):
+                // вход — всё поле только для чтения, выход — координаты хода.
+                // Сетевая механика (плоскости 9×9, обход, аргмакс) — внутри плагина.
+                _ai.MovePlugin = new GradeMainNetworkPlugin(
+                    _ai.Network,
+                    useRotatingEvaluation: _ai.UseRotatingEvaluation);
             }
         }
 

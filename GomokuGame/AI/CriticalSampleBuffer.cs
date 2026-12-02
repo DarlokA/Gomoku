@@ -22,7 +22,16 @@ namespace GomokuGame.AI
 
         private readonly Dictionary<long, CriticalSample> _byKey = new();
         private readonly List<long> _order = new();
-        private readonly Random _rng = new();
+        private Random _rng = new();
+
+        /// <summary>
+        /// Пересадить генератор буфера на детерминированный seed.
+        /// Порядок подмеси в TrainMix (и, значит, веса после обучения)
+        /// становится воспроизводимым для одинаковой истории семплов.
+        /// Вызывается из AiPlayer.CreateFresh/Clone при ненулевом seed;
+        /// без вызова буфер остаётся случайным (прежнее поведение).
+        /// </summary>
+        public void Reseed(int seed) => _rng = new Random(seed);
 
         public int Count => _byKey.Count;
 

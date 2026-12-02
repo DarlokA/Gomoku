@@ -173,9 +173,8 @@ namespace GomokuGame.AI
                     // Гарантированный x4: теперь для ЛЮБОГО сэмпла, не только критичного.
                     // isCritical отдельно решает, идёт ли он в постоянный CriticalBuffer —
                     // буфер должен оставаться редким, а не раздуваться обычными ходами.
-                    var allOrientationStates = new double[4][];
-                    for (int ori = 0; ori < 4; ori++)
-                        allOrientationStates[ori] = ai.EncodeState(board, sr, sc, current, ori);
+                    // Кодировки даёт плагин (если подключён) или прежний прямой путь.
+                    var allOrientationStates = ai.EncodeTrainingStates(board, sr, sc, current);
 
                     bool isCritical = weight >= 5.0;
 
