@@ -172,6 +172,18 @@ namespace GomokuGame.AI.Plugins
         }
 
         /// <summary>
+        /// Один SGD-шаг сети плагина (forward + MSE + backward + шаг) —
+        /// тот же NeuralNetwork.TrainOnExample, что и в прямом пути.
+        /// </summary>
+        public double TrainOnState(double[] state, double target, double learningRate)
+        {
+            if (state == null)
+                throw new ArgumentNullException(nameof(state));
+
+            return _network.TrainOnExample(state, new[] { target }, learningRate);
+        }
+
+        /// <summary>
         /// Конвертер универсального поля во внутреннюю доску GradeMain.
         /// Сеть обучена на квадратном окне, поэтому первая реализация
         /// поддерживает квадратные поля в привычных GameBoard пределах.

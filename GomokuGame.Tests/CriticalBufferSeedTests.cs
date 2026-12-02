@@ -86,8 +86,8 @@ namespace GomokuGame.Tests
             var net1 = CreateSmallNetwork(7);
             var net2 = CreateSmallNetwork(7);
 
-            bufferA.TrainMix(net1, 0.1, 4);
-            bufferB.TrainMix(net2, 0.1, 4);
+            bufferA.TrainMix((s, t, lr) => net1.TrainOnExample(s, t, lr), 0.1, 4);
+            bufferB.TrainMix((s, t, lr) => net2.TrainOnExample(s, t, lr), 0.1, 4);
 
             var l1 = net1.GetLayer(0);
             var l2 = net2.GetLayer(0);
@@ -122,8 +122,8 @@ namespace GomokuGame.Tests
             var net1 = CreateSmallNetwork(7);
             var net2 = CreateSmallNetwork(7);
 
-            bufferA.TrainMix(net1, 0.1, 4);
-            bufferB.TrainMix(net2, 0.1, 4);
+            bufferA.TrainMix((s, t, lr) => net1.TrainOnExample(s, t, lr), 0.1, 4);
+            bufferB.TrainMix((s, t, lr) => net2.TrainOnExample(s, t, lr), 0.1, 4);
 
             var l1 = net1.GetLayer(0);
             var l2 = net2.GetLayer(0);

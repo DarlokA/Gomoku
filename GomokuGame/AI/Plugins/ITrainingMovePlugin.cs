@@ -33,5 +33,11 @@ namespace GomokuGame.AI.Plugins
         /// Шкала — выход сети плагина.
         /// </summary>
         double EvaluateMove(Playfield field, int x, int y);
+
+        /// <summary>
+        /// Один SGD-шаг сети плагина на готовой кодировке (<see cref="EncodeState"/>):
+        /// сдвиг выхода к цели target. Возвращает loss (MSE) до обновления весов.
+        /// </summary>
+        double TrainOnState(double[] state, double target, double learningRate);
     }
 }

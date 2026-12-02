@@ -424,5 +424,54 @@ namespace GomokuGame.Tests
             Assert.ThrowsException<ArgumentOutOfRangeException>(
                 () => plugin.EncodeState(field, 3, 2, 4));
         }
+
+        // === Сеть обучает именно плагин ===
+
+        [TestMethod]
+        public void LearnFromGame_Trains_Plugin_Network_Not_Player_Field()
+        {
+            // Плагин владеет ОТДЕЛЬНОЙ сетью (копия весов игрока).
+            // После LearnFromGame измениться должна сеть плагина,
+            // а сеть AiPlayer (его «поле») — остаться нетронутой:
+            // значит обучение действительно идёт через контракт плагина.
+            var ai = CreateRefPlayer();
+
+            var pluginNetwork = AiPlayer.CreateFresh(42).Network; // те же веса
+            ai.MovePlugin = new GradeMainNetworkPlugin(pluginNetwork);
+
+            var board = CreateBoard(
+                new[] { (4, 4), (4, 5), (4, 6) },
+                new[] { (3, 4), (3, 5) });
+
+            // Один обучающий пример через публичный контракт кодирования.
+            var states = ai.EncodeTrainingStates(board, 2, 3, CellState.X);
+            ai.RecordMoveWithWeight(
+                states[0], 2, 3, CellState.X,
+                lineLengthAfter: 3,
+                attackPotential: 0,
+                opponentPotential: 0,
+                criticalityWeight: 1.0);
+
+            double loss = ai.LearnFromGame(CellState.X, 5);
+
+            Assert.IsTrue(loss > 0, "Обучающий шаг должен дать ненулевой loss");
+            Assert.AreEqual(1, ai.EpisodesTrained);
+
+            // Сеть плагина сдвинулась.
+            var before = AiPlayer.CreateFresh(42).Network.GetLayer(0);
+            var after = pluginNetwork.GetLayer(0);
+            bool pluginChanged = false;
+            for (int r = 0; r < after.OutputSize && !pluginChanged; r++)
+                for (int c = 0; c < after.InputSize && !pluginChanged; c++)
+                    if (before.W[r][c] != after.W[r][c]) pluginChanged = true;
+            Assert.IsTrue(pluginChanged, "Веса сети плагина должны измениться");
+
+            // Сеть-«поле» AiPlayer не изменилась — её обучали не напрямую.
+            var playerLayer = ai.Network.GetLayer(0);
+            for (int r = 0; r < playerLayer.OutputSize; r++)
+                CollectionAssert.AreEqual(before.W[r], playerLayer.W[r],
+                    "AiPlayer.Network не должна обучаться, когда есть обучающий плагин");
+            CollectionAssert.AreEqual(before.B, playerLayer.B);
+        }
     }
 }

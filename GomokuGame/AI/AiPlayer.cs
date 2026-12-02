@@ -583,6 +583,19 @@ namespace GomokuGame.AI
 
         public double LearnFromGame(CellState winner, int winLength)
         {
+            // Обучение через плагин: SGD-шаг выполняет сеть плагина,
+            // общий цикл (цели, x4, критичный буфер) — тот же GameLearningRunner,
+            // что и в прямом пути, поэтому веса совпадают бит-в-бит.
+            if (MovePlugin is ITrainingMovePlugin trainingPlugin)
+            {
+                return GameLearningRunner.LearnFromGame(
+                    this,
+                    _gameHistory,
+                    winner,
+                    winLength,
+                    (state, target, lr) => trainingPlugin.TrainOnState(state, target[0], lr));
+            }
+
             return _trainer.LearnFromGame(
                 this,
                 _gameHistory,

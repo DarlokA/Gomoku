@@ -126,8 +126,14 @@ namespace GomokuGame.AI
         /// Подмешивает в обучение случайную выборку из буфера (до sampleCount записей),
         /// тренирует на всех 4 симметриях каждой записи, обновляет счётчик успешных
         /// проверок по средней ошибке и удаляет записи, которые сеть выучила устойчиво.
+        /// Сеть задаётся делегатом train — так подмесь работает и для прямой сети,
+        /// и для сети внутри плагина (один и тот же порядок вызовов).
         /// </summary>
-        public void TrainMix(NeuralNetwork network, double baseLearningRate, int sampleCount, bool reverseOrientationOrder = false)
+        public void TrainMix(
+            Training.GameLearningRunner.TrainStep train,
+            double baseLearningRate,
+            int sampleCount,
+            bool reverseOrientationOrder = false)
         {
             if (_byKey.Count == 0 || sampleCount <= 0) return;
 
@@ -154,7 +160,7 @@ namespace GomokuGame.AI
                 for (int k = 0; k < n; k++)
                 {
                     int o = reverseOrientationOrder ? n - 1 - k : k;
-                    totalError += network.TrainOnExample(
+                    totalError += train(
                         sample.States[o],
                         new[] { sample.Target },
                         effectiveLr);
