@@ -27,16 +27,36 @@ namespace GomokuGame.AI.Plugins
         private readonly NeuralNetwork _network;
         private readonly bool _useRotatingEvaluation;
 
+        /// <summary>
+        /// Параметры и состояние обучения плагина (режим целей, коррекция,
+        /// lr, буфер критичных семплов, счётчик эпизодов).
+        /// По умолчанию совпадают с дефолтами AiPlayer, чтобы путь плагина
+        /// совпадал с прежним прямым путём бит-в-бит.
+        /// </summary>
+        private readonly TrainingRunSettings _training;
+
         public string Name { get; }
+
+        /// <summary>Буфер критичных семплов, в который плагин кладёт редкие позиции.</summary>
+        public CriticalSampleBuffer CriticalBuffer => _training.Buffer;
+
+        /// <summary>Чему и как обучается плагин (параметры общего цикла).</summary>
+        public TrainingRunSettings TrainingSettings => _training;
 
         /// <param name="network">Сеть с входом 324 (окно 9×9 × 4 канала) и одним выходом.</param>
         /// <param name="useRotatingEvaluation">
         /// Ротация (TTA): усреднение оценки по 4 ориентациям, как
         /// AiPlayer.UseRotatingEvaluation в прежнем пути.
         /// </param>
+        /// <param name="criticalBuffer">
+        /// Буфер критичных семплов для обучения. По умолчанию — собственный
+        /// новый буфер плагина; внешний передаётся, чтобы плагин учился
+        /// в тот же буфер, что и прежний прямой путь (эквивалентность).
+        /// </param>
         public GradeMainNetworkPlugin(
             NeuralNetwork network,
-            bool useRotatingEvaluation = false)
+            bool useRotatingEvaluation = false,
+            CriticalSampleBuffer? criticalBuffer = null)
         {
             if (network == null)
                 throw new ArgumentNullException(nameof(network));
@@ -57,6 +77,11 @@ namespace GomokuGame.AI.Plugins
 
             _network = network;
             _useRotatingEvaluation = useRotatingEvaluation;
+
+            _training = new TrainingRunSettings
+            {
+                Buffer = criticalBuffer ?? new CriticalSampleBuffer()
+            };
 
             Name = useRotatingEvaluation
                 ? "GradeMain 9x9x4 + TTA"
@@ -181,6 +206,83 @@ namespace GomokuGame.AI.Plugins
                 throw new ArgumentNullException(nameof(state));
 
             return _network.TrainOnExample(state, new[] { target }, learningRate);
+        }
+
+        /// <summary>
+        /// Обучение по нейтральной записи партии. Плагин восстанавливает
+        /// историю обучающих примеров из транскрипта (позиция + клетка семпла
+        /// + подсказки движка) и прогоняет общий цикл <see cref="GameLearningRunner"/>
+        /// со своими параметрами и своим буфером.
+        ///
+        /// Эквивалентность прежнему пути: кодировка клетки семпла на позиции
+        /// ДО фактического хода, метрики (длина линии, потенциалы) считаются на
+        /// доске с временно поставленным семплом — ровно так же, как это делал
+        /// движок в прямом пути, поэтому веса совпадают бит-в-бит.
+        /// </summary>
+        public double LearnFromGame(GameTranscript game)
+        {
+            if (game == null)
+                throw new ArgumentNullException(nameof(game));
+
+            var history = BuildHistory(game);
+
+            return GameLearningRunner.LearnFromGame(
+                _training,
+                history,
+                game.Winner,
+                game.WinLength,
+                (state, target, lr) => TrainOnState(state, target[0], lr));
+        }
+
+        /// <summary>
+        /// Восстановление истории обучения из записи партии.
+        /// Случайные ходы (Sample == null) в историю не входят — как и в
+        /// прежнем пути, где движок не записывал для них MoveRecord.
+        /// </summary>
+        private List<MoveRecord> BuildHistory(GameTranscript game)
+        {
+            var history = new List<MoveRecord>(game.Moves.Count);
+
+            foreach (var move in game.Moves)
+            {
+                var sample = move.Sample;
+                if (sample == null) continue;
+
+                // Позиция ДО фактического хода, со стороны ходящего
+                // (внутренне свои = X) — та же, на которой кодировал движок.
+                var board = ToGameBoard(move.Field);
+
+                int sr = sample.Y;
+                int sc = sample.X;
+
+                // Метрики считаются с временно поставленным семплом —
+                // ровно как в GameSession.PlayOneGame перед RecordMoveWithWeight.
+                board[sr, sc] = CellState.X;
+                int lineLengthAfter = board.GetLineLengthAt(sr, sc, CellState.X);
+                double attackPotential = board.GetLinePotential(sr, sc, CellState.X, game.WinLength);
+                double opponentPotential = board.GetMaxPotential(CellState.O, game.WinLength);
+                board[sr, sc] = CellState.Empty;
+
+                // Гарантированный x4: 4 ориентации той же позиции (семпл убран).
+                var allOrientationStates = new double[TrainingStateCount][];
+                for (int o = 0; o < TrainingStateCount; o++)
+                    allOrientationStates[o] =
+                        GradeMain.StateEncoder.Encode(board, sr, sc, CellState.X, o);
+
+                history.Add(new MoveRecord(allOrientationStates[0], sr, sc, move.Player)
+                {
+                    LineLengthAfter = lineLengthAfter,
+                    AttackPotential = attackPotential,
+                    OpponentPotential = opponentPotential,
+                    Criticality = sample.Criticality,
+                    CriticalityWeight = sample.Weight,
+                    IsForcedCorrection = sample.IsForcedCorrection,
+                    AllOrientationStates = allOrientationStates,
+                    IsCritical = sample.IsCritical
+                });
+            }
+
+            return history;
         }
 
         /// <summary>

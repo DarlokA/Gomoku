@@ -20,8 +20,46 @@ namespace GomokuGame.AI.Training
         /// </summary>
         public delegate double TrainStep(double[] state, double[] target, double learningRate);
 
+        /// <summary>
+        /// Прежний вход прямой связки с AiPlayer: параметры берутся из игрока,
+        /// завершающие действия (decay epsilon, счётчики) возвращаются в него же.
+        /// Цикл — тот же, что и для плагина (<see cref="TrainingRunSettings"/>).
+        /// </summary>
         public static double LearnFromGame(
             AiPlayer player,
+            List<MoveRecord> history,
+            CellState winner,
+            int winLength,
+            TrainStep train)
+        {
+            var settings = new TrainingRunSettings
+            {
+                Mode = player.Mode,
+                Correction = player.Correction,
+                LearningRate = player.LearningRate,
+                Discount = player.Discount,
+                AttackWeight = player.AttackWeight,
+                DefenseWeight = player.DefenseWeight,
+                Buffer = player.CriticalBuffer,
+                EpisodesTrained = player.EpisodesTrained,
+                LastAverageLoss = player.LastAverageLoss,
+                OnEpisodeCompleted = player.DecayEpsilon
+            };
+
+            double loss = LearnFromGame(settings, history, winner, winLength, train);
+
+            player.EpisodesTrained = settings.EpisodesTrained;
+            player.LastAverageLoss = settings.LastAverageLoss;
+            return loss;
+        }
+
+        /// <summary>
+        /// Цикл партии поверх произвольных параметров обучения: используется
+        /// и обёрткой над AiPlayer, и плагином, который владеет своими
+        /// гиперпараметрами и своим буфером критичных семплов.
+        /// </summary>
+        public static double LearnFromGame(
+            TrainingRunSettings settings,
             List<MoveRecord> history,
             CellState winner,
             int winLength,
@@ -37,7 +75,7 @@ namespace GomokuGame.AI.Training
             int lastWinnerIdx = TrainingTargetCalculator.FindLastWinnerIndex(history, winner);
 
             int criticalCountThisGame = 0;
-            bool reverseOrder = (player.EpisodesTrained % 2) == 1;
+            bool reverseOrder = (settings.EpisodesTrained % 2) == 1;
 
             for (int i = 0; i < history.Count; i++)
             {
@@ -47,15 +85,15 @@ namespace GomokuGame.AI.Training
                     winner,
                     lastWinnerIdx,
                     winLength,
-                    player.Discount,
-                    player.AttackWeight,
-                    player.DefenseWeight);
+                    settings.Discount,
+                    settings.AttackWeight,
+                    settings.DefenseWeight);
 
                 double target = TrainingTargetCalculator.ComputeTarget(
-                    player.Mode, move, i, context);
+                    settings.Mode, move, i, context);
 
                 double effectiveLr =
-                    player.LearningRate * move.CriticalityWeight;
+                    settings.LearningRate * move.CriticalityWeight;
 
                 if (move.AllOrientationStates != null)
                 {
@@ -91,15 +129,15 @@ namespace GomokuGame.AI.Training
                 // В постоянный буфер — только по явному флагу критичности,
                 // а не по тому, посчитаны ли 4 ориентации (теперь они есть у всех).
                 if (move.IsCritical
-                    && (player.Correction == AiPlayer.CorrectionMode.Full
-                        || player.Correction == AiPlayer.CorrectionMode.All))
+                    && (settings.Correction == AiPlayer.CorrectionMode.Full
+                        || settings.Correction == AiPlayer.CorrectionMode.All))
                 {
                     criticalCountThisGame++;
 
                     long key = CriticalSampleBuffer.ComputeKey(
                         move.AllOrientationStates![0]);
 
-                    player.CriticalBuffer.AddOrUpdate(
+                    settings.Buffer.AddOrUpdate(
                         move.AllOrientationStates,
                         target,
                         move.CriticalityWeight,
@@ -110,23 +148,23 @@ namespace GomokuGame.AI.Training
             // Full/Once/Off — дозированная подмесь, как раньше.
             // All — принудительный проход по ВСЕМУ текущему буферу каждую партию.
             int mixCount =
-                player.Correction == AiPlayer.CorrectionMode.All
-                    ? player.CriticalBuffer.BufferSize
+                settings.Correction == AiPlayer.CorrectionMode.All
+                    ? settings.Buffer.BufferSize
                     : criticalCountThisGame * 2;
 
-            player.CriticalBuffer.TrainMix(
+            settings.Buffer.TrainMix(
                 train,
-                player.LearningRate,
+                settings.LearningRate,
                 mixCount,
                 reverseOrder);
 
             // Сохраняем прежний порядок завершающих действий.
             history.Clear();
-            player.LastAverageLoss = totalLoss / count;
-            player.EpisodesTrained++;
-            player.DecayEpsilon();
+            settings.LastAverageLoss = totalLoss / count;
+            settings.EpisodesTrained++;
+            settings.OnEpisodeCompleted?.Invoke();
 
-            return player.LastAverageLoss;
+            return settings.LastAverageLoss;
         }
     }
 }

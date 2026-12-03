@@ -133,6 +133,51 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
+        public void Golden_ThreeGames_Transcript_LearningPath_Matches_Reference()
+        {
+            // Тренировка по записи партии: плагин сам восстанавливает историю
+            // из GameTranscript и ведёт общий цикл обучения своими параметрами.
+            // Обязан дать те же веса, loss и буфер, что и эталон.
+
+            // Эталонный прогон: партии играются прямым путём, у каждой партии
+            // остаётся нейтральная запись.
+            var reference = CreateRefPlayer();
+            var transcripts = new List<GameTranscript>();
+
+            for (int game = 0; game < Expected.Length; game++)
+            {
+                var result = GameSession.PlayOneGame(reference, BoardSize, WinLength);
+                transcripts.Add(result.Transcript);
+            }
+
+            // Ученик: свежая сеть того же сида, обучение — только по транскриптам.
+            // Буфер — тот, что сидирован в CreateFresh (seed ^ 0x5EED), чтобы
+            // порядок подмеси совпал с эталоном.
+            var learner = CreateRefPlayer();
+            var plugin = new GradeMainNetworkPlugin(
+                learner.Network, criticalBuffer: learner.CriticalBuffer);
+
+            Assert.AreEqual(InitialChecksum, ReferenceHash.WeightsChecksum(learner.Network),
+                "Исходные веса сети ученика до обучения");
+
+            for (int game = 0; game < Expected.Length; game++)
+            {
+                var exp = Expected[game];
+
+                double loss = plugin.LearnFromGame(transcripts[game]);
+                string ctx = $"Партия {game} (путь транскрипта)";
+
+                Assert.AreEqual(exp.Loss, loss, 0.0, $"{ctx}: loss");
+                Assert.AreEqual(exp.Checksum, ReferenceHash.WeightsChecksum(learner.Network),
+                    $"{ctx}: контрольная сумма весов и смещений");
+                Assert.AreEqual(exp.BufferSize, learner.CriticalBuffer.BufferSize,
+                    $"{ctx}: размер буфера");
+                Assert.AreEqual(exp.Episodes, plugin.TrainingSettings.EpisodesTrained,
+                    $"{ctx}: номер эпизода");
+            }
+        }
+
+        [TestMethod]
         public void Golden_ThreeGames_Transcript_Reproduces_Played_Moves()
         {
             var ai = CreateRefPlayer();

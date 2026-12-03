@@ -39,5 +39,20 @@ namespace GomokuGame.AI.Plugins
         /// сдвиг выхода к цели target. Возвращает loss (MSE) до обновления весов.
         /// </summary>
         double TrainOnState(double[] state, double target, double learningRate);
+
+        /// <summary>
+        /// Обучение сети плагина по полной нейтральной записи партии
+        /// (<see cref="GameTranscript"/>).
+        ///
+        /// Плагин сам решает, ЧЕМУ и КАК учиться: извлекает нужные
+        /// данные из транскрипта, строит цели и кодировки, делает
+        /// SGD-шаги. Возвращает средний loss за партию (как прежний
+        /// <see cref="AiPlayer.LearnFromGame"/>).
+        ///
+        /// Порядок ходов в транскрипте — строгий хронологический.
+        /// Случайные ходы (IsRandom=true) не содержат семпла и
+        /// игнорируются (в записи они есть только как сыгранные ходы).
+        /// </summary>
+        double LearnFromGame(GameTranscript game);
     }
 }
