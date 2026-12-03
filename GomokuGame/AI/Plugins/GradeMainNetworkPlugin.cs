@@ -22,7 +22,13 @@ namespace GomokuGame.AI.Plugins
     /// ε-greedy и обучающая обвязка (критичность, LastBestCandidate)
     /// остаются у AiPlayer — плагин отвечает только на «поле → ход».
     /// </summary>
+    // Чистый контракт — IGamePlugin (ход + обучение по записи партии).
+    // ITrainingMovePlugin пока реализуется ради переходной обвязки выбора
+    // хода (EncodeState/EvaluateMove для бит-в-бит эквивалентности);
+    // после её переноса интерфейс будет удалён.
+#pragma warning disable CS0618 // Type or member is obsolete
     public sealed class GradeMainNetworkPlugin : ITrainingMovePlugin
+#pragma warning restore CS0618 // Type or member is obsolete
     {
         private readonly NeuralNetwork _network;
         private readonly bool _useRotatingEvaluation;

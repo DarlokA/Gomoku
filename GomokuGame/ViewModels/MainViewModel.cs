@@ -248,7 +248,7 @@ namespace GomokuGame.ViewModels
 
             // Путь плагина (чистый API): учимся по нейтральной записи партии,
             // плагин сам решает, ЧЕМУ и КАК учиться.
-            if (_ai.MovePlugin is ITrainingMovePlugin && _transcript != null)
+            if (_ai.MovePlugin is IGamePlugin && _transcript != null)
             {
                 _transcript.Complete(winner);
                 _ai.LearnFromTranscript(_transcript);
@@ -371,7 +371,7 @@ namespace GomokuGame.ViewModels
 
                     // Путь плагина: состояния не кодируем, старую историю не
                     // заполняем — обучение пойдёт по записи партии.
-                    if (_ai.MovePlugin is ITrainingMovePlugin)
+                    if (_ai.MovePlugin is IGamePlugin)
                     {
                         // no-op
                     }

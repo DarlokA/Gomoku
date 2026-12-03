@@ -70,8 +70,8 @@ namespace GomokuGame.AI
         /// обучения в плагин.
         /// </summary>
         public CriticalSampleBuffer TrainingBuffer =>
-            MovePlugin is ITrainingMovePlugin trainingPlugin
-                ? trainingPlugin.CriticalBuffer
+            MovePlugin is IGamePlugin gamePlugin
+                ? gamePlugin.CriticalBuffer
                 : CriticalBuffer;
 
         private readonly List<MoveRecord> _gameHistory = new();
@@ -439,7 +439,11 @@ namespace GomokuGame.AI
 
             // Плагин с поддержкой обучения кодирует кандидатов и оценивает
             // выбранную клетку сам; иначе — прежний EncodeState, Value = 0.
+            // Переходная обвязка: бит-в-бит эквивалентность выбора хода
+            // требует плагиновых кодировок кандидатов (шаг 4, ITrainingMovePlugin).
+#pragma warning disable CS0618 // Type or member is obsolete
             var trainingPlugin = MovePlugin as ITrainingMovePlugin;
+#pragma warning restore CS0618 // Type or member is obsolete
 
             var pluginMove = MovePlugin!.ChooseMove(field);
             if (pluginMove == null) return null;
@@ -522,7 +526,13 @@ namespace GomokuGame.AI
         /// </summary>
         public double[][] EncodeTrainingStates(GameBoard board, int row, int col, CellState me)
         {
+            // Используется только прежним прямым путём обучения (без
+            // обучающего плагина); в plugin-пути движок состояния не кодирует.
+            // Плагин подключён — берём его кодировки (бит-в-бит совместимость
+            // с прежним путём), иначе — прямые 4 ориентации GradeMain.
+#pragma warning disable CS0618 // Type or member is obsolete
             if (MovePlugin is ITrainingMovePlugin trainingPlugin)
+#pragma warning restore CS0618 // Type or member is obsolete
             {
                 var field = Playfield.From(board, me);
                 var states = new double[trainingPlugin.TrainingStateCount][];
@@ -596,10 +606,15 @@ namespace GomokuGame.AI
 
         public double LearnFromGame(CellState winner, int winLength)
         {
-            // Обучение через плагин: SGD-шаг выполняет сеть плагина,
-            // общий цикл (цели, x4, критичный буфер) — тот же GameLearningRunner,
-            // что и в прямом пути, поэтому веса совпадают бит-в-бит.
+            // Легаси-путь старой истории MoveRecord. Обучение через плагин
+            // здесь осталось только для вызовов вне PlayOneGame (например,
+            // партии против бота); основной путь — LearnFromTranscript.
+            // SGD-шаг выполняет сеть плагина, общий цикл (цели, x4,
+            // критичный буфер) — тот же GameLearningRunner, что и в прямом
+            // пути, поэтому веса совпадают бит-в-бит.
+#pragma warning disable CS0618 // Type or member is obsolete
             if (MovePlugin is ITrainingMovePlugin trainingPlugin)
+#pragma warning restore CS0618 // Type or member is obsolete
             {
                 return GameLearningRunner.LearnFromGame(
                     this,
@@ -629,7 +644,7 @@ namespace GomokuGame.AI
             if (game == null)
                 throw new ArgumentNullException(nameof(game));
 
-            if (MovePlugin is ITrainingMovePlugin trainingPlugin)
+            if (MovePlugin is IGamePlugin gamePlugin)
             {
                 // Аналог пустой истории прямого пути: ни одного обучающего
                 // семпла — обучения нет, эпизод не засчитывается.
@@ -640,7 +655,7 @@ namespace GomokuGame.AI
                 if (samples == 0)
                     return 0;
 
-                double loss = trainingPlugin.LearnFromGame(game);
+                double loss = gamePlugin.LearnFromGame(game);
 
                 EpisodesTrained++;
                 LastAverageLoss = loss;

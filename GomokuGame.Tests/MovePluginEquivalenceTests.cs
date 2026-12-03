@@ -397,7 +397,7 @@ namespace GomokuGame.Tests
         {
             var ai = CreateRefPlayer();
             var plugin = new GradeMainNetworkPlugin(ai.Network);
-            Assert.IsInstanceOfType(plugin, typeof(ITrainingMovePlugin));
+            Assert.IsInstanceOfType(plugin, typeof(IGamePlugin));
 
             var board = CreateBoard(
                 new[] { (4, 4), (4, 5), (4, 6) },
