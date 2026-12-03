@@ -119,8 +119,11 @@ namespace GomokuGame.Tests
         {
             // Тот же прогон через плагин обязан дать те же замеры после каждой партии,
             // а не только совпасть финальными весами.
+            // Буфер — тот же, что у игрока (сид seed ^ 0x5EED), иначе порядок
+            // подмеси TrainMix не совпадёт с эталоном.
             var ai = CreateRefPlayer();
-            ai.MovePlugin = new GradeMainNetworkPlugin(ai.Network);
+            ai.MovePlugin = new GradeMainNetworkPlugin(
+                ai.Network, criticalBuffer: ai.CriticalBuffer);
 
             Assert.AreEqual(InitialChecksum, ReferenceHash.WeightsChecksum(ai.Network),
                 "Исходные веса сети до обучения");
@@ -175,6 +178,39 @@ namespace GomokuGame.Tests
                 Assert.AreEqual(exp.Episodes, plugin.TrainingSettings.EpisodesTrained,
                     $"{ctx}: номер эпизода");
             }
+        }
+
+        [TestMethod]
+        public void Plugin_Path_PlayOneGame_Does_Not_Encode_States()
+        {
+            // Шаг 2: когда подключён обучающий плагин, движок НЕ кодирует
+            // обучающие состояния и не заполняет старую историю MoveRecord —
+            // всё обучение идёт по нейтральной записи партии.
+            var ai = CreateRefPlayer();
+            ai.MovePlugin = new GradeMainNetworkPlugin(
+                ai.Network, criticalBuffer: ai.CriticalBuffer);
+
+            var result = GameSession.PlayOneGame(ai, BoardSize, WinLength);
+
+            Assert.AreEqual(0, ai.HistoryCount,
+                "В plugin-пути движок не должен заполнять старую историю MoveRecord");
+            Assert.IsTrue(result.Transcript.Moves.Count > 0,
+                "Но запись партии при этом заполнена");
+            Assert.IsTrue(result.AverageLoss > 0,
+                "И сеть реально обучилась (ненулевой loss)");
+        }
+
+        [TestMethod]
+        public void Direct_Path_PlayOneGame_Still_Uses_Legacy_History()
+        {
+            // Без плагина прежний путь сохраняется: история MoveRecord заполняется.
+            var ai = CreateRefPlayer();
+
+            GameSession.PlayOneGame(ai, BoardSize, WinLength);
+
+            // После LearnFromGame история очищается, но EpisodesTrained вырос —
+            // значит цикл прошёл по старому пути с историей.
+            Assert.AreEqual(1, ai.EpisodesTrained);
         }
 
         [TestMethod]

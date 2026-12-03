@@ -603,6 +603,41 @@ namespace GomokuGame.AI
                 winLength);
         }
 
+        /// <summary>
+        /// Обучение по нейтральной записи партии (чистый API, шаг 2):
+        /// движок и UI учатся этим методом, когда подключён обучающий плагин.
+        /// Плагин сам извлекает из записи, ЧЕМУ и КАК учиться; игрок
+        /// обновляет только свои счётчики и ε-greedy.
+        /// Без плагина — прежний прямой путь по старой истории MoveRecord
+        /// (запись служит только источником итога партии).
+        /// </summary>
+        public double LearnFromTranscript(GameTranscript game)
+        {
+            if (game == null)
+                throw new ArgumentNullException(nameof(game));
+
+            if (MovePlugin is ITrainingMovePlugin trainingPlugin)
+            {
+                // Аналог пустой истории прямого пути: ни одного обучающего
+                // семпла — обучения нет, эпизод не засчитывается.
+                int samples = 0;
+                foreach (var move in game.Moves)
+                    if (move.Sample != null) samples++;
+
+                if (samples == 0)
+                    return 0;
+
+                double loss = trainingPlugin.LearnFromGame(game);
+
+                EpisodesTrained++;
+                LastAverageLoss = loss;
+                DecayEpsilon();
+                return loss;
+            }
+
+            return LearnFromGame(game.Winner, game.WinLength);
+        }
+
         public void SetDeterministic()
         {
             Epsilon = 0.0;

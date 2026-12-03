@@ -24,6 +24,12 @@ namespace GomokuGame.ViewModels
 
         private GameLogger? _logger;
 
+        // Нейтральная запись текущей партии (для обучения плагина по
+        // контракту LearnFromGame) и обучающая обвязка последнего хода
+        // компьютера, которую MakeMove приклеивает к записи.
+        private GameTranscript? _transcript;
+        private TranscriptMove? _pendingAiTranscript;
+
         public ObservableCollection<CellViewModel> Cells { get; } = new();
 
         private CellState _currentPlayer = CellState.X;
@@ -87,6 +93,11 @@ namespace GomokuGame.ViewModels
 
             _board = new GameBoard(_settings.BoardSize, _settings.WinLength);
 
+            // Первая партия после запуска тоже должна иметь запись
+            // (NewGame в конструкторе не вызывается).
+            _transcript = new GameTranscript(
+                _settings.BoardSize, _settings.BoardSize, _settings.WinLength);
+
             CellClickCommand = new RelayCommand<CellViewModel>(
                 OnCellClick, c => c != null && c.IsEmpty && !IsGameOver);
             NewGameCommand = new RelayCommand(NewGame);
@@ -109,9 +120,12 @@ namespace GomokuGame.ViewModels
                 // Игра идёт через плагин (контракт IMovePlugin):
                 // вход — всё поле только для чтения, выход — координаты хода.
                 // Сетевая механика (плоскости 9×9, обход, аргмакс) — внутри плагина.
+                // Буфер критичных семплов — тот же, что у игрока: он сохраняется
+                // вместе с сетью (NetworkSerializer), плагин учится в него же.
                 _ai.MovePlugin = new GradeMainNetworkPlugin(
                     _ai.Network,
-                    useRotatingEvaluation: _ai.UseRotatingEvaluation);
+                    useRotatingEvaluation: _ai.UseRotatingEvaluation,
+                    criticalBuffer: _ai.CriticalBuffer);
             }
         }
 
@@ -161,6 +175,28 @@ namespace GomokuGame.ViewModels
 
         private void MakeMove(CellViewModel cell)
         {
+            // Запись партии: ход ДО изменения доски. Для хода компьютера
+            // заготовка уже собрана в MakeComputerMove (с подсказками движка);
+            // ход человека записывается без обучающего семпла.
+            if (_transcript != null)
+            {
+                if (_pendingAiTranscript != null)
+                {
+                    _transcript.AddMove(_pendingAiTranscript);
+                    _pendingAiTranscript = null;
+                }
+                else
+                {
+                    _transcript.AddMove(new TranscriptMove
+                    {
+                        Field = Playfield.From(_board, CurrentPlayer),
+                        Player = CurrentPlayer,
+                        X = cell.Col,
+                        Y = cell.Row
+                    });
+                }
+            }
+
             cell.State = CurrentPlayer;
             _board[cell.Row, cell.Col] = CurrentPlayer;
 
@@ -201,6 +237,18 @@ namespace GomokuGame.ViewModels
         private void FinishGame(CellState winner)
         {
             if (_ai == null) return;
+
+            // Путь плагина (чистый API): учимся по нейтральной записи партии,
+            // плагин сам решает, ЧЕМУ и КАК учиться.
+            if (_ai.MovePlugin is ITrainingMovePlugin && _transcript != null)
+            {
+                _transcript.Complete(winner);
+                _ai.LearnFromTranscript(_transcript);
+                _ai.Save();
+                return;
+            }
+
+            // Прежний путь: старая история MoveRecord.
             if (_ai.HistoryCount == 0) return;
 
             _ai.LearnFromGame(winner, _settings.WinLength);
@@ -230,6 +278,9 @@ namespace GomokuGame.ViewModels
             if (!IsCurrentPlayerComputer()) return;
             if (_ai == null) return;
 
+            // Позиция ДО хода — снимок чистого поля для записи партии.
+            var fieldBefore = Playfield.From(_board, CurrentPlayer);
+
             var move = _ai.ChooseMove(_board, CurrentPlayer);
             if (move == null) return;
 
@@ -240,11 +291,15 @@ namespace GomokuGame.ViewModels
             var bestCandidate = _ai.LastBestCandidate;
             var mostCritical = _ai.LastMostCritical;
 
+            bool missedWinForTranscript = false;
+            TranscriptSample? sampleForTranscript = null;
+
             // bestCandidate == null означает ε-greedy случайный ход — как и в PlayOneGame,
             // такой ход не несёт полезного обучающего сигнала и не записывается.
             if (bestCandidate != null)
             {
                 bool missedWin = MoveCriticality.MissedWin(_board, bestCandidate.Row, bestCandidate.Col, player, _settings.WinLength);
+                missedWinForTranscript = missedWin;
                 bool threatWasVisible = mostCritical != null && mostCritical.Criticality >= 0.9;
                 bool playedCorrectly = bestCandidate.Criticality >= 0.9;
 
@@ -294,23 +349,68 @@ namespace GomokuGame.ViewModels
                     int sr = sampleToRecord.Row;
                     int sc = sampleToRecord.Col;
 
-                    _board[sr, sc] = player;
-                    int sampleLineLen = _board.GetLineLengthAt(sr, sc, player);
-                    double sampleMyPotential = _board.GetLinePotential(sr, sc, player, _settings.WinLength);
-                    double sampleOppPotential = _board.GetMaxPotential(opponent, _settings.WinLength);
-                    _board[sr, sc] = CellState.Empty;
+                    // Данные движка для записи партии — всегда (плагин сам
+                    // решит, использовать ли их при обучении).
+                    sampleForTranscript = new TranscriptSample
+                    {
+                        X = sc,
+                        Y = sr,
+                        Criticality = sampleToRecord.Criticality,
+                        Weight = weight,
+                        IsForcedCorrection = isForcedCorrection,
+                        IsCritical = weight >= 5.0
+                    };
 
-                    _ai.RecordMoveWithWeight(
-                        sampleToRecord.State,
-                        sr, sc,
-                        player,
-                        sampleLineLen,
-                        sampleMyPotential,
-                        sampleOppPotential,
-                        weight,
-                        criticality: sampleToRecord.Criticality,
-                        isForcedCorrection: isForcedCorrection);
+                    // Путь плагина: состояния не кодируем, старую историю не
+                    // заполняем — обучение пойдёт по записи партии.
+                    if (_ai.MovePlugin is ITrainingMovePlugin)
+                    {
+                        // no-op
+                    }
+                    else
+                    {
+                        _board[sr, sc] = player;
+                        int sampleLineLen = _board.GetLineLengthAt(sr, sc, player);
+                        double sampleMyPotential = _board.GetLinePotential(sr, sc, player, _settings.WinLength);
+                        double sampleOppPotential = _board.GetMaxPotential(opponent, _settings.WinLength);
+                        _board[sr, sc] = CellState.Empty;
+
+                        _ai.RecordMoveWithWeight(
+                            sampleToRecord.State,
+                            sr, sc,
+                            player,
+                            sampleLineLen,
+                            sampleMyPotential,
+                            sampleOppPotential,
+                            weight,
+                            criticality: sampleToRecord.Criticality,
+                            isForcedCorrection: isForcedCorrection);
+                    }
                 }
+            }
+
+            // Заготовка хода компьютера для записи партии (добавит MakeMove).
+            if (_transcript != null)
+            {
+                _pendingAiTranscript = new TranscriptMove
+                {
+                    Field = fieldBefore,
+                    Player = player,
+                    X = col,
+                    Y = row,
+                    IsRandom = bestCandidate == null,
+                    MissedWin = missedWinForTranscript,
+                    PlayedCriticality = bestCandidate?.Criticality ?? 0.0,
+                    MostCritical = mostCritical == null
+                        ? null
+                        : new TranscriptCell
+                        {
+                            X = mostCritical.Col,
+                            Y = mostCritical.Row,
+                            Criticality = mostCritical.Criticality
+                        },
+                    Sample = sampleForTranscript
+                };
             }
 
             var cell = Cells.First(c => c.Row == row && c.Col == col);
@@ -333,6 +433,11 @@ namespace GomokuGame.ViewModels
             _ai?.ResetHistory();
             _board = new GameBoard(_settings.BoardSize, _settings.WinLength);
             InitializeBoard();
+
+            // Новая партия — новая нейтральная запись (для обучения плагина).
+            _transcript = new GameTranscript(
+                _settings.BoardSize, _settings.BoardSize, _settings.WinLength);
+            _pendingAiTranscript = null;
 
             IsGameOver = false;
             CurrentPlayer = CellState.X;

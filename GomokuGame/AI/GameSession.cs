@@ -91,6 +91,23 @@ namespace GomokuGame.AI
             // и не трогает генераторы случайных чисел.
             var transcript = new GameTranscript(boardSize, boardSize, winLength);
 
+            // Шаг 2 чистого API: когда подключён обучающий плагин, партия
+            // обучается ПО ЗАПИСИ (плагин сам строит цели и кодировки),
+            // состояния в историю движка не кодируются. Без плагина —
+            // прежний прямой путь, бит-в-бит как раньше.
+            var trainingPlugin = ai.MovePlugin as ITrainingMovePlugin;
+
+            // Единая точка обучения для всех выходов из цикла.
+            double Learn(CellState winner)
+            {
+                transcript.Complete(winner);
+
+                if (trainingPlugin != null)
+                    return ai.LearnFromTranscript(transcript);
+
+                return ai.LearnFromGame(winner, winLength);
+            }
+
             while (true)
             {
                 // Позиция ДО хода — снимок чистого поля, до любых симуляций ниже.
@@ -123,8 +140,7 @@ namespace GomokuGame.AI
                     var winLineRandom = board.GetWinningLine(row, col, current);
                     if (winLineRandom != null)
                     {
-                        double lossRandom = ai.LearnFromGame(current, winLength);
-                        transcript.Complete(current);
+                        double lossRandom = Learn(current);
                         return new GameResult
                         {
                             Winner = current,
@@ -137,8 +153,7 @@ namespace GomokuGame.AI
 
                     if (board.IsFull())
                     {
-                        double lossRandom = ai.LearnFromGame(CellState.Empty, winLength);
-                        transcript.Complete(CellState.Empty);
+                        double lossRandom = Learn(CellState.Empty);
                         return new GameResult
                         {
                             Winner = CellState.Empty,
@@ -205,36 +220,40 @@ namespace GomokuGame.AI
                 // === Симулируем ход sampleToRecord для потенциалов (до реального хода) ===
                 if (sampleToRecord != null)
                 {
-                    int sr = sampleToRecord.Row;
-                    int sc = sampleToRecord.Col;
+                    if (trainingPlugin == null)
+                    {
+                        int sr = sampleToRecord.Row;
+                        int sc = sampleToRecord.Col;
 
-                    board[sr, sc] = current;
-                    int sampleLineLen = board.GetLineLengthAt(sr, sc, current);
-                    double sampleMyPotential = board.GetLinePotential(sr, sc, current, winLength);
-                    var opponent = current == CellState.X ? CellState.O : CellState.X;
-                    double sampleOppPotential = board.GetMaxPotential(opponent, winLength);
-                    board[sr, sc] = CellState.Empty;
+                        board[sr, sc] = current;
+                        int sampleLineLen = board.GetLineLengthAt(sr, sc, current);
+                        double sampleMyPotential = board.GetLinePotential(sr, sc, current, winLength);
+                        var opponent = current == CellState.X ? CellState.O : CellState.X;
+                        double sampleOppPotential = board.GetMaxPotential(opponent, winLength);
+                        board[sr, sc] = CellState.Empty;
 
-                    // Гарантированный x4: теперь для ЛЮБОГО сэмпла, не только критичного.
-                    // isCritical отдельно решает, идёт ли он в постоянный CriticalBuffer —
-                    // буфер должен оставаться редким, а не раздуваться обычными ходами.
-                    // Кодировки даёт плагин (если подключён) или прежний прямой путь.
-                    var allOrientationStates = ai.EncodeTrainingStates(board, sr, sc, current);
+                        // Гарантированный x4: теперь для ЛЮБОГО сэмпла, не только критичного.
+                        // isCritical отдельно решает, идёт ли он в постоянный CriticalBuffer —
+                        // буфер должен оставаться редким, а не раздуваться обычными ходами.
+                        var allOrientationStates = ai.EncodeTrainingStates(board, sr, sc, current);
 
-                    bool isCritical = weight >= 5.0;
+                        bool isCritical = weight >= 5.0;
 
-                    ai.RecordMoveWithWeight(
-                        sampleToRecord.State,
-                        sr, sc,
-                        current,
-                        sampleLineLen,
-                        sampleMyPotential,
-                        sampleOppPotential,
-                        weight,
-                        criticality: sampleToRecord.Criticality,
-                        isForcedCorrection: isForcedCorrection,
-                        allOrientationStates: allOrientationStates,
-                        isCritical: isCritical);
+                        ai.RecordMoveWithWeight(
+                            sampleToRecord.State,
+                            sr, sc,
+                            current,
+                            sampleLineLen,
+                            sampleMyPotential,
+                            sampleOppPotential,
+                            weight,
+                            criticality: sampleToRecord.Criticality,
+                            isForcedCorrection: isForcedCorrection,
+                            allOrientationStates: allOrientationStates,
+                            isCritical: isCritical);
+                    }
+                    // Путь плагина: кодировок и старой истории нет — плагин
+                    // восстановит нужное из записи партии в LearnFromGame.
                 }
 
                 // === Нейтральная запись партии: фактический ход + данные движка ===
@@ -276,8 +295,7 @@ namespace GomokuGame.AI
                 var winLine = board.GetWinningLine(row, col, current);
                 if (winLine != null)
                 {
-                    double loss = ai.LearnFromGame(current, winLength);
-                    transcript.Complete(current);
+                    double loss = Learn(current);
                     return new GameResult
                     {
                         Winner = current,
@@ -291,8 +309,7 @@ namespace GomokuGame.AI
 
                 if (board.IsFull())
                 {
-                    double loss = ai.LearnFromGame(CellState.Empty, winLength);
-                    transcript.Complete(CellState.Empty);
+                    double loss = Learn(CellState.Empty);
                     return new GameResult
                     {
                         Winner = CellState.Empty,
@@ -308,8 +325,7 @@ namespace GomokuGame.AI
             }
 
             // Сюда не должны попасть, но на всякий случай
-            double finalLoss = ai.LearnFromGame(CellState.Empty, winLength);
-            transcript.Complete(CellState.Empty);
+            double finalLoss = Learn(CellState.Empty);
             return new GameResult
             {
                 Winner = CellState.Empty,

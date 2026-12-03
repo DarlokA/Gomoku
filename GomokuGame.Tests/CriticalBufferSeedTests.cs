@@ -163,7 +163,10 @@ namespace GomokuGame.Tests
             // режимом коррекции (подмесь буфера детерминирована сидом).
             var direct = AiPlayer.CreateFresh(42);
             var viaPlugin = AiPlayer.CreateFresh(42);
-            viaPlugin.MovePlugin = new GradeMainNetworkPlugin(viaPlugin.Network);
+            // Тот же сидированный буфер, что у игрока: порядок подмеси
+            // TrainMix должен совпасть с прямым путём.
+            viaPlugin.MovePlugin = new GradeMainNetworkPlugin(
+                viaPlugin.Network, criticalBuffer: viaPlugin.CriticalBuffer);
 
             GameResult r1 = default, r2 = default;
             for (int game = 0; game < 3; game++)
