@@ -37,10 +37,14 @@ namespace GomokuGame.Services
             dto.BestWinRate = player.BestWinRate;
             dto.RecentLossHistory = player.RecentLossHistory.ToArray();
 
-            // ← НОВОЕ: буфер критичных семплов — иначе он теряется при каждом
+            // Буфер критичных семплов — иначе он теряется при каждом
             // перезапуске обучения, и сеть заново ждёт, пока редкие критичные
             // позиции накопятся и закрепятся.
-            dto.CriticalSamples = player.CriticalBuffer.Snapshot()
+            // Сохраняется АКТИВНЫЙ буфер обучения: у обучающего плагина он
+            // свой (шаг 3 — буфер живёт в плагине), без плагина — собственный
+            // буфер игрока. Формат файла от этого не зависит (обратимо).
+            var buffer = player.TrainingBuffer;
+            dto.CriticalSamples = buffer.Snapshot()
                 .Select(s => new CriticalSampleDto
                 {
                     States = s.States,
@@ -51,8 +55,8 @@ namespace GomokuGame.Services
                     Key = s.Key
                 })
                 .ToArray();
-            dto.CriticalLearnedSamplesCount = player.CriticalBuffer.LearnedSamplesCount;
-            dto.CriticalTotalAttemptsToLearn = player.CriticalBuffer.TotalAttemptsToLearn;
+            dto.CriticalLearnedSamplesCount = buffer.LearnedSamplesCount;
+            dto.CriticalTotalAttemptsToLearn = buffer.TotalAttemptsToLearn;
 
             var json = JsonSerializer.Serialize(dto, Options);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

@@ -120,12 +120,20 @@ namespace GomokuGame.ViewModels
                 // Игра идёт через плагин (контракт IMovePlugin):
                 // вход — всё поле только для чтения, выход — координаты хода.
                 // Сетевая механика (плоскости 9×9, обход, аргмакс) — внутри плагина.
-                // Буфер критичных семплов — тот же, что у игрока: он сохраняется
-                // вместе с сетью (NetworkSerializer), плагин учится в него же.
-                _ai.MovePlugin = new GradeMainNetworkPlugin(
+                var plugin = new GradeMainNetworkPlugin(
                     _ai.Network,
-                    useRotatingEvaluation: _ai.UseRotatingEvaluation,
-                    criticalBuffer: _ai.CriticalBuffer);
+                    useRotatingEvaluation: _ai.UseRotatingEvaluation);
+
+                // Шаг 3: буфер критичных семплов принадлежит плагину.
+                // Загрузка сети восстановила его снимок в буфер игрока —
+                // передаём состояние буферу плагина; сохранение (Save)
+                // берёт снимок уже с плагина (AiPlayer.TrainingBuffer).
+                plugin.CriticalBuffer.RestoreState(
+                    _ai.CriticalBuffer.Snapshot(),
+                    _ai.CriticalBuffer.LearnedSamplesCount,
+                    _ai.CriticalBuffer.TotalAttemptsToLearn);
+
+                _ai.MovePlugin = plugin;
             }
         }
 
