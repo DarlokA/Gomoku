@@ -22,13 +22,12 @@ namespace GomokuGame.AI.Plugins
     /// ε-greedy и обучающая обвязка (критичность, LastBestCandidate)
     /// остаются у AiPlayer — плагин отвечает только на «поле → ход».
     /// </summary>
-    // Чистый контракт — IGamePlugin (ход + обучение по записи партии).
-    // ITrainingMovePlugin пока реализуется ради переходной обвязки выбора
-    // хода (EncodeState/EvaluateMove для бит-в-бит эквивалентности);
-    // после её переноса интерфейс будет удалён.
-#pragma warning disable CS0618 // Type or member is obsolete
-    public sealed class GradeMainNetworkPlugin : ITrainingMovePlugin
-#pragma warning restore CS0618 // Type or member is obsolete
+    // Чистый контракт — IGamePlugin: ход (ChooseMove) + обучение по записи
+    // партии (LearnFromGame) + сохраняемое состояние (CriticalBuffer).
+    // Методы EncodeState/EvaluateMove/TrainOnState остались как обычные
+    // публичные методы класса: ими пользуется обвязка LastBestCandidate
+    // и тесты эквивалентности кодировок с прямым путём.
+    public sealed class GradeMainNetworkPlugin : IGamePlugin
     {
         private readonly NeuralNetwork _network;
         private readonly bool _useRotatingEvaluation;
@@ -166,7 +165,7 @@ namespace GomokuGame.AI.Plugins
             return _network.ForwardStateless(single)[0];
         }
 
-        // ----- Обучение через плагин (ITrainingMovePlugin) -----
+        // ----- Публичные обучающие примитивы (не часть контракта) -----
 
         /// <summary>GradeMain кодирует каждую клетку в 4 ориентации.</summary>
         public int TrainingStateCount => 4;

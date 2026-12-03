@@ -431,31 +431,45 @@ namespace GomokuGame.Tests
         public void LearnFromGame_Trains_Plugin_Network_Not_Player_Field()
         {
             // Плагин владеет ОТДЕЛЬНОЙ сетью (копия весов игрока).
-            // После LearnFromGame измениться должна сеть плагина,
+            // После обучения по записи партии (чистый контракт
+            // IGamePlugin.LearnFromGame) измениться должна сеть плагина,
             // а сеть AiPlayer (его «поле») — остаться нетронутой:
             // значит обучение действительно идёт через контракт плагина.
             var ai = CreateRefPlayer();
 
             var pluginNetwork = AiPlayer.CreateFresh(42).Network; // те же веса
-            ai.MovePlugin = new GradeMainNetworkPlugin(pluginNetwork);
+            var plugin = new GradeMainNetworkPlugin(pluginNetwork);
+            ai.MovePlugin = plugin;
 
             var board = CreateBoard(
                 new[] { (4, 4), (4, 5), (4, 6) },
                 new[] { (3, 4), (3, 5) });
 
-            // Один обучающий пример через публичный контракт кодирования.
-            var states = ai.EncodeTrainingStates(board, 2, 3, CellState.X);
-            ai.RecordMoveWithWeight(
-                states[0], 2, 3, CellState.X,
-                lineLengthAfter: 3,
-                attackPotential: 0,
-                opponentPotential: 0,
-                criticalityWeight: 1.0);
+            // Один обучающий пример — нейтральная запись партии:
+            // позиция до хода + клетка семпла (подсказки движка).
+            var transcript = new GameTranscript(9, 9, 5);
+            transcript.AddMove(new TranscriptMove
+            {
+                Field = Playfield.From(board, CellState.X),
+                Player = CellState.X,
+                X = 3,
+                Y = 2,
+                Sample = new TranscriptSample
+                {
+                    X = 3,
+                    Y = 2,
+                    Criticality = 0.5,
+                    Weight = 1.0,
+                    IsForcedCorrection = false,
+                    IsCritical = false
+                }
+            });
+            transcript.Complete(CellState.X);
 
-            double loss = ai.LearnFromGame(CellState.X, 5);
+            double loss = plugin.LearnFromGame(transcript);
 
             Assert.IsTrue(loss > 0, "Обучающий шаг должен дать ненулевой loss");
-            Assert.AreEqual(1, ai.EpisodesTrained);
+            Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
 
             // Сеть плагина сдвинулась.
             var before = AiPlayer.CreateFresh(42).Network.GetLayer(0);
