@@ -170,6 +170,16 @@ namespace GomokuGame.Tests
             {
                 r1 = GameSession.PlayOneGame(direct, 9, 5);
                 r2 = GameSession.PlayOneGame(viaPlugin, 9, 5);
+
+                // Замер после КАЖДОЙ партии: если пути разойдутся,
+                // будет видно, на какой именно партии это случилось.
+                Assert.AreEqual(r1.Winner, r2.Winner, $"Партия {game}: победитель");
+                Assert.AreEqual(r1.Moves, r2.Moves, $"Партия {game}: число ходов");
+                Assert.AreEqual(r1.AverageLoss, r2.AverageLoss, 0.0, $"Партия {game}: loss");
+                Assert.AreEqual(
+                    ReferenceHash.WeightsChecksum(direct.Network),
+                    ReferenceHash.WeightsChecksum(viaPlugin.Network),
+                    $"Партия {game}: веса разошлись");
             }
 
             Assert.AreEqual(r1.Winner, r2.Winner);

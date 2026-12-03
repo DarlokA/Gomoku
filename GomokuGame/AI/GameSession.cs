@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using GomokuGame.AI;
+using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
 
 namespace GomokuGame.AI
@@ -11,6 +12,15 @@ namespace GomokuGame.AI
         public int Moves { get; set; }
         public double AverageLoss { get; set; }
         public int MissedWins { get; set; }
+
+        /// <summary>
+        /// Нейтральная запись партии (все реально сыгранные ходы + подсказки движка).
+        /// Заполняется только там, где партия записывается (сейчас — PlayOneGame).
+        /// </summary>
+        public GameTranscript? Transcript { get; set; }
+
+        /// <summary>Финальная доска партии — для проверок и диагностики.</summary>
+        public GameBoard? FinalBoard { get; set; }
     }
     /// <summary>
     /// Играть без исследования (для турниров).
@@ -76,8 +86,16 @@ namespace GomokuGame.AI
             int moves = 0;
             int missedWinsCount = 0;
 
+            // Нейтральная запись партии идёт РЯДОМ со старой историей обучения:
+            // только фиксирует факт игры и подсказки движка, ничего не считает
+            // и не трогает генераторы случайных чисел.
+            var transcript = new GameTranscript(boardSize, boardSize, winLength);
+
             while (true)
             {
+                // Позиция ДО хода — снимок чистого поля, до любых симуляций ниже.
+                var fieldBefore = Playfield.From(board, current);
+
                 var move = ai.ChooseMove(board, current);
                 if (move == null) break;
 
@@ -88,6 +106,17 @@ namespace GomokuGame.AI
                 // === ε-greedy: случайный ход без сбора семпла ===
                 if (bestCandidate == null)
                 {
+                    // Случайный ход в запись входит: он реально был сыгран,
+                    // просто обучающего семпла у него нет.
+                    transcript.AddMove(new TranscriptMove
+                    {
+                        Field = fieldBefore,
+                        Player = current,
+                        X = col,
+                        Y = row,
+                        IsRandom = true
+                    });
+
                     board[row, col] = current;
                     moves++;
 
@@ -95,13 +124,29 @@ namespace GomokuGame.AI
                     if (winLineRandom != null)
                     {
                         double lossRandom = ai.LearnFromGame(current, winLength);
-                        return new GameResult { Winner = current, Moves = moves, AverageLoss = lossRandom };
+                        transcript.Complete(current);
+                        return new GameResult
+                        {
+                            Winner = current,
+                            Moves = moves,
+                            AverageLoss = lossRandom,
+                            Transcript = transcript,
+                            FinalBoard = board
+                        };
                     }
 
                     if (board.IsFull())
                     {
                         double lossRandom = ai.LearnFromGame(CellState.Empty, winLength);
-                        return new GameResult { Winner = CellState.Empty, Moves = moves, AverageLoss = lossRandom };
+                        transcript.Complete(CellState.Empty);
+                        return new GameResult
+                        {
+                            Winner = CellState.Empty,
+                            Moves = moves,
+                            AverageLoss = lossRandom,
+                            Transcript = transcript,
+                            FinalBoard = board
+                        };
                     }
 
                     current = current == CellState.X ? CellState.O : CellState.X;
@@ -192,6 +237,38 @@ namespace GomokuGame.AI
                         isCritical: isCritical);
                 }
 
+                // === Нейтральная запись партии: фактический ход + данные движка ===
+                // Клетка sampleToRecord (в т.ч. подставленная при форс-коррекции)
+                // записывается ОТДЕЛЬНО от сыгранного хода и ходом не считается.
+                transcript.AddMove(new TranscriptMove
+                {
+                    Field = fieldBefore,
+                    Player = current,
+                    X = col,
+                    Y = row,
+                    MissedWin = missedWin,
+                    PlayedCriticality = bestCandidate.Criticality,
+                    MostCritical = mostCritical == null
+                        ? null
+                        : new TranscriptCell
+                        {
+                            X = mostCritical.Col,
+                            Y = mostCritical.Row,
+                            Criticality = mostCritical.Criticality
+                        },
+                    Sample = sampleToRecord == null
+                        ? null
+                        : new TranscriptSample
+                        {
+                            X = sampleToRecord.Col,
+                            Y = sampleToRecord.Row,
+                            Criticality = sampleToRecord.Criticality,
+                            Weight = weight,
+                            IsForcedCorrection = isForcedCorrection,
+                            IsCritical = weight >= 5.0
+                        }
+                });
+
                 // === Реальный ход ===
                 board[row, col] = current;
                 moves++;
@@ -200,13 +277,31 @@ namespace GomokuGame.AI
                 if (winLine != null)
                 {
                     double loss = ai.LearnFromGame(current, winLength);
-                    return new GameResult { Winner = current, Moves = moves, AverageLoss = loss, MissedWins = missedWinsCount };
+                    transcript.Complete(current);
+                    return new GameResult
+                    {
+                        Winner = current,
+                        Moves = moves,
+                        AverageLoss = loss,
+                        MissedWins = missedWinsCount,
+                        Transcript = transcript,
+                        FinalBoard = board
+                    };
                 }
 
                 if (board.IsFull())
                 {
                     double loss = ai.LearnFromGame(CellState.Empty, winLength);
-                    return new GameResult { Winner = CellState.Empty, Moves = moves, AverageLoss = loss, MissedWins = missedWinsCount };
+                    transcript.Complete(CellState.Empty);
+                    return new GameResult
+                    {
+                        Winner = CellState.Empty,
+                        Moves = moves,
+                        AverageLoss = loss,
+                        MissedWins = missedWinsCount,
+                        Transcript = transcript,
+                        FinalBoard = board
+                    };
                 }
 
                 current = current == CellState.X ? CellState.O : CellState.X;
@@ -214,12 +309,15 @@ namespace GomokuGame.AI
 
             // Сюда не должны попасть, но на всякий случай
             double finalLoss = ai.LearnFromGame(CellState.Empty, winLength);
+            transcript.Complete(CellState.Empty);
             return new GameResult
             {
                 Winner = CellState.Empty,
                 Moves = moves,
                 AverageLoss = finalLoss,
-                MissedWins = missedWinsCount
+                MissedWins = missedWinsCount,
+                Transcript = transcript,
+                FinalBoard = board
             };
         }
 
