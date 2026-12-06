@@ -360,9 +360,9 @@ namespace GomokuGame.AI
                 stats.GamesPlayed++;
                 stats.totalMoves += result.Moves;
                 stats.MissedWins += result.MissedWins;
-                stats.CriticalBufferSize = ai.CriticalBuffer.BufferSize;
-                stats.CriticalSamplesLearnedCount = ai.CriticalBuffer.LearnedSamplesCount;
-                stats.AverageAttemptsToLearn = ai.CriticalBuffer.AverageAttemptsToLearn;
+                stats.CriticalBufferSize = ai.TrainingBuffer.BufferSize;
+                stats.CriticalSamplesLearnedCount = ai.TrainingBuffer.LearnedSamplesCount;
+                stats.AverageAttemptsToLearn = ai.TrainingBuffer.AverageAttemptsToLearn;
                 switch (result.Winner)
                 {
                     case CellState.X: stats.XWins++; break;
@@ -562,6 +562,12 @@ namespace GomokuGame.AI
         /// Партия: обучаемый игрок против замороженного.
         /// learnerPlays — за кого играет learner (X или O).
         /// Обучается только learner. Ходы frozenOpponent в историю не пишутся.
+        ///
+        /// Когда у learner подключён обучающий плагин (IGamePlugin), партия
+        /// обучается ПО ЗАПИСИ — как в PlayOneGame: движок не кодирует состояния,
+        /// семплом является сам сыгранный ход learner с весом 1.0 (без критичности
+        /// и форс-коррекции — как в прежнем прямом пути этого метода).
+        /// Без плагина — прежний прямой путь, бит-в-бит.
         /// </summary>
         public static GameResult PlayOneGameAgainstFixed(
             AiPlayer learner,
@@ -576,21 +582,51 @@ namespace GomokuGame.AI
             var current = CellState.X;
             int moves = 0;
 
+            var trainingPlugin = learner.MovePlugin as IGamePlugin;
+
+            // Запись партии ведётся только в plugin-пути: здесь она — единственный
+            // источник обучения. В прямом пути источник — старая история MoveRecord.
+            GameTranscript? transcript = trainingPlugin == null
+                ? null
+                : new GameTranscript(boardSize, boardSize, winLength);
+
+            // Единая точка обучения для всех выходов из цикла.
+            double Learn(CellState winner)
+            {
+                if (transcript != null)
+                {
+                    transcript.Complete(winner);
+                    return learner.LearnFromTranscript(transcript);
+                }
+
+                return learner.LearnFromGame(winner, winLength);
+            }
+
             while (true)
             {
                 bool isLearner = current == learnerPlays;
                 var ai = isLearner ? learner : frozenOpponent;
+
+                // Позиция ДО хода, со стороны ходящего — снимок чистого поля.
+                Playfield? fieldBefore = transcript == null
+                    ? null
+                    : Playfield.From(board, current);
 
                 var move = ai.ChooseMove(board, current);
                 if (move == null) break;
 
                 var (row, col) = move.Value;
 
-                // Гарантированный x4, как и в PlayOneGame — вместо одной случайной
+                // Факт случайного (ε-greedy) хода learner — для записи.
+                // В прямом пути такого различия нет: здесь случайный ход
+                // learner записывается семплом на общих основаниях, вес 1.0.
+                bool isRandom = isLearner && learner.LastBestCandidate == null;
+
+                // Гарантированный x4 (прямой путь): вместо одной случайной
                 // ориентации кодируем все 4 поворота этой позиции заранее,
                 // пока клетка (row, col) ещё пустая.
                 double[][]? allOrientationStates = null;
-                if (isLearner)
+                if (isLearner && trainingPlugin == null)
                 {
                     allOrientationStates = new double[4][];
                     for (int ori = 0; ori < 4; ori++)
@@ -600,7 +636,7 @@ namespace GomokuGame.AI
                 board[row, col] = current;
                 moves++;
 
-                if (isLearner)
+                if (isLearner && transcript == null)
                 {
                     int lineLen = board.GetLineLengthAt(row, col, current);
                     double myPotential = board.GetLinePotential(row, col, current, winLength);
@@ -619,38 +655,63 @@ namespace GomokuGame.AI
                         isCritical: false);   // в League-режиме нет критического буфера — сохраняем как было
                 }
 
+                // В запись входят ВСЕ сыгранные ходы (и ходы соперника — полем,
+                // но без семпла): запись воспроизводит партию целиком.
+                transcript?.AddMove(new TranscriptMove
+                {
+                    Field = fieldBefore!,
+                    Player = current,
+                    X = col,
+                    Y = row,
+                    IsRandom = isRandom,
+                    Sample = isLearner
+                        ? new TranscriptSample
+                        {
+                            X = col,
+                            Y = row,
+                            Criticality = 0.0,
+                            Weight = 1.0,
+                            IsForcedCorrection = false,
+                            IsCritical = false
+                        }
+                        : null
+                });
+
                 var winLine = board.GetWinningLine(row, col, current);
                 if (winLine != null)
                 {
-                    double loss = learner.LearnFromGame(current, winLength);
+                    double loss = Learn(current);
                     return new GameResult
                     {
                         Winner = current,
                         Moves = moves,
-                        AverageLoss = loss
+                        AverageLoss = loss,
+                        Transcript = transcript
                     };
                 }
 
                 if (board.IsFull())
                 {
-                    double loss = learner.LearnFromGame(CellState.Empty, winLength);
+                    double loss = Learn(CellState.Empty);
                     return new GameResult
                     {
                         Winner = CellState.Empty,
                         Moves = moves,
-                        AverageLoss = loss
+                        AverageLoss = loss,
+                        Transcript = transcript
                     };
                 }
 
                 current = current == CellState.X ? CellState.O : CellState.X;
             }
 
-            double finalLoss = learner.LearnFromGame(CellState.Empty, winLength);
+            double finalLoss = Learn(CellState.Empty);
             return new GameResult
             {
                 Winner = CellState.Empty,
                 Moves = moves,
-                AverageLoss = finalLoss
+                AverageLoss = finalLoss,
+                Transcript = transcript
             };
         }
 
@@ -713,9 +774,9 @@ namespace GomokuGame.AI
                     stats.LastAverageLoss = result.AverageLoss;
                     stats.Epsilon = learner.Epsilon;
                     stats.totalMoves += result.Moves;
-                    stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
-                    stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
-                    stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
+                    stats.CriticalBufferSize = learner.TrainingBuffer.BufferSize;
+                    stats.CriticalSamplesLearnedCount = learner.TrainingBuffer.LearnedSamplesCount;
+                    stats.AverageAttemptsToLearn = learner.TrainingBuffer.AverageAttemptsToLearn;
                 }
                 played += gamesThisRun;
 
@@ -736,9 +797,9 @@ namespace GomokuGame.AI
                     stats.LastAverageLoss = result.AverageLoss;
                     stats.Epsilon = learner.Epsilon;
                     stats.totalMoves += result.Moves;
-                    stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
-                    stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
-                    stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
+                    stats.CriticalBufferSize = learner.TrainingBuffer.BufferSize;
+                    stats.CriticalSamplesLearnedCount = learner.TrainingBuffer.LearnedSamplesCount;
+                    stats.AverageAttemptsToLearn = learner.TrainingBuffer.AverageAttemptsToLearn;
                 }
                 played += gamesThisRun;
 
@@ -771,6 +832,11 @@ namespace GomokuGame.AI
         /// Партия: обучаемый игрок (learner) против бота.
         /// learnerPlays — за кого играет learner (X или O).
         /// Обучается только learner. Ходы бота в историю learner не пишутся.
+        ///
+        /// Когда у learner подключён обучающий плагин (IGamePlugin), партия
+        /// обучается ПО ЗАПИСИ — как в PlayOneGame: движок не кодирует состояния,
+        /// семплом является сам сыгранный ход learner с весом 1.0.
+        /// Без плагина — прежний прямой путь, бит-в-бит.
         /// </summary>
         public static GameResult PlayOneGameAgainstBot(
                             AiPlayer learner,
@@ -785,9 +851,32 @@ namespace GomokuGame.AI
             var current = CellState.X;
             int moves = 0;
 
+            var trainingPlugin = learner.MovePlugin as IGamePlugin;
+
+            GameTranscript? transcript = trainingPlugin == null
+                ? null
+                : new GameTranscript(boardSize, boardSize, winLength);
+
+            // Единая точка обучения для всех выходов из цикла.
+            double Learn(CellState winner)
+            {
+                if (transcript != null)
+                {
+                    transcript.Complete(winner);
+                    return learner.LearnFromTranscript(transcript);
+                }
+
+                return learner.LearnFromGame(winner, winLength);
+            }
+
             while (true)
             {
                 bool isLearner = current == learnerPlays;
+
+                // Позиция ДО хода, со стороны ходящего — снимок чистого поля.
+                Playfield? fieldBefore = transcript == null
+                    ? null
+                    : Playfield.From(board, current);
 
                 (int Row, int Col)? move;
                 if (isLearner)
@@ -799,10 +888,14 @@ namespace GomokuGame.AI
 
                 var (row, col) = move.Value;
 
-                // Гарантированный x4: вместо одной случайной ориентации кодируем
+                // Факт случайного (ε-greedy) хода learner — для записи;
+                // в прямом пути случайный ход learner записывается на общих основаниях.
+                bool isRandom = isLearner && learner.LastBestCandidate == null;
+
+                // Гарантированный x4 (прямой путь): вместо одной случайной ориентации кодируем
                 // все 4 поворота позиции заранее, пока клетка ещё пустая.
                 double[][]? allOrientationStates = null;
-                if (isLearner)
+                if (isLearner && trainingPlugin == null)
                 {
                     allOrientationStates = new double[4][];
                     for (int ori = 0; ori < 4; ori++)
@@ -812,7 +905,7 @@ namespace GomokuGame.AI
                 board[row, col] = current;
                 moves++;
 
-                if (isLearner)
+                if (isLearner && transcript == null)
                 {
                     int lineLen = board.GetLineLengthAt(row, col, current);
                     double myPotential = board.GetLinePotential(row, col, current, winLength);
@@ -830,38 +923,63 @@ namespace GomokuGame.AI
                         isCritical: false);
                 }
 
+                // В запись входят ВСЕ сыгранные ходы (и ходы бота — полем,
+                // но без семпла): запись воспроизводит партию целиком.
+                transcript?.AddMove(new TranscriptMove
+                {
+                    Field = fieldBefore!,
+                    Player = current,
+                    X = col,
+                    Y = row,
+                    IsRandom = isRandom,
+                    Sample = isLearner
+                        ? new TranscriptSample
+                        {
+                            X = col,
+                            Y = row,
+                            Criticality = 0.0,
+                            Weight = 1.0,
+                            IsForcedCorrection = false,
+                            IsCritical = false
+                        }
+                        : null
+                });
+
                 var winLine = board.GetWinningLine(row, col, current);
                 if (winLine != null)
                 {
-                    double loss = learner.LearnFromGame(current, winLength);
+                    double loss = Learn(current);
                     return new GameResult
                     {
                         Winner = current,
                         Moves = moves,
-                        AverageLoss = loss
+                        AverageLoss = loss,
+                        Transcript = transcript
                     };
                 }
 
                 if (board.IsFull())
                 {
-                    double loss = learner.LearnFromGame(CellState.Empty, winLength);
+                    double loss = Learn(CellState.Empty);
                     return new GameResult
                     {
                         Winner = CellState.Empty,
                         Moves = moves,
-                        AverageLoss = loss
+                        AverageLoss = loss,
+                        Transcript = transcript
                     };
                 }
 
                 current = current == CellState.X ? CellState.O : CellState.X;
             }
 
-            double finalLoss = learner.LearnFromGame(CellState.Empty, winLength);
+            double finalLoss = Learn(CellState.Empty);
             return new GameResult
             {
                 Winner = CellState.Empty,
                 Moves = moves,
-                AverageLoss = finalLoss
+                AverageLoss = finalLoss,
+                Transcript = transcript
             };
         }
 
@@ -905,9 +1023,9 @@ namespace GomokuGame.AI
                     stats.LastAverageLoss = result.AverageLoss;
                     stats.Epsilon = learner.Epsilon;
                     stats.totalMoves += result.Moves;
-                    stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
-                    stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
-                    stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
+                    stats.CriticalBufferSize = learner.TrainingBuffer.BufferSize;
+                    stats.CriticalSamplesLearnedCount = learner.TrainingBuffer.LearnedSamplesCount;
+                    stats.AverageAttemptsToLearn = learner.TrainingBuffer.AverageAttemptsToLearn;
                 }
 
                 onProgress?.Invoke(stats);

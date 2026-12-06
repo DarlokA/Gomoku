@@ -39,5 +39,23 @@ namespace GomokuGame.AI.Training
         /// Вызывается ровно на том же месте цикла, что и раньше.
         /// </summary>
         public System.Action? OnEpisodeCompleted { get; set; }
+
+        /// <summary>
+        /// Копирует гиперпараметры обучения и счётчики эпизодов из AiPlayer —
+        /// прежнего владельца прямого пути. Используется при подключении
+        /// обучающего плагина: цикл плагина обязан дать тот же результат,
+        /// что и прямой путь с этими же параметрами (прямой путь — эталон).
+        /// </summary>
+        public void SyncFrom(AiPlayer player)
+        {
+            Mode = player.Mode;
+            Correction = player.Correction;
+            LearningRate = player.LearningRate;
+            Discount = player.Discount;
+            AttackWeight = player.AttackWeight;
+            DefenseWeight = player.DefenseWeight;
+            EpisodesTrained = player.EpisodesTrained;
+            LastAverageLoss = player.LastAverageLoss;
+        }
     }
 }
