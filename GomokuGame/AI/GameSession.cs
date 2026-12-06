@@ -70,107 +70,43 @@ namespace GomokuGame.AI
 
     public static class GameSession
     {
+        // ─────────────────────────────────────────────────────────
+        //  Стратегии для обобщённого цикла партии
+        // ─────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Сыграть одну партию AI vs AI с обучением.
+        /// Результат движковой записи семпла (self-play):
+        /// всё, что нужно для TranscriptMove и подсчёта missedWins.
         /// </summary>
-        public static GameResult PlayOneGame(
-            AiPlayer ai,
-            int boardSize,
-            int winLength)
+        private sealed class SelfPlaySampleResult
         {
-            ai.ResetHistory();
+            public MoveCandidate? SampleToRecord { get; init; }
+            public double Weight { get; init; }
+            public bool IsForcedCorrection { get; init; }
+            public bool MissedWin { get; init; }
+            public double PlayedCriticality { get; init; }
+            public MoveCandidate? MostCritical { get; init; }
+        }
 
-            var board = new GameBoard(boardSize, winLength);
-            var current = CellState.X; // X всегда ходит первым
-            int moves = 0;
-            int missedWinsCount = 0;
+        /// <summary>
+        /// Вычисляет движковый семпл для self-play и (в прямом пути)
+        /// записывает его через RecordMoveWithWeight.
+        /// В plugin-пути doRecord = false: семпл вычисляется для transcript,
+        /// но старая история MoveRecord не пополняется.
+        /// </summary>
+        private sealed class SelfPlayRecorder
+        {
+            private readonly AiPlayer _ai;
+            private readonly bool _doRecord;
+            public SelfPlayRecorder(AiPlayer ai, bool doRecord) { _ai = ai; _doRecord = doRecord; }
 
-            // Нейтральная запись партии идёт РЯДОМ со старой историей обучения:
-            // только фиксирует факт игры и подсказки движка, ничего не считает
-            // и не трогает генераторы случайных чисел.
-            var transcript = new GameTranscript(boardSize, boardSize, winLength);
-
-            // Шаг 2 чистого API: когда подключён плагин с обучением
-            // (IGamePlugin), партия обучается ПО ЗАПИСИ (плагин сам строит
-            // цели и кодировки), состояния в историю движка не кодируются.
-            // Без плагина — прежний прямой путь, бит-в-бит как раньше.
-            var trainingPlugin = ai.MovePlugin as IGamePlugin;
-
-            // Единая точка обучения для всех выходов из цикла.
-            double Learn(CellState winner)
+            public SelfPlaySampleResult Compute(
+                GameBoard board, CellState current,
+                MoveCandidate bestCandidate, MoveCandidate? mostCritical,
+                int winLength)
             {
-                transcript.Complete(winner);
-
-                if (trainingPlugin != null)
-                    return ai.LearnFromTranscript(transcript);
-
-                return ai.LearnFromGame(winner, winLength);
-            }
-
-            while (true)
-            {
-                // Позиция ДО хода — снимок чистого поля, до любых симуляций ниже.
-                var fieldBefore = Playfield.From(board, current);
-
-                var move = ai.ChooseMove(board, current);
-                if (move == null) break;
-
-                var (row, col) = move.Value;
-                var bestCandidate = ai.LastBestCandidate;
-                var mostCritical = ai.LastMostCritical;
-
-                // === ε-greedy: случайный ход без сбора семпла ===
-                if (bestCandidate == null)
-                {
-                    // Случайный ход в запись входит: он реально был сыгран,
-                    // просто обучающего семпла у него нет.
-                    transcript.AddMove(new TranscriptMove
-                    {
-                        Field = fieldBefore,
-                        Player = current,
-                        X = col,
-                        Y = row,
-                        IsRandom = true
-                    });
-
-                    board[row, col] = current;
-                    moves++;
-
-                    var winLineRandom = board.GetWinningLine(row, col, current);
-                    if (winLineRandom != null)
-                    {
-                        double lossRandom = Learn(current);
-                        return new GameResult
-                        {
-                            Winner = current,
-                            Moves = moves,
-                            AverageLoss = lossRandom,
-                            Transcript = transcript,
-                            FinalBoard = board
-                        };
-                    }
-
-                    if (board.IsFull())
-                    {
-                        double lossRandom = Learn(CellState.Empty);
-                        return new GameResult
-                        {
-                            Winner = CellState.Empty,
-                            Moves = moves,
-                            AverageLoss = lossRandom,
-                            Transcript = transcript,
-                            FinalBoard = board
-                        };
-                    }
-
-                    current = current == CellState.X ? CellState.O : CellState.X;
-                    continue;
-                }
-
-                // === Логика выбора семпла ===
-                bool missedWin = MoveCriticality.MissedWin(board, bestCandidate.Row, bestCandidate.Col, current, winLength);
-                if (missedWin) missedWinsCount++;
+                bool missedWin = MoveCriticality.MissedWin(
+                    board, bestCandidate.Row, bestCandidate.Col, current, winLength);
                 bool threatWasVisible = mostCritical != null && mostCritical.Criticality >= 0.9;
                 bool playedCorrectly = bestCandidate.Criticality >= 0.9;
 
@@ -178,27 +114,25 @@ namespace GomokuGame.AI
                 double weight;
                 bool isForcedCorrection;
 
-                // Пункт 1: пропущена победа — если режим коррекции не Off
-                if (ai.Correction != AiPlayer.CorrectionMode.Off && missedWin)
+                // Пункт 1: пропущена победа
+                if (_ai.Correction != AiPlayer.CorrectionMode.Off && missedWin)
                 {
                     sampleToRecord = mostCritical;
                     weight = 5.0;
                     isForcedCorrection = true;
                 }
-                // Пункт 2: видна угроза, но не закрыла — если режим коррекции не Off
-                else if (ai.Correction != AiPlayer.CorrectionMode.Off && threatWasVisible && !playedCorrectly)
+                // Пункт 2: видна угроза, но не закрыла
+                else if (_ai.Correction != AiPlayer.CorrectionMode.Off
+                         && threatWasVisible && !playedCorrectly)
                 {
                     sampleToRecord = mostCritical;
                     isForcedCorrection = true;
 
-                    // Гонка: AI не просто пропустил защиту, а ВМЕСТО блока разогнал свою
-                    // линию до того же уровня критичности (need=1) — то есть выбрал ход,
-                    // который выглядит как "я тоже скоро выиграю", хотя следующий ход
-                    // достанется противнику, и тот выигрывает первым. Это строго худшая
-                    // ошибка, чем обычный пропуск защиты без видимой "своей" альтернативы.
+                    // Гонка: AI вместо блока разогнал свою линию до уровня критичности.
                     board[bestCandidate.Row, bestCandidate.Col] = current;
                     double ownPotentialAfterChosen =
-                        board.GetLinePotential(bestCandidate.Row, bestCandidate.Col, current, winLength);
+                        board.GetLinePotential(
+                            bestCandidate.Row, bestCandidate.Col, current, winLength);
                     board[bestCandidate.Row, bestCandidate.Col] = CellState.Empty;
 
                     bool isRaceMistake = ownPotentialAfterChosen >= 5.0;
@@ -217,124 +151,406 @@ namespace GomokuGame.AI
                     isForcedCorrection = false;
                 }
 
-                // === Симулируем ход sampleToRecord для потенциалов (до реального хода) ===
-                if (sampleToRecord != null)
+                // Симуляция + x4-кодировка + RecordMoveWithWeight — только прямой путь.
+                // В plugin-пути плагин восстановит нужное из transcript.
+                if (sampleToRecord != null && _doRecord)
                 {
-                    if (trainingPlugin == null)
-                    {
-                        int sr = sampleToRecord.Row;
-                        int sc = sampleToRecord.Col;
+                    int sr = sampleToRecord.Row;
+                    int sc = sampleToRecord.Col;
 
-                        board[sr, sc] = current;
-                        int sampleLineLen = board.GetLineLengthAt(sr, sc, current);
-                        double sampleMyPotential = board.GetLinePotential(sr, sc, current, winLength);
-                        var opponent = current == CellState.X ? CellState.O : CellState.X;
-                        double sampleOppPotential = board.GetMaxPotential(opponent, winLength);
-                        board[sr, sc] = CellState.Empty;
+                    board[sr, sc] = current;
+                    int sampleLineLen = board.GetLineLengthAt(sr, sc, current);
+                    double sampleMyPotential =
+                        board.GetLinePotential(sr, sc, current, winLength);
+                    var opponent = current == CellState.X ? CellState.O : CellState.X;
+                    double sampleOppPotential =
+                        board.GetMaxPotential(opponent, winLength);
+                    board[sr, sc] = CellState.Empty;
 
-                        // Гарантированный x4: теперь для ЛЮБОГО сэмпла, не только критичного.
-                        // isCritical отдельно решает, идёт ли он в постоянный CriticalBuffer —
-                        // буфер должен оставаться редким, а не раздуваться обычными ходами.
-                        var allOrientationStates = ai.EncodeTrainingStates(board, sr, sc, current);
+                    var allOrientationStates =
+                        _ai.EncodeTrainingStates(board, sr, sc, current);
 
-                        bool isCritical = weight >= 5.0;
+                    bool isCritical = weight >= 5.0;
 
-                        ai.RecordMoveWithWeight(
-                            sampleToRecord.State,
-                            sr, sc,
-                            current,
-                            sampleLineLen,
-                            sampleMyPotential,
-                            sampleOppPotential,
-                            weight,
-                            criticality: sampleToRecord.Criticality,
-                            isForcedCorrection: isForcedCorrection,
-                            allOrientationStates: allOrientationStates,
-                            isCritical: isCritical);
-                    }
-                    // Путь плагина: кодировок и старой истории нет — плагин
-                    // восстановит нужное из записи партии в LearnFromGame.
+                    _ai.RecordMoveWithWeight(
+                        sampleToRecord.State,
+                        sr, sc,
+                        current,
+                        sampleLineLen,
+                        sampleMyPotential,
+                        sampleOppPotential,
+                        weight,
+                        criticality: sampleToRecord.Criticality,
+                        isForcedCorrection: isForcedCorrection,
+                        allOrientationStates: allOrientationStates,
+                        isCritical: isCritical);
                 }
 
-                // === Нейтральная запись партии: фактический ход + данные движка ===
-                // Клетка sampleToRecord (в т.ч. подставленная при форс-коррекции)
-                // записывается ОТДЕЛЬНО от сыгранного хода и ходом не считается.
-                transcript.AddMove(new TranscriptMove
+                return new SelfPlaySampleResult
                 {
-                    Field = fieldBefore,
-                    Player = current,
-                    X = col,
-                    Y = row,
+                    SampleToRecord = sampleToRecord,
+                    Weight = weight,
+                    IsForcedCorrection = isForcedCorrection,
                     MissedWin = missedWin,
                     PlayedCriticality = bestCandidate.Criticality,
-                    MostCritical = mostCritical == null
-                        ? null
-                        : new TranscriptCell
+                    MostCritical = mostCritical
+                };
+            }
+        }
+
+        /// <summary>
+        /// Фабрика TranscriptMove — создаёт запись хода в зависимости от режима.
+        /// </summary>
+        private delegate TranscriptMove TranscriptMoveFactory(
+            Playfield fieldBefore,
+            CellState current,
+            int col, int row,
+            SelfPlaySampleResult? selfPlayResult);
+
+        /// <summary>
+        /// TranscriptMove для self-play: движковые подсказки + семпл.
+        /// </summary>
+        private static TranscriptMove CreateSelfPlayTranscriptMove(
+            Playfield fieldBefore,
+            CellState current,
+            int col, int row,
+            SelfPlaySampleResult? sp)
+        {
+            return new TranscriptMove
+            {
+                Field = fieldBefore,
+                Player = current,
+                X = col,
+                Y = row,
+                MissedWin = sp!.MissedWin,
+                PlayedCriticality = sp.PlayedCriticality,
+                MostCritical = sp.MostCritical == null
+                    ? null
+                    : new TranscriptCell
+                    {
+                        X = sp.MostCritical.Col,
+                        Y = sp.MostCritical.Row,
+                        Criticality = sp.MostCritical.Criticality
+                    },
+                Sample = sp.SampleToRecord == null
+                    ? null
+                    : new TranscriptSample
+                    {
+                        X = sp.SampleToRecord.Col,
+                        Y = sp.SampleToRecord.Row,
+                        Criticality = sp.SampleToRecord.Criticality,
+                        Weight = sp.Weight,
+                        IsForcedCorrection = sp.IsForcedCorrection,
+                        IsCritical = sp.Weight >= 5.0
+                    }
+            };
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  Обобщённый цикл партии
+        // ─────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Единый цикл партии для всех трёх режимов.
+        ///
+        /// chooseMove — делегат выбора хода (инкапсулирует AiPlayer / RotatingBot).
+        /// aiForSelfPlay — AiPlayer для доступа к LastBestCandidate/LastMostCritical
+        ///                 (null в fixed/bot, где эти поля не нужны).
+        /// isSelfPlay — ε-greedy random → ранний выход без семпла;
+        ///              движковая запись через selfPlayRecorder.
+        /// recordPlayedMove — прямой путь fixed/bot: x4 + RecordMoveWithWeight
+        ///                    на сыгранном ходе learner (вес 1.0).
+        /// learnerPlays — CellState.Empty в self-play (обе стороны учатся).
+        /// </summary>
+        private static GameResult PlayGameLoop(
+            GameBoard board,
+            int winLength,
+            Func<GameBoard, CellState, (int Row, int Col)?> chooseMove,
+            AiPlayer? aiForSelfPlay,
+            GameTranscript? transcript,
+            bool isSelfPlay,
+            SelfPlayRecorder? selfPlayRecorder,
+            bool recordPlayedMove,
+            AiPlayer learner,
+            CellState learnerPlays,
+            TranscriptMoveFactory createTranscript,
+            Func<CellState, double> learn)
+        {
+            var current = CellState.X; // X всегда ходит первым
+            int moves = 0;
+            int missedWinsCount = 0;
+
+            while (true)
+            {
+                // Позиция ДО хода — снимок чистого поля, до любых симуляций ниже.
+                Playfield? fieldBefore = transcript == null
+                    ? null
+                    : Playfield.From(board, current);
+
+                var move = chooseMove(board, current);
+                if (move == null) break;
+
+                var (row, col) = move.Value;
+
+                if (isSelfPlay)
+                {
+                    // ───────── self-play ─────────
+                    var bestCandidate = aiForSelfPlay!.LastBestCandidate;
+                    var mostCritical = aiForSelfPlay.LastMostCritical;
+
+                    // ε-greedy: случайный ход без семпла
+                    if (bestCandidate == null)
+                    {
+                        // Случайный ход в запись входит — он реально был сыгран,
+                        // просто обучающего семпла у него нет.
+                        transcript?.AddMove(new TranscriptMove
                         {
-                            X = mostCritical.Col,
-                            Y = mostCritical.Row,
-                            Criticality = mostCritical.Criticality
-                        },
-                    Sample = sampleToRecord == null
-                        ? null
-                        : new TranscriptSample
+                            Field = fieldBefore!,
+                            Player = current,
+                            X = col,
+                            Y = row,
+                            IsRandom = true
+                        });
+
+                        board[row, col] = current;
+                        moves++;
+
+                        var winLineRandom = board.GetWinningLine(row, col, current);
+                        if (winLineRandom != null)
                         {
-                            X = sampleToRecord.Col,
-                            Y = sampleToRecord.Row,
-                            Criticality = sampleToRecord.Criticality,
-                            Weight = weight,
-                            IsForcedCorrection = isForcedCorrection,
-                            IsCritical = weight >= 5.0
+                            double lossRandom = learn(current);
+                            return new GameResult
+                            {
+                                Winner = current,
+                                Moves = moves,
+                                AverageLoss = lossRandom,
+                                Transcript = transcript,
+                                FinalBoard = board
+                            };
                         }
-                });
 
-                // === Реальный ход ===
-                board[row, col] = current;
-                moves++;
+                        if (board.IsFull())
+                        {
+                            double lossRandom = learn(CellState.Empty);
+                            return new GameResult
+                            {
+                                Winner = CellState.Empty,
+                                Moves = moves,
+                                AverageLoss = lossRandom,
+                                Transcript = transcript,
+                                FinalBoard = board
+                            };
+                        }
 
-                var winLine = board.GetWinningLine(row, col, current);
-                if (winLine != null)
-                {
-                    double loss = Learn(current);
-                    return new GameResult
+                        current = current == CellState.X ? CellState.O : CellState.X;
+                        continue;
+                    }
+
+                    // Движковая запись семпла (self-play, всегда вычисляем для transcript)
+                    var spResult = selfPlayRecorder!.Compute(
+                        board, current, bestCandidate, mostCritical, winLength);
+                    if (spResult.MissedWin) missedWinsCount++;
+
+                    // Transcript-запись
+                    transcript?.AddMove(createTranscript(
+                        fieldBefore!, current, col, row, spResult));
+
+                    // Реальный ход
+                    board[row, col] = current;
+                    moves++;
+
+                    var winLine = board.GetWinningLine(row, col, current);
+                    if (winLine != null)
                     {
-                        Winner = current,
-                        Moves = moves,
-                        AverageLoss = loss,
-                        MissedWins = missedWinsCount,
-                        Transcript = transcript,
-                        FinalBoard = board
-                    };
+                        double loss = learn(current);
+                        return new GameResult
+                        {
+                            Winner = current,
+                            Moves = moves,
+                            AverageLoss = loss,
+                            MissedWins = missedWinsCount,
+                            Transcript = transcript,
+                            FinalBoard = board
+                        };
+                    }
+
+                    if (board.IsFull())
+                    {
+                        double loss = learn(CellState.Empty);
+                        return new GameResult
+                        {
+                            Winner = CellState.Empty,
+                            Moves = moves,
+                            AverageLoss = loss,
+                            MissedWins = missedWinsCount,
+                            Transcript = transcript,
+                            FinalBoard = board
+                        };
+                    }
                 }
-
-                if (board.IsFull())
+                else
                 {
-                    double loss = Learn(CellState.Empty);
-                    return new GameResult
+                    // ───────── fixed / bot ─────────
+                    bool isLearner = current == learnerPlays;
+
+                    // x4-кодировка ДО постановки камня (прямой путь fixed/bot)
+                    double[][]? allOrientationStates = null;
+                    if (isLearner && recordPlayedMove)
                     {
-                        Winner = CellState.Empty,
-                        Moves = moves,
-                        AverageLoss = loss,
-                        MissedWins = missedWinsCount,
-                        Transcript = transcript,
-                        FinalBoard = board
-                    };
+                        allOrientationStates = new double[4][];
+                        for (int ori = 0; ori < 4; ori++)
+                            allOrientationStates[ori] =
+                                StateEncoder.Encode(board, row, col, current, ori);
+                    }
+
+                    // Реальный ход
+                    board[row, col] = current;
+                    moves++;
+
+                    // RecordMoveWithWeight ПОСЛЕ постановки камня (прямой путь)
+                    if (isLearner && recordPlayedMove)
+                    {
+                        int lineLen = board.GetLineLengthAt(row, col, current);
+                        double myPotential =
+                            board.GetLinePotential(row, col, current, winLength);
+                        var opponent =
+                            current == CellState.X ? CellState.O : CellState.X;
+                        double oppPotential =
+                            board.GetMaxPotential(opponent, winLength);
+
+                        learner.RecordMoveWithWeight(
+                            allOrientationStates![0],
+                            row, col, current,
+                            lineLen, myPotential, oppPotential,
+                            criticalityWeight: 1.0,
+                            allOrientationStates: allOrientationStates,
+                            isCritical: false);
+                    }
+
+                    // Transcript-запись (fixed/bot): семпл = сыгранный ход learner, вес 1.0
+                    bool isRandom = isLearner && learner.LastBestCandidate == null;
+                    transcript?.AddMove(new TranscriptMove
+                    {
+                        Field = fieldBefore!,
+                        Player = current,
+                        X = col,
+                        Y = row,
+                        IsRandom = isRandom,
+                        Sample = isLearner
+                            ? new TranscriptSample
+                            {
+                                X = col,
+                                Y = row,
+                                Criticality = 0.0,
+                                Weight = 1.0,
+                                IsForcedCorrection = false,
+                                IsCritical = false
+                            }
+                            : null
+                    });
+
+                    var winLine = board.GetWinningLine(row, col, current);
+                    if (winLine != null)
+                    {
+                        double loss = learn(current);
+                        return new GameResult
+                        {
+                            Winner = current,
+                            Moves = moves,
+                            AverageLoss = loss,
+                            Transcript = transcript
+                        };
+                    }
+
+                    if (board.IsFull())
+                    {
+                        double loss = learn(CellState.Empty);
+                        return new GameResult
+                        {
+                            Winner = CellState.Empty,
+                            Moves = moves,
+                            AverageLoss = loss,
+                            Transcript = transcript
+                        };
+                    }
                 }
 
                 current = current == CellState.X ? CellState.O : CellState.X;
             }
 
             // Сюда не должны попасть, но на всякий случай
-            double finalLoss = Learn(CellState.Empty);
+            double finalLoss = learn(CellState.Empty);
+            if (isSelfPlay)
+                return new GameResult
+                {
+                    Winner = CellState.Empty,
+                    Moves = moves,
+                    AverageLoss = finalLoss,
+                    MissedWins = missedWinsCount,
+                    Transcript = transcript,
+                    FinalBoard = board
+                };
+
             return new GameResult
             {
                 Winner = CellState.Empty,
                 Moves = moves,
                 AverageLoss = finalLoss,
-                MissedWins = missedWinsCount,
-                Transcript = transcript,
-                FinalBoard = board
+                Transcript = transcript
             };
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  Публичные методы — тонкие обёртки над PlayGameLoop
+        // ─────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Сыграть одну партию AI vs AI с обучением.
+        /// </summary>
+        public static GameResult PlayOneGame(
+            AiPlayer ai,
+            int boardSize,
+            int winLength)
+        {
+            ai.ResetHistory();
+
+            var board = new GameBoard(boardSize, winLength);
+
+            // Нейтральная запись партии идёт РЯДОМ со старой историей обучения:
+            // только фиксирует факт игры и подсказки движка, ничего не считает
+            // и не трогает генераторы случайных чисел.
+            var transcript = new GameTranscript(boardSize, boardSize, winLength);
+
+            var trainingPlugin = ai.MovePlugin as IGamePlugin;
+
+            // Семпл вычисляется ВСЕГДА (для transcript), но RecordMoveWithWeight
+            // вызывается только в прямом пути (без плагина).
+            var selfPlayRecorder = new SelfPlayRecorder(ai, doRecord: trainingPlugin == null);
+
+            // Единая точка обучения для всех выходов из цикла.
+            double Learn(CellState winner)
+            {
+                transcript.Complete(winner);
+
+                if (trainingPlugin != null)
+                    return ai.LearnFromTranscript(transcript);
+
+                return ai.LearnFromGame(winner, winLength);
+            }
+
+            return PlayGameLoop(
+                board,
+                winLength,
+                chooseMove: (b, c) => ai.ChooseMove(b, c),
+                aiForSelfPlay: ai,
+                transcript: transcript,
+                isSelfPlay: true,
+                selfPlayRecorder: selfPlayRecorder,
+                recordPlayedMove: false,
+                learner: ai,
+                learnerPlays: CellState.Empty,
+                createTranscript: CreateSelfPlayTranscriptMove,
+                learn: Learn);
         }
 
         /// <summary>
@@ -579,8 +795,6 @@ namespace GomokuGame.AI
             learner.ResetHistory();
 
             var board = new GameBoard(boardSize, winLength);
-            var current = CellState.X;
-            int moves = 0;
 
             var trainingPlugin = learner.MovePlugin as IGamePlugin;
 
@@ -589,6 +803,9 @@ namespace GomokuGame.AI
             GameTranscript? transcript = trainingPlugin == null
                 ? null
                 : new GameTranscript(boardSize, boardSize, winLength);
+
+            // Прямой путь записывает сыгранный ход learner (x4 + RecordMoveWithWeight).
+            bool recordPlayedMove = trainingPlugin == null;
 
             // Единая точка обучения для всех выходов из цикла.
             double Learn(CellState winner)
@@ -602,117 +819,23 @@ namespace GomokuGame.AI
                 return learner.LearnFromGame(winner, winLength);
             }
 
-            while (true)
-            {
-                bool isLearner = current == learnerPlays;
-                var ai = isLearner ? learner : frozenOpponent;
-
-                // Позиция ДО хода, со стороны ходящего — снимок чистого поля.
-                Playfield? fieldBefore = transcript == null
-                    ? null
-                    : Playfield.From(board, current);
-
-                var move = ai.ChooseMove(board, current);
-                if (move == null) break;
-
-                var (row, col) = move.Value;
-
-                // Факт случайного (ε-greedy) хода learner — для записи.
-                // В прямом пути такого различия нет: здесь случайный ход
-                // learner записывается семплом на общих основаниях, вес 1.0.
-                bool isRandom = isLearner && learner.LastBestCandidate == null;
-
-                // Гарантированный x4 (прямой путь): вместо одной случайной
-                // ориентации кодируем все 4 поворота этой позиции заранее,
-                // пока клетка (row, col) ещё пустая.
-                double[][]? allOrientationStates = null;
-                if (isLearner && trainingPlugin == null)
+            return PlayGameLoop(
+                board,
+                winLength,
+                chooseMove: (b, c) =>
                 {
-                    allOrientationStates = new double[4][];
-                    for (int ori = 0; ori < 4; ori++)
-                        allOrientationStates[ori] = StateEncoder.Encode(board, row, col, current, ori);
-                }
-
-                board[row, col] = current;
-                moves++;
-
-                if (isLearner && transcript == null)
-                {
-                    int lineLen = board.GetLineLengthAt(row, col, current);
-                    double myPotential = board.GetLinePotential(row, col, current, winLength);
-                    var opponent = current == CellState.X ? CellState.O : CellState.X;
-                    double oppPotential = board.GetMaxPotential(opponent, winLength);
-
-                    // RecordMoveWithWeight вместо RecordMove: criticalityWeight: 1.0 даёт
-                    // тот же эффективный learning rate, что и прежний RecordMove по умолчанию —
-                    // меняется только набор ориентаций, не сила обучения.
-                    learner.RecordMoveWithWeight(
-                        allOrientationStates![0],
-                        row, col, current,
-                        lineLen, myPotential, oppPotential,
-                        criticalityWeight: 1.0,
-                        allOrientationStates: allOrientationStates,
-                        isCritical: false);   // в League-режиме нет критического буфера — сохраняем как было
-                }
-
-                // В запись входят ВСЕ сыгранные ходы (и ходы соперника — полем,
-                // но без семпла): запись воспроизводит партию целиком.
-                transcript?.AddMove(new TranscriptMove
-                {
-                    Field = fieldBefore!,
-                    Player = current,
-                    X = col,
-                    Y = row,
-                    IsRandom = isRandom,
-                    Sample = isLearner
-                        ? new TranscriptSample
-                        {
-                            X = col,
-                            Y = row,
-                            Criticality = 0.0,
-                            Weight = 1.0,
-                            IsForcedCorrection = false,
-                            IsCritical = false
-                        }
-                        : null
-                });
-
-                var winLine = board.GetWinningLine(row, col, current);
-                if (winLine != null)
-                {
-                    double loss = Learn(current);
-                    return new GameResult
-                    {
-                        Winner = current,
-                        Moves = moves,
-                        AverageLoss = loss,
-                        Transcript = transcript
-                    };
-                }
-
-                if (board.IsFull())
-                {
-                    double loss = Learn(CellState.Empty);
-                    return new GameResult
-                    {
-                        Winner = CellState.Empty,
-                        Moves = moves,
-                        AverageLoss = loss,
-                        Transcript = transcript
-                    };
-                }
-
-                current = current == CellState.X ? CellState.O : CellState.X;
-            }
-
-            double finalLoss = Learn(CellState.Empty);
-            return new GameResult
-            {
-                Winner = CellState.Empty,
-                Moves = moves,
-                AverageLoss = finalLoss,
-                Transcript = transcript
-            };
+                    var ai = c == learnerPlays ? learner : frozenOpponent;
+                    return ai.ChooseMove(b, c);
+                },
+                aiForSelfPlay: null,
+                transcript: transcript,
+                isSelfPlay: false,
+                selfPlayRecorder: null,
+                recordPlayedMove: recordPlayedMove,
+                learner: learner,
+                learnerPlays: learnerPlays,
+                createTranscript: null!, // fixed/bot: transcript создаётся inline в loop
+                learn: Learn);
         }
 
         /// <summary>
@@ -848,14 +971,14 @@ namespace GomokuGame.AI
             learner.ResetHistory();
 
             var board = new GameBoard(boardSize, winLength);
-            var current = CellState.X;
-            int moves = 0;
 
             var trainingPlugin = learner.MovePlugin as IGamePlugin;
 
             GameTranscript? transcript = trainingPlugin == null
                 ? null
                 : new GameTranscript(boardSize, boardSize, winLength);
+
+            bool recordPlayedMove = trainingPlugin == null;
 
             // Единая точка обучения для всех выходов из цикла.
             double Learn(CellState winner)
@@ -869,118 +992,24 @@ namespace GomokuGame.AI
                 return learner.LearnFromGame(winner, winLength);
             }
 
-            while (true)
-            {
-                bool isLearner = current == learnerPlays;
-
-                // Позиция ДО хода, со стороны ходящего — снимок чистого поля.
-                Playfield? fieldBefore = transcript == null
-                    ? null
-                    : Playfield.From(board, current);
-
-                (int Row, int Col)? move;
-                if (isLearner)
-                    move = learner.ChooseMove(board, current);
-                else
-                    move = bot.ChooseMove(board, current);
-
-                if (move == null) break;
-
-                var (row, col) = move.Value;
-
-                // Факт случайного (ε-greedy) хода learner — для записи;
-                // в прямом пути случайный ход learner записывается на общих основаниях.
-                bool isRandom = isLearner && learner.LastBestCandidate == null;
-
-                // Гарантированный x4 (прямой путь): вместо одной случайной ориентации кодируем
-                // все 4 поворота позиции заранее, пока клетка ещё пустая.
-                double[][]? allOrientationStates = null;
-                if (isLearner && trainingPlugin == null)
+            return PlayGameLoop(
+                board,
+                winLength,
+                chooseMove: (b, c) =>
                 {
-                    allOrientationStates = new double[4][];
-                    for (int ori = 0; ori < 4; ori++)
-                        allOrientationStates[ori] = StateEncoder.Encode(board, row, col, current, ori);
-                }
-
-                board[row, col] = current;
-                moves++;
-
-                if (isLearner && transcript == null)
-                {
-                    int lineLen = board.GetLineLengthAt(row, col, current);
-                    double myPotential = board.GetLinePotential(row, col, current, winLength);
-                    var opponent = current == CellState.X ? CellState.O : CellState.X;
-                    double oppPotential = board.GetMaxPotential(opponent, winLength);
-
-                    // RecordMoveWithWeight вместо RecordMove: criticalityWeight: 1.0 даёт
-                    // тот же эффективный learning rate, что и прежний RecordMove по умолчанию.
-                    learner.RecordMoveWithWeight(
-                        allOrientationStates![0],
-                        row, col, current,
-                        lineLen, myPotential, oppPotential,
-                        criticalityWeight: 1.0,
-                        allOrientationStates: allOrientationStates,
-                        isCritical: false);
-                }
-
-                // В запись входят ВСЕ сыгранные ходы (и ходы бота — полем,
-                // но без семпла): запись воспроизводит партию целиком.
-                transcript?.AddMove(new TranscriptMove
-                {
-                    Field = fieldBefore!,
-                    Player = current,
-                    X = col,
-                    Y = row,
-                    IsRandom = isRandom,
-                    Sample = isLearner
-                        ? new TranscriptSample
-                        {
-                            X = col,
-                            Y = row,
-                            Criticality = 0.0,
-                            Weight = 1.0,
-                            IsForcedCorrection = false,
-                            IsCritical = false
-                        }
-                        : null
-                });
-
-                var winLine = board.GetWinningLine(row, col, current);
-                if (winLine != null)
-                {
-                    double loss = Learn(current);
-                    return new GameResult
-                    {
-                        Winner = current,
-                        Moves = moves,
-                        AverageLoss = loss,
-                        Transcript = transcript
-                    };
-                }
-
-                if (board.IsFull())
-                {
-                    double loss = Learn(CellState.Empty);
-                    return new GameResult
-                    {
-                        Winner = CellState.Empty,
-                        Moves = moves,
-                        AverageLoss = loss,
-                        Transcript = transcript
-                    };
-                }
-
-                current = current == CellState.X ? CellState.O : CellState.X;
-            }
-
-            double finalLoss = Learn(CellState.Empty);
-            return new GameResult
-            {
-                Winner = CellState.Empty,
-                Moves = moves,
-                AverageLoss = finalLoss,
-                Transcript = transcript
-            };
+                    if (c == learnerPlays)
+                        return learner.ChooseMove(b, c);
+                    return bot.ChooseMove(b, c);
+                },
+                aiForSelfPlay: null,
+                transcript: transcript,
+                isSelfPlay: false,
+                selfPlayRecorder: null,
+                recordPlayedMove: recordPlayedMove,
+                learner: learner,
+                learnerPlays: learnerPlays,
+                createTranscript: null!, // fixed/bot: transcript создаётся inline в loop
+                learn: Learn);
         }
 
         /// <summary>
