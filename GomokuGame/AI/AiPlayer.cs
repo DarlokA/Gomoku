@@ -56,23 +56,17 @@ namespace GomokuGame.AI
         public MoveCandidate? LastMostCritical { get; private set; }
 
         /// <summary>
-        /// Постоянный буфер редких критичных позиций — живёт вместе с AiPlayer
-        /// на протяжении всего обучения, не очищается между партиями.
-        /// Используется прежним прямым путём обучения (без плагина).
-        /// </summary>
-        public CriticalSampleBuffer CriticalBuffer { get; } = new CriticalSampleBuffer();
-
-        /// <summary>
         /// Буфер критичных семплов, которым реально пользуется обучение:
         /// буфер обучающего плагина, если он подключён, иначе собственный
-        /// буфер игрока (прямой путь). Сериализация сети сохраняет именно
-        /// этот буфер — состояние обучения не теряется при переезде
-        /// обучения в плагин.
+        /// буфер игрока (прежний прямой путь). Фасад — как у гиперпараметров:
+        /// плагин владеет своим буфером, а движок, статистика и сериализация
+        /// сети обращаются к активному буферу через игрока и не знают,
+        /// кому он принадлежит. Состояние обучения не теряется при переезде
+        /// обучения в плагин — файл сети сохраняет именно активный буфер.
         /// </summary>
-        public CriticalSampleBuffer TrainingBuffer =>
-            MovePlugin is IGamePlugin gamePlugin
-                ? gamePlugin.CriticalBuffer
-                : CriticalBuffer;
+        public CriticalSampleBuffer CriticalBuffer => ActiveTraining?.Buffer ?? _criticalBuffer;
+
+        private readonly CriticalSampleBuffer _criticalBuffer = new CriticalSampleBuffer();
 
         private readonly List<MoveRecord> _gameHistory = new();
         

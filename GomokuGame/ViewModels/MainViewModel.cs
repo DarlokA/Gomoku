@@ -125,9 +125,10 @@ namespace GomokuGame.ViewModels
                     useRotatingEvaluation: _ai.UseRotatingEvaluation);
 
                 // Шаг 3: буфер критичных семплов принадлежит плагину.
-                // Загрузка сети восстановила его снимок в буфер игрока —
-                // передаём состояние буферу плагина; сохранение (Save)
-                // берёт снимок уже с плагина (AiPlayer.TrainingBuffer).
+                // Загрузка сети восстановила его снимок в собственный буфер
+                // игрока (плагина ещё нет) — передаём состояние буферу
+                // плагина; после подключения AiPlayer.CriticalBuffer — фасад
+                // на буфер плагина, и сохранение (Save) берёт снимок с него.
                 plugin.CriticalBuffer.RestoreState(
                     _ai.CriticalBuffer.Snapshot(),
                     _ai.CriticalBuffer.LearnedSamplesCount,

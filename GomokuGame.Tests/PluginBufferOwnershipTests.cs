@@ -10,7 +10,8 @@ namespace GomokuGame.Tests
     /// <summary>
     /// Шаг 3 чистого API: буфер критичных семплов принадлежит обучающему
     /// плагину, сериализация сети сохраняет активный буфер обучения
-    /// (<see cref="AiPlayer.TrainingBuffer"/>). Формат файла сети не
+    /// (фасад <see cref="AiPlayer.CriticalBuffer"/>: буфер плагина,
+    /// когда он подключён). Формат файла сети не
     /// менялся — старые *.json совместимы.
     /// </summary>
     [TestClass]
@@ -54,11 +55,11 @@ namespace GomokuGame.Tests
                     $"Партия {game}: размер буфера плагина");
             }
 
-            // Собственный буфер игрока в plugin-пути остался неиспользованным.
-            Assert.AreEqual(0, learner.CriticalBuffer.BufferSize,
-                "Прямой буфер игрока не должен заполняться, когда есть обучающий плагин");
-            Assert.AreSame(plugin.CriticalBuffer, learner.TrainingBuffer,
-                "Активный буфер — буфер плагина");
+            // В plugin-пути активный буфер — буфер плагина: фасад
+            // AiPlayer.CriticalBuffer возвращает именно его, а собственный
+            // буфер игрока остаётся неиспользованным (приватная деталь).
+            Assert.AreSame(plugin.CriticalBuffer, learner.CriticalBuffer,
+                "Активный буфер (фасад игрока) — буфер плагина");
         }
 
         [TestMethod]
@@ -103,7 +104,7 @@ namespace GomokuGame.Tests
                     ReferenceHash.WeightsChecksum(loaded.Network),
                     "Веса после save/load совпали");
                 Assert.AreEqual(plugin.CriticalBuffer.BufferSize,
-                    loaded.TrainingBuffer.BufferSize,
+                    loaded.CriticalBuffer.BufferSize,
                     "Активный буфер после передачи плагину — тот же объём");
 
                 // Продолжение обучения через плагин работает на восстановленном буфере.
@@ -146,7 +147,7 @@ namespace GomokuGame.Tests
                 loaded.MovePlugin = plugin;
 
                 Assert.AreEqual(direct.CriticalBuffer.BufferSize,
-                    loaded.TrainingBuffer.BufferSize,
+                    loaded.CriticalBuffer.BufferSize,
                     "Плагиновый буфер получил состояние из старого файла");
 
                 var result = GameSession.PlayOneGame(loaded, 9, 5);
@@ -159,18 +160,25 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void TrainingBuffer_Follows_Plugin_Connection()
+        public void CriticalBuffer_Follows_Plugin_Connection()
         {
+            // AiPlayer.CriticalBuffer — фасад активного буфера обучения:
+            // без плагина — собственный буфер игрока, с обучающим плагином —
+            // буфер плагина. Сериализация и статистика работают через него
+            // и не знают, кому буфер принадлежит.
             var ai = AiPlayer.CreateFresh(5);
 
-            Assert.AreSame(ai.CriticalBuffer, ai.TrainingBuffer,
+            var ownBuffer = ai.CriticalBuffer;
+            Assert.AreSame(ownBuffer, ai.CriticalBuffer,
                 "Без плагина активный буфер — собственный буфер игрока");
 
             var plugin = new GradeMainNetworkPlugin(ai.Network);
             ai.MovePlugin = plugin;
 
-            Assert.AreSame(plugin.CriticalBuffer, ai.TrainingBuffer,
+            Assert.AreSame(plugin.CriticalBuffer, ai.CriticalBuffer,
                 "С обучающим плагином активный буфер — буфер плагина");
+            Assert.AreNotSame(ownBuffer, ai.CriticalBuffer,
+                "Прежний собственный буфер игрока больше не активен");
         }
     }
 }

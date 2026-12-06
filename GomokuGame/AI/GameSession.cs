@@ -360,9 +360,9 @@ namespace GomokuGame.AI
                 stats.GamesPlayed++;
                 stats.totalMoves += result.Moves;
                 stats.MissedWins += result.MissedWins;
-                stats.CriticalBufferSize = ai.TrainingBuffer.BufferSize;
-                stats.CriticalSamplesLearnedCount = ai.TrainingBuffer.LearnedSamplesCount;
-                stats.AverageAttemptsToLearn = ai.TrainingBuffer.AverageAttemptsToLearn;
+                stats.CriticalBufferSize = ai.CriticalBuffer.BufferSize;
+                stats.CriticalSamplesLearnedCount = ai.CriticalBuffer.LearnedSamplesCount;
+                stats.AverageAttemptsToLearn = ai.CriticalBuffer.AverageAttemptsToLearn;
                 switch (result.Winner)
                 {
                     case CellState.X: stats.XWins++; break;
@@ -774,9 +774,9 @@ namespace GomokuGame.AI
                     stats.LastAverageLoss = result.AverageLoss;
                     stats.Epsilon = learner.Epsilon;
                     stats.totalMoves += result.Moves;
-                    stats.CriticalBufferSize = learner.TrainingBuffer.BufferSize;
-                    stats.CriticalSamplesLearnedCount = learner.TrainingBuffer.LearnedSamplesCount;
-                    stats.AverageAttemptsToLearn = learner.TrainingBuffer.AverageAttemptsToLearn;
+                    stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
+                    stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
+                    stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
                 }
                 played += gamesThisRun;
 
@@ -797,9 +797,9 @@ namespace GomokuGame.AI
                     stats.LastAverageLoss = result.AverageLoss;
                     stats.Epsilon = learner.Epsilon;
                     stats.totalMoves += result.Moves;
-                    stats.CriticalBufferSize = learner.TrainingBuffer.BufferSize;
-                    stats.CriticalSamplesLearnedCount = learner.TrainingBuffer.LearnedSamplesCount;
-                    stats.AverageAttemptsToLearn = learner.TrainingBuffer.AverageAttemptsToLearn;
+                    stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
+                    stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
+                    stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
                 }
                 played += gamesThisRun;
 
@@ -1023,9 +1023,9 @@ namespace GomokuGame.AI
                     stats.LastAverageLoss = result.AverageLoss;
                     stats.Epsilon = learner.Epsilon;
                     stats.totalMoves += result.Moves;
-                    stats.CriticalBufferSize = learner.TrainingBuffer.BufferSize;
-                    stats.CriticalSamplesLearnedCount = learner.TrainingBuffer.LearnedSamplesCount;
-                    stats.AverageAttemptsToLearn = learner.TrainingBuffer.AverageAttemptsToLearn;
+                    stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
+                    stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
+                    stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
                 }
 
                 onProgress?.Invoke(stats);

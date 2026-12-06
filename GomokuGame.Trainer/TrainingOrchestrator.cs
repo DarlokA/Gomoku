@@ -202,8 +202,8 @@ namespace GomokuGame.Trainer
             var sw = Stopwatch.StartNew();
             long sessionGames = 0;
 
-            long lastCriticalBufferSize = ai.TrainingBuffer.BufferSize;
-            long lastCriticalSamplesLearnedCount = ai.TrainingBuffer.LearnedSamplesCount;
+            long lastCriticalBufferSize = ai.CriticalBuffer.BufferSize;
+            long lastCriticalSamplesLearnedCount = ai.CriticalBuffer.LearnedSamplesCount;
 
             Console.WriteLine($"{"Done",12} | {"X",10} {"O",10} {"Draw",8} | {"Loss",7} | {"Eps",5} | {"Missed",10} | {"Time",8} | {"PerParty time",7} | {"PerParty movies",7}");
             Console.WriteLine(new string('-', 130));
@@ -273,17 +273,17 @@ namespace GomokuGame.Trainer
                     $"{lastLoss,7:F4} ({deltaLoss,6:+#,##0;-#,##0;0}) | {ai.Epsilon,5:F3} | {totalMissedWins,10:N0} | " +
                     $"{sw.Elapsed.TotalSeconds,7:F1}s | { (after - before).TotalMilliseconds / playedInChunk,6:F1}ms | {avg_movies,6:F1}");
 
-                long deltaCriticalBufferSize = ai.TrainingBuffer.BufferSize - lastCriticalBufferSize;
-                long deltaCriticalSamplesLearnedCount = ai.TrainingBuffer.LearnedSamplesCount - lastCriticalSamplesLearnedCount;
+                long deltaCriticalBufferSize = ai.CriticalBuffer.BufferSize - lastCriticalBufferSize;
+                long deltaCriticalSamplesLearnedCount = ai.CriticalBuffer.LearnedSamplesCount - lastCriticalSamplesLearnedCount;
 
                 Console.WriteLine(
-                    $"CriticalBufferSize {ai.TrainingBuffer.BufferSize,12:N0} {deltaCriticalBufferSize,10:+#,##0;-#,##0;0} | " +
-                    $"CriticalSamplesLearnedCount {ai.TrainingBuffer.LearnedSamplesCount,10:N0} {deltaCriticalSamplesLearnedCount,10:+#,##0;-#,##0;0} | " +
-                    $"AverageAttemptsToLearn {ai.TrainingBuffer.AverageAttemptsToLearn,10:F2}");
+                    $"CriticalBufferSize {ai.CriticalBuffer.BufferSize,12:N0} {deltaCriticalBufferSize,10:+#,##0;-#,##0;0} | " +
+                    $"CriticalSamplesLearnedCount {ai.CriticalBuffer.LearnedSamplesCount,10:N0} {deltaCriticalSamplesLearnedCount,10:+#,##0;-#,##0;0} | " +
+                    $"AverageAttemptsToLearn {ai.CriticalBuffer.AverageAttemptsToLearn,10:F2}");
 
                 var patternValues = PatternProbe.EvaluateAll(ai, boardSize, winLength);
                 PatternProbe.LogToConsole(b + 1, done, patternValues);
-                PatternProbe.AppendCsv(saveName, gamesDoneBeforeThisSession, done, stats, lastLoss, ai.Epsilon, sw.Elapsed.TotalSeconds, (after - before).TotalMilliseconds / playedInChunk, avg_movies, ai.TrainingBuffer.BufferSize, ai.TrainingBuffer.LearnedSamplesCount, ai.TrainingBuffer.AverageAttemptsToLearn, patternValues);
+                PatternProbe.AppendCsv(saveName, gamesDoneBeforeThisSession, done, stats, lastLoss, ai.Epsilon, sw.Elapsed.TotalSeconds, (after - before).TotalMilliseconds / playedInChunk, avg_movies, ai.CriticalBuffer.BufferSize, ai.CriticalBuffer.LearnedSamplesCount, ai.CriticalBuffer.AverageAttemptsToLearn, patternValues);
 
                 if (showDemo)
                 {
@@ -334,8 +334,8 @@ namespace GomokuGame.Trainer
                 }
 
                 b++;
-                lastCriticalBufferSize = ai.TrainingBuffer.BufferSize;
-                lastCriticalSamplesLearnedCount = ai.TrainingBuffer.LearnedSamplesCount;
+                lastCriticalBufferSize = ai.CriticalBuffer.BufferSize;
+                lastCriticalSamplesLearnedCount = ai.CriticalBuffer.LearnedSamplesCount;
             }
             sw.Stop();
 
