@@ -80,18 +80,60 @@ namespace GomokuGame.AI
 
         public NetworkTopology Topology { get; }
 
-        // Гиперпараметры
-        public double LearningRate { get; set; } = 0.01;
+        // ----- Гиперпараметры и счётчики обучения -----
+        // Когда подключён обучающий плагин (IGamePlugin), владельцем этих
+        // значений становится plugin.TrainingSettings: свойства игрока —
+        // фасад, проксирующий на активный плагин. Запись ai.* после
+        // подключения доходит до плагина, чтение (движок, сериализация,
+        // консоль тренера) возвращает плагиновые значения — расхождение
+        // двух копий невозможно.
+        // Без плагина — собственные поля игрока: прежний прямой путь, эталон.
+
+        private Training.TrainingRunSettings? ActiveTraining =>
+            MovePlugin is IGamePlugin gamePlugin ? gamePlugin.TrainingSettings : null;
+
+        private double _learningRate = 0.01;
+        public double LearningRate
+        {
+            get => ActiveTraining?.LearningRate ?? _learningRate;
+            set { var t = ActiveTraining; if (t != null) t.LearningRate = value; else _learningRate = value; }
+        }
+
+        // ε-greedy — решение движка, не обучения: всегда живёт в игроке.
         public double Epsilon { get; set; } = 0.3;
         public double EpsilonMin { get; set; } = 0.02;
         public double EpsilonDecay { get; set; } = 0.995;
 
-        public double AttackWeight { get; set; } = 0.4;    // α
-        public double DefenseWeight { get; set; } = 0.6;   // β
-        
-        // Метаданные обучения (для диагностики)
-        public int EpisodesTrained { get; set; }
-        public double LastAverageLoss { get; set; }
+        private double _attackWeight = 0.4;    // α
+        public double AttackWeight
+        {
+            get => ActiveTraining?.AttackWeight ?? _attackWeight;
+            set { var t = ActiveTraining; if (t != null) t.AttackWeight = value; else _attackWeight = value; }
+        }
+
+        private double _defenseWeight = 0.6;   // β
+        public double DefenseWeight
+        {
+            get => ActiveTraining?.DefenseWeight ?? _defenseWeight;
+            set { var t = ActiveTraining; if (t != null) t.DefenseWeight = value; else _defenseWeight = value; }
+        }
+
+        // Метаданные обучения (для диагностики) — тоже фасад: их ведёт
+        // общий цикл обучения (GameLearningRunner) в TrainingSettings.
+        private int _episodesTrained;
+        public int EpisodesTrained
+        {
+            get => ActiveTraining?.EpisodesTrained ?? _episodesTrained;
+            set { var t = ActiveTraining; if (t != null) t.EpisodesTrained = value; else _episodesTrained = value; }
+        }
+
+        private double _lastAverageLoss;
+        public double LastAverageLoss
+        {
+            get => ActiveTraining?.LastAverageLoss ?? _lastAverageLoss;
+            set { var t = ActiveTraining; if (t != null) t.LastAverageLoss = value; else _lastAverageLoss = value; }
+        }
+
         public double BestWinRate { get; set; }
         public bool UseRotatingEvaluation { get; set; } = false;
 
@@ -102,8 +144,29 @@ namespace GomokuGame.AI
         /// (X — столбец, Y — строка, от нуля). ε-greedy и обучающая
         /// обвязка (LastBestCandidate/LastMostCritical) остаются в AiPlayer.
         /// По умолчанию null — работает прежний путь.
+        ///
+        /// Если подключаемый плагин обучается (IGamePlugin), его настройки
+        /// обучения наследуют текущие гиперпараметры и счётчики игрока —
+        /// так `ai.Correction/Mode/...`, выставленные ДО подключения,
+        /// доходят до цикла плагина, и фасад (свойства выше) остаётся
+        /// согласованным с плагином в любой момент.
         /// </summary>
-        public IMovePlugin? MovePlugin { get; set; }
+        public IMovePlugin? MovePlugin
+        {
+            get => _movePlugin;
+            set
+            {
+                // Синхронизируем ДО присваивания: пока _movePlugin ещё null
+                // (или прежний), геттеры-фасад читают приватные поля игрока,
+                // и SyncFrom копирует именно их, а не значения прежнего плагина.
+                if (value is IGamePlugin gamePlugin)
+                    gamePlugin.TrainingSettings.SyncFrom(this);
+
+                _movePlugin = value;
+            }
+        }
+
+        private IMovePlugin? _movePlugin;
 
         // ← НОВОЕ: накопленная статистика по ВСЕМ сессиям обучения этой сети.
         // Нужна, чтобы при продолжении "бесконечного" обучения после перезапуска
@@ -575,11 +638,30 @@ namespace GomokuGame.AI
             _gameHistory.Add(new MoveRecord(state, row, col, player));
         }
 
-        public LearningMode Mode { get; set; } = LearningMode.DiscountedWithShaping;
+        // Режим целей и коррекция — фасад на TrainingSettings активного
+        // плагина (см. блок гиперпараметров выше). Важно для Correction:
+        // его читает движок в PlayOneGame при выборе семпла — с плагином
+        // движок и плагин всегда видят одно и то же значение.
+        private LearningMode _mode = LearningMode.DiscountedWithShaping;
+        public LearningMode Mode
+        {
+            get => ActiveTraining?.Mode ?? _mode;
+            set { var t = ActiveTraining; if (t != null) t.Mode = value; else _mode = value; }
+        }
 
-        public CorrectionMode Correction { get; set; } = CorrectionMode.Full;
+        private CorrectionMode _correction = CorrectionMode.Full;
+        public CorrectionMode Correction
+        {
+            get => ActiveTraining?.Correction ?? _correction;
+            set { var t = ActiveTraining; if (t != null) t.Correction = value; else _correction = value; }
+        }
 
-        public double Discount { get; set; } = 0.9;
+        private double _discount = 0.9;
+        public double Discount
+        {
+            get => ActiveTraining?.Discount ?? _discount;
+            set { var t = ActiveTraining; if (t != null) t.Discount = value; else _discount = value; }
+        }
 
         /// <summary>
         /// Прежний прямой путь: обучение по старой истории MoveRecord.
@@ -622,8 +704,10 @@ namespace GomokuGame.AI
 
                 double loss = gamePlugin.LearnFromGame(game);
 
-                EpisodesTrained++;
-                LastAverageLoss = loss;
+                // EpisodesTrained/LastAverageLoss больше не трогаем:
+                // свойства — фасад на TrainingSettings плагина, а их
+                // обновляет общий цикл обучения (GameLearningRunner).
+                // Повторный инкремент здесь удваивал бы эпизоды.
                 DecayEpsilon();
                 return loss;
             }

@@ -17,6 +17,11 @@ namespace GomokuGame.AI.Plugins
     /// <see cref="CriticalBuffer"/> — часть обучающего состояния, которую
     /// владеющая сторона обязана сохранять вместе с сетью
     /// (AiPlayer.TrainingBuffer / NetworkSerializer).
+    ///
+    /// <see cref="TrainingSettings"/> — гиперпараметры обучения плагина
+    /// (режим целей, коррекция, lr, discount, веса). Плагин — их владелец:
+    /// настройка обучения — это часть решения «чему и как учиться»,
+    /// а не решения движка о правилах игры.
     /// </summary>
     public interface IGamePlugin : IMovePlugin
     {
@@ -25,6 +30,13 @@ namespace GomokuGame.AI.Plugins
         /// состояние, сохраняемое вместе с сетью.
         /// </summary>
         CriticalSampleBuffer CriticalBuffer { get; }
+
+        /// <summary>
+        /// Гиперпараметры и счётчики обучения этого плагина — поверхность
+        /// настройки: выставить Mode/Correction/LearningRate/Discount сюда
+        /// (или через фасад AiPlayer, который проксирует на активный плагин).
+        /// </summary>
+        GomokuGame.AI.Training.TrainingRunSettings TrainingSettings { get; }
 
         /// <summary>
         /// Обучение по полной нейтральной записи партии. Плагин сам

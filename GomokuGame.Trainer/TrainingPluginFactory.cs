@@ -12,16 +12,17 @@ namespace GomokuGame.Trainer
     /// TrainMix совпадает с прежним прямым путём бит-в-бит.
     ///
     /// Гиперпараметры обучения (Mode/Correction/lr/Discount) и счётчики
-    /// эпизодов копируются с игрока: прямой путь остаётся эталоном,
-    /// а игрок — их владельцом для глаз оператора (печать, статистика).
+    /// эпизодов игрок-фасад переносит в плагин сам при назначении MovePlugin
+    /// (см. AiPlayer.MovePlugin): прямой путь остаётся эталоном, а игрок —
+    /// точкой настройки для глаз оператора (печать, статистика).
     /// </summary>
     internal static class TrainingPluginFactory
     {
         /// <summary>
         /// Создаёт GradeMainNetworkPlugin поверх сети игрока и подключает его
         /// как плагин выбора хода и обучения. Вызывать ПОСЛЕ установки
-        /// гиперпараметров на игроке (LearningRate/Mode/Correction),
-        /// иначе плагин унаследует старые значения.
+        /// гиперпараметров на игроке (LearningRate/Mode/Correction):
+        /// при назначении MovePlugin плагин унаследует эти значения.
         /// </summary>
         public static GradeMainNetworkPlugin AttachTo(AiPlayer ai)
         {
@@ -30,8 +31,8 @@ namespace GomokuGame.Trainer
                 useRotatingEvaluation: ai.UseRotatingEvaluation,
                 criticalBuffer: ai.CriticalBuffer);
 
-            plugin.TrainingSettings.SyncFrom(ai);
-
+            // SyncFrom делает сеттер AiPlayer.MovePlugin — здесь достаточно
+            // просто подключить плагин.
             ai.MovePlugin = plugin;
             return plugin;
         }

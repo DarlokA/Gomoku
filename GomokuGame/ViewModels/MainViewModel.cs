@@ -133,6 +133,9 @@ namespace GomokuGame.ViewModels
                     _ai.CriticalBuffer.LearnedSamplesCount,
                     _ai.CriticalBuffer.TotalAttemptsToLearn);
 
+                // Гиперпараметры обучения принадлежат плагину: при назначении
+                // MovePlugin он унаследует Mode и прочие настройки, которые
+                // загрузка сети восстановила в игроке из файла.
                 _ai.MovePlugin = plugin;
             }
         }
