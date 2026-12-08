@@ -393,9 +393,13 @@ namespace GomokuGame.ViewModels
             _isApplyingParsedCommand = true;
             try
             {
-                // Первый токен — exe (игнорируем, exe берётся из поля TrainerExePath)
-                // Второй токен — команда
-                int tokenIdx = 1;
+                // Строка может начинаться и с команды ("train ..."), и с пути
+                // к exe ("GomokuGame.Trainer.exe train ...") — путь игнорируется,
+                // exe берётся из поля TrainerExePath.
+                int tokenIdx = 0;
+                if (tokenIdx < tokens.Count && !IsCommandToken(tokens[tokenIdx]))
+                    tokenIdx++; // путь к exe
+
                 string command = "";
                 if (tokenIdx < tokens.Count)
                 {
@@ -440,6 +444,15 @@ namespace GomokuGame.ViewModels
                 _isApplyingParsedCommand = false;
             }
         }
+
+        /// <summary>
+        /// Токен — имя команды тренера (train/match/matchlog), регистр не важен.
+        /// Используется разбором строки, чтобы отличить команду от пути к exe.
+        /// </summary>
+        private static bool IsCommandToken(string token)
+            => token.Equals("train", StringComparison.OrdinalIgnoreCase)
+            || token.Equals("match", StringComparison.OrdinalIgnoreCase)
+            || token.Equals("matchlog", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Применяет один ключ key:value к полям UI.
@@ -658,25 +671,40 @@ namespace GomokuGame.ViewModels
             else
             {
                 // train algorithm:standard board:9 win:5 games:10000 lr:0.001 ...
+                // genetic использует только board/win/mode/chunk/save/seed/topology
+                // + свои ключи; games/lr/epsilon/decay/correction/demo им
+                // игнорируются и в строку не добавляются (без шума).
+                bool geneticMode = Algorithm == "genetic";
+
                 args.Add("train");
                 args.Add($"algorithm:{Algorithm}");
                 args.Add($"board:{BoardSize}");
                 args.Add($"win:{WinLength}");
-                args.Add($"games:{(IsInfinite ? 0 : Games)}");
-                args.Add($"lr:{LearningRate.ToString(ci)}");
-                args.Add($"epsilon:{Epsilon.ToString(ci)}");
-                // Явный decay: либо авто-режим тренера (decay: не отправляется,
-                // затухание считается по decayTarget:).
-                if (UseAutoDecay)
-                    args.Add($"decayTarget:{DecayTarget.ToString(ci)}");
-                else
-                    args.Add($"decay:{Decay.ToString(ci)}");
+
+                if (!geneticMode)
+                {
+                    args.Add($"games:{(IsInfinite ? 0 : Games)}");
+                    args.Add($"lr:{LearningRate.ToString(ci)}");
+                    args.Add($"epsilon:{Epsilon.ToString(ci)}");
+                    // Явный decay: либо авто-режим тренера (decay: не отправляется,
+                    // затухание считается по decayTarget:).
+                    if (UseAutoDecay)
+                        args.Add($"decayTarget:{DecayTarget.ToString(ci)}");
+                    else
+                        args.Add($"decay:{Decay.ToString(ci)}");
+                }
+
                 args.Add($"seed:{Seed}");
                 args.Add($"mode:{Mode}");
                 args.Add($"save:{(string.IsNullOrWhiteSpace(SaveName) ? "network" : SaveName)}");
-                args.Add($"demo:{(ShowDemo ? 1 : 0)}");
+
+                if (!geneticMode)
+                {
+                    args.Add($"demo:{(ShowDemo ? 1 : 0)}");
+                    args.Add($"correction:{CorrectionMode}");
+                }
+
                 args.Add($"chunk:{Chunk}");
-                args.Add($"correction:{CorrectionMode}");
 
                 // topology: шлём только если пользователь её задал —
                 // иначе тренер применит своё значение по умолчанию.
