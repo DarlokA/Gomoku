@@ -6,7 +6,7 @@ using GomokuGame.AI.Plugins;
 
 namespace GomokuGame.AI
 {
-    public class AiPlayer
+    public class AiPlayer : IGameParticipant
     {
 
         public enum LearningMode
@@ -54,6 +54,17 @@ namespace GomokuGame.AI
         /// Используется в GameSession для логики обучения.
         /// </summary>
         public MoveCandidate? LastMostCritical { get; private set; }
+
+        private bool _lastMoveWasRandom;
+
+        /// <summary>
+        /// Последний ChooseMove вернул случайный ход (сработал ε-greedy).
+        /// Член контракта <see cref="IGameParticipant"/>: движку достаточно
+        /// этого флага, чтобы записать ход в транскрипт без семпла;
+        /// прежний признак «LastBestCandidate == null» остаётся рабочим
+        /// для старой обвязки обучения.
+        /// </summary>
+        public bool LastMoveWasRandom => _lastMoveWasRandom;
 
         /// <summary>
         /// Буфер критичных семплов, которым реально пользуется обучение:
@@ -396,6 +407,8 @@ namespace GomokuGame.AI
 
         public (int Row, int Col)? ChooseMove(GameBoard board, CellState me)
         {
+            _lastMoveWasRandom = false;
+
             var empties = new List<(int Row, int Col)>();
             for (int r = 0; r < board.Size; r++)
                 for (int c = 0; c < board.Size; c++)
@@ -409,6 +422,7 @@ namespace GomokuGame.AI
             {
                 LastBestCandidate = null;
                 LastMostCritical = null;
+                _lastMoveWasRandom = true;
                 return empties[_rng.Next(empties.Count)];
             }
 
@@ -721,5 +735,11 @@ namespace GomokuGame.AI
 
         public void ResetHistory() => _gameHistory.Clear();
         public int HistoryCount => _gameHistory.Count;
+
+        /// <summary>
+        /// Член контракта <see cref="IGameParticipant"/>: сброс состояния
+        /// перед новой партией. Для AiPlayer это прежний <see cref="ResetHistory"/>.
+        /// </summary>
+        public void ResetForNewGame() => ResetHistory();
     }
 }
