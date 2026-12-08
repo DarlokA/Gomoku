@@ -54,33 +54,39 @@ namespace GomokuGame.Trainer
                     Console.Error.WriteLine(logError); // ошибка не попадёт в лог: файл всё равно не открыт
             }
 
+            // FormatException — ошибка конфигурации (топология, испорченный файл
+            // сети, некорректные аргументы матча). Для всех команд выводим
+            // короткое сообщение и код выхода 1 вместо необработанного краша.
+            void RunGuarded(string errorPrefix, Action action)
+            {
+                try
+                {
+                    action();
+                }
+                catch (FormatException ex)
+                {
+                    Console.Error.WriteLine($"{errorPrefix}: {ex.Message}");
+                    Environment.ExitCode = 1;
+                }
+            }
+
             try
             {
             switch (command.ToLowerInvariant())
             {
                 case "train":
-                    {
-                        try
-                        {
-                            var trainingArguments = ParseTrainingArguments(arguments);
-                            TrainingOrchestrator.RunTraining(trainingArguments);
-                        }
-                        catch (FormatException ex)
-                        {
-                            Console.Error.WriteLine(
-                                $"Ошибка конфигурации обучения: {ex.Message}");
+                    RunGuarded("Ошибка конфигурации обучения", () =>
+                        TrainingOrchestrator.RunTraining(ParseTrainingArguments(arguments)));
+                    break;
 
-                            Environment.ExitCode = 1;
-                        }
-
-                        break;
-                    }
                 case "match":
-                    RunMatch(ParseMatchArguments(arguments));
+                    RunGuarded("Ошибка матча", () =>
+                        RunMatch(ParseMatchArguments(arguments)));
                     break;
 
                 case "matchlog":
-                    RunMatchLog(ParseMatchLogArguments(arguments));
+                    RunGuarded("Ошибка матча", () =>
+                        RunMatchLog(ParseMatchLogArguments(arguments)));
                     break;
 
                 default:
