@@ -107,6 +107,16 @@ namespace GomokuGame.Trainer
             string fileX = arguments.FileX;
             string fileO = arguments.FileO;
 
+            // Матч не поддерживает бесконечный режим: games <= 0 дал бы
+            // пустой матч и деление на games в отчёте.
+            if (games <= 0)
+            {
+                Console.Error.WriteLine(
+                    $"!! Match: games должен быть больше нуля (получено {games}).");
+                Environment.ExitCode = 1;
+                return;
+            }
+
             var aiX = LoadOrRandom(fileX, seed: 1);
             var aiO = LoadOrRandom(fileO, seed: 2);
 

@@ -35,6 +35,8 @@ namespace GomokuGame.ViewModels
                     if (value) IsMatchLogMode = false;
 
                     OnPropertyChanged(nameof(IsMatchMode));
+                    // Поле «Партий» разблокируется в match: там games обязателен.
+                    OnPropertyChanged(nameof(IsGamesEditable));
                     UpdatePreview();
                 }
             }
@@ -103,7 +105,9 @@ namespace GomokuGame.ViewModels
             }
         }
 
-        public bool IsGamesEditable => !IsInfinite;
+        // В match бесконечного режима нет (games обязателен > 0),
+        // поэтому поле партий доступно всегда, кроме train+∞.
+        public bool IsGamesEditable => !IsInfinite || IsMatchMode;
 
         // --- Train-параметры ---
         private double _learningRate = 0.001;
@@ -114,6 +118,17 @@ namespace GomokuGame.ViewModels
 
         private double _decay = 0.9995;
         public double Decay { get => _decay; set { if (SetProperty(ref _decay, value)) UpdatePreview(); } }
+
+        /// <summary>
+        /// false — явно отправлять decay: (прежнее поведение UI);
+        /// true — decay: не отправляется, тренер считает затухание сам
+        /// так, чтобы epsilon дошёл до 0.1 за долю партий DecayTarget.
+        /// </summary>
+        private bool _useAutoDecay;
+        public bool UseAutoDecay { get => _useAutoDecay; set { if (SetProperty(ref _useAutoDecay, value)) UpdatePreview(); } }
+
+        private double _decayTarget = 0.85;
+        public double DecayTarget { get => _decayTarget; set { if (SetProperty(ref _decayTarget, value)) UpdatePreview(); } }
 
         private int _seed = 42;
         public int Seed { get => _seed; set { if (SetProperty(ref _seed, value)) UpdatePreview(); } }
@@ -402,6 +417,11 @@ namespace GomokuGame.ViewModels
                     tokenIdx++;
                 }
 
+                // В train без явного decay: тренер считает затухание сам —
+                // считаем строку авто-режимом; SetArg("decay") переключит на ручной.
+                if (command == "train")
+                    UseAutoDecay = true;
+
                 // Остальные токены — key:value
                 for (int i = tokenIdx; i < tokens.Count; i++)
                 {
@@ -461,7 +481,20 @@ namespace GomokuGame.ViewModels
                     GameLogPath = value;
                     break;
                 case "decay":
-                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double dc)) Decay = dc;
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double dc))
+                    {
+                        // Явный decay: в строке — значит ручной режим затухания.
+                        Decay = dc;
+                        UseAutoDecay = false;
+                    }
+                    break;
+                case "decaytarget":
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double dt))
+                    {
+                        // decayTarget: имеет смысл только без явного decay: — авто-режим.
+                        DecayTarget = dt;
+                        UseAutoDecay = true;
+                    }
                     break;
                 case "seed":
                     if (int.TryParse(value, out int sd)) Seed = sd;
@@ -609,10 +642,12 @@ namespace GomokuGame.ViewModels
                 else
                 {
                     // match board:9 win:5 games:1000 x:network o:network [consolelog:...]
+                    // Бесконечного режима у match нет: games отправляется всегда
+                    // (games:0 дал бы пустой матч и деление на games в отчёте).
                     args.Add("match");
                     args.Add($"board:{BoardSize}");
                     args.Add($"win:{WinLength}");
-                    args.Add($"games:{(IsInfinite ? 0 : Games)}");
+                    args.Add($"games:{Games}");
                     args.Add($"x:{FileA}");
                     args.Add($"o:{FileB}");
                 }
@@ -630,7 +665,12 @@ namespace GomokuGame.ViewModels
                 args.Add($"games:{(IsInfinite ? 0 : Games)}");
                 args.Add($"lr:{LearningRate.ToString(ci)}");
                 args.Add($"epsilon:{Epsilon.ToString(ci)}");
-                args.Add($"decay:{Decay.ToString(ci)}");
+                // Явный decay: либо авто-режим тренера (decay: не отправляется,
+                // затухание считается по decayTarget:).
+                if (UseAutoDecay)
+                    args.Add($"decayTarget:{DecayTarget.ToString(ci)}");
+                else
+                    args.Add($"decay:{Decay.ToString(ci)}");
                 args.Add($"seed:{Seed}");
                 args.Add($"mode:{Mode}");
                 args.Add($"save:{(string.IsNullOrWhiteSpace(SaveName) ? "network" : SaveName)}");

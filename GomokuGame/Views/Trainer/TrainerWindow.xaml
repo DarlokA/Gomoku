@@ -60,7 +60,9 @@
 					<TextBox Width="80" Text="{Binding Games, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsGamesEditable}"/>
 				</StackPanel>
 				<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-					<CheckBox Content="Бесконечное обучение (до Ctrl+C)" IsChecked="{Binding IsInfinite}"/>
+					<CheckBox Content="Бесконечное обучение (до Ctrl+C)" IsChecked="{Binding IsInfinite}"
+                              IsEnabled="{Binding IsTrainMode}"
+                              ToolTip="Только для train: match всегда играет заданное число партий"/>
 				</StackPanel>
 
 				<StackPanel Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}">
@@ -74,7 +76,17 @@
 					</StackPanel>
 					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
 						<TextBlock Text="Decay:" Width="120" VerticalAlignment="Center"/>
-						<TextBox Width="80" Text="{Binding Decay, UpdateSourceTrigger=PropertyChanged}"/>
+						<TextBox Width="80" Text="{Binding Decay, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding UseAutoDecay, Converter={StaticResource InverseBool}}"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+						<CheckBox Content="Авто-затухание" IsChecked="{Binding UseAutoDecay}" VerticalAlignment="Center"
+                                  ToolTip="decay: не отправляется — тренер подберёт затухание так, чтобы epsilon дошёл до 0.1 за долю партий ниже"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Margin="0,0,0,8" IsEnabled="{Binding UseAutoDecay}">
+						<TextBlock Text="Доля партий:" Width="120" VerticalAlignment="Center"/>
+						<TextBox Width="80" Text="{Binding DecayTarget, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="decayTarget: доля партий (0..1), за которую epsilon дойдёт до 0.1 (по умолчанию 0.85)"/>
 					</StackPanel>
 				</StackPanel>
 			</StackPanel>
