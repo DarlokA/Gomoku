@@ -22,7 +22,7 @@ namespace GomokuGame.ViewModels
         public List<string> CorrectionModes { get; } = new() { "FULL", "ONCE", "OFF", "ALL" };
         public List<string> AvailableNetworks { get; }
 
-        // --- Train / Match ---
+        // --- Train / Match / MatchLog ---
         private bool _isTrainMode = true;
         public bool IsTrainMode
         {
@@ -31,6 +31,9 @@ namespace GomokuGame.ViewModels
             {
                 if (SetProperty(ref _isTrainMode, value))
                 {
+                    // В train-режиме matchlog недоступен.
+                    if (value) IsMatchLogMode = false;
+
                     OnPropertyChanged(nameof(IsMatchMode));
                     UpdatePreview();
                 }
@@ -40,6 +43,26 @@ namespace GomokuGame.ViewModels
         {
             get => !_isTrainMode;
             set => IsTrainMode = !value;
+        }
+
+        /// <summary>
+        /// true — матч-режим запускает команду matchlog (одна партия с
+        /// записью ходов в log-файл) вместо match. Включается чекбоксом UI
+        /// или разбором команды matchlog из редактируемой строки.
+        /// </summary>
+        private bool _isMatchLogMode;
+        public bool IsMatchLogMode
+        {
+            get => _isMatchLogMode;
+            set
+            {
+                if (SetProperty(ref _isMatchLogMode, value))
+                {
+                    // Включённый matchlog автоматически выводит из train-режима.
+                    if (value) IsTrainMode = false;
+                    UpdatePreview();
+                }
+            }
         }
 
         // --- Путь к exe ---
@@ -166,6 +189,13 @@ namespace GomokuGame.ViewModels
         private string _fileB = "network";
         public string FileB { get => _fileB; set { if (SetProperty(ref _fileB, value)) UpdatePreview(); } }
 
+        // --- MatchLog-параметры (команда matchlog: epsilon: и log:) ---
+        private double _matchEpsilon = 0.0;
+        public double MatchEpsilon { get => _matchEpsilon; set { if (SetProperty(ref _matchEpsilon, value)) UpdatePreview(); } }
+
+        private string _gameLogPath = "";
+        public string GameLogPath { get => _gameLogPath; set { if (SetProperty(ref _gameLogPath, value)) UpdatePreview(); } }
+
         // --- Дополнительные параметры ---
         // Пустая топология = тренер использует свой default (TopologyParser.DefaultValue).
         private string _topology = "";
@@ -248,6 +278,7 @@ namespace GomokuGame.ViewModels
 
         public ICommand BrowseExeCommand { get; }
         public ICommand BrowseConsoleLogCommand { get; }
+        public ICommand BrowseGameLogCommand { get; }
         public ICommand ResetTopologyCommand { get; }
         public ICommand StartCommand { get; }
         public ICommand StopCommand { get; }
@@ -266,6 +297,7 @@ namespace GomokuGame.ViewModels
 
             BrowseExeCommand = new RelayCommand(BrowseExe);
             BrowseConsoleLogCommand = new RelayCommand(BrowseConsoleLog);
+            BrowseGameLogCommand = new RelayCommand(BrowseGameLog);
             ResetTopologyCommand = new RelayCommand(() => Topology = "");
             ApplyCommandLineCommand = new RelayCommand(ApplyCommandLine);
             StartCommand = new RelayCommand(Start, () => CanStart);
@@ -349,17 +381,22 @@ namespace GomokuGame.ViewModels
                 // Первый токен — exe (игнорируем, exe берётся из поля TrainerExePath)
                 // Второй токен — команда
                 int tokenIdx = 1;
+                string command = "";
                 if (tokenIdx < tokens.Count)
                 {
-                    string command = tokens[tokenIdx].ToLowerInvariant();
+                    command = tokens[tokenIdx].ToLowerInvariant();
                     switch (command)
                     {
                         case "train":
                             IsTrainMode = true;
                             break;
                         case "match":
+                            IsTrainMode = false;
+                            IsMatchLogMode = false;
+                            break;
                         case "matchlog":
                             IsTrainMode = false;
+                            IsMatchLogMode = true;
                             break;
                     }
                     tokenIdx++;
@@ -375,7 +412,7 @@ namespace GomokuGame.ViewModels
                     string key = token.Substring(0, sep).ToLowerInvariant();
                     string value = token.Substring(sep + 1);
 
-                    SetArg(key, value);
+                    SetArg(key, value, command);
                 }
             }
             finally
@@ -384,7 +421,13 @@ namespace GomokuGame.ViewModels
             }
         }
 
-        private void SetArg(string key, string value)
+        /// <summary>
+        /// Применяет один ключ key:value к полям UI.
+        /// command — команда из разбираемой строки (train/match/matchlog):
+        /// часть ключей зависит от команды (epsilon у train — стартовый epsilon
+        /// обучения, у matchlog — epsilon партий матча; log — только matchlog).
+        /// </summary>
+        private void SetArg(string key, string value, string command = "")
         {
             switch (key)
             {
@@ -405,7 +448,17 @@ namespace GomokuGame.ViewModels
                     if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lr)) LearningRate = lr;
                     break;
                 case "epsilon":
-                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double ep)) Epsilon = ep;
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double ep))
+                    {
+                        // epsilon у matchlog — epsilon играющих сетей в матче,
+                        // у остальных команд — стартовый epsilon обучения.
+                        if (command == "matchlog") MatchEpsilon = ep;
+                        else Epsilon = ep;
+                    }
+                    break;
+                case "log":
+                    // Лог ходов партии (только matchlog).
+                    GameLogPath = value;
                     break;
                 case "decay":
                     if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double dc)) Decay = dc;
@@ -517,6 +570,21 @@ namespace GomokuGame.ViewModels
             }
         }
 
+        private void BrowseGameLog()
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Лог партии (*.txt)|*.txt|Все файлы|*.*",
+                Title = "Файл лога ходов партии (log:)",
+                FileName = string.IsNullOrWhiteSpace(GameLogPath) ? "match_log.txt" : GameLogPath,
+                OverwritePrompt = false // matchlog перезаписывает файл, спрашивать не нужно
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                GameLogPath = dlg.FileName;
+            }
+        }
+
         private List<string> BuildArgs()
         {
             var ci = CultureInfo.InvariantCulture;
@@ -524,13 +592,30 @@ namespace GomokuGame.ViewModels
 
             if (IsMatchMode)
             {
-                // match board:9 win:5 games:1000 x:network o:network [consolelog:...]
-                args.Add("match");
-                args.Add($"board:{BoardSize}");
-                args.Add($"win:{WinLength}");
-                args.Add($"games:{(IsInfinite ? 0 : Games)}");
-                args.Add($"x:{FileA}");
-                args.Add($"o:{FileB}");
+                if (IsMatchLogMode)
+                {
+                    // matchlog board:9 win:5 x:network o:network epsilon:0 [log:match.txt] [consolelog:...]
+                    // Одна партия с записью каждого хода; лимита партий у matchlog нет.
+                    args.Add("matchlog");
+                    args.Add($"board:{BoardSize}");
+                    args.Add($"win:{WinLength}");
+                    args.Add($"x:{FileA}");
+                    args.Add($"o:{FileB}");
+                    args.Add($"epsilon:{MatchEpsilon.ToString(ci)}");
+
+                    if (!string.IsNullOrWhiteSpace(GameLogPath))
+                        args.Add($"log:{GameLogPath}");
+                }
+                else
+                {
+                    // match board:9 win:5 games:1000 x:network o:network [consolelog:...]
+                    args.Add("match");
+                    args.Add($"board:{BoardSize}");
+                    args.Add($"win:{WinLength}");
+                    args.Add($"games:{(IsInfinite ? 0 : Games)}");
+                    args.Add($"x:{FileA}");
+                    args.Add($"o:{FileB}");
+                }
 
                 if (!string.IsNullOrWhiteSpace(ConsoleLogPath))
                     args.Add($"consolelog:{ConsoleLogPath}");

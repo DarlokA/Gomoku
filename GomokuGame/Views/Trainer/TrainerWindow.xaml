@@ -151,6 +151,20 @@
 						<ComboBox Width="160" IsEditable="True" ItemsSource="{Binding AvailableNetworks}"
                                   Text="{Binding FileB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 					</StackPanel>
+					<CheckBox Content="Одна партия с логом ходов (matchlog)"
+                              IsChecked="{Binding IsMatchLogMode}" Margin="0,0,0,8"/>
+					<StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                              IsEnabled="{Binding IsMatchLogMode}">
+						<TextBlock Text="Epsilon матча:" Width="110" VerticalAlignment="Center"/>
+						<TextBox Width="80" Text="{Binding MatchEpsilon, UpdateSourceTrigger=PropertyChanged}"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                              IsEnabled="{Binding IsMatchLogMode}">
+						<TextBlock Text="Лог партии:" Width="110" VerticalAlignment="Center"/>
+						<TextBox Width="220" Text="{Binding GameLogPath, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Файл для записи каждого хода партии (ключ log:). Пусто — лог пойдёт в консоль"/>
+						<Button Content="Обзор..." Padding="10,2" Command="{Binding BrowseGameLogCommand}"/>
+					</StackPanel>
 				</StackPanel>
 			</StackPanel>
 		</Grid>
