@@ -208,18 +208,30 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"{"Done",12} | {"X",10} {"O",10} {"Draw",8} | {"Loss",7} | {"Eps",5} | {"Missed",10} | {"Time",8} | {"PerParty time",7} | {"PerParty movies",7}");
             Console.WriteLine(new string('-', 130));
 
-            var chunkOptions = new TrainingChunkOptions(
-                algorithm: algorithm,
-                game: arguments.Game,
-                games: chunk,
-                league: options.League);
+            // league: warmup сгорает на ВСЮ сессию обучения, а не повторяется
+            // в каждом чанке. TrainManyLeague играет warmup внутри вызова и
+            // возвращается, если warmup >= games: при warmup >= chunk лига
+            // снапшотов не включилась бы НИКОГДА — каждый чанк вырождался бы
+            // в обычный self-play (режим standard).
+            int warmupLeft = leagueMode ? warmupGames : 0;
 
             int b = 0;
             
             while (infinite || sessionGames < games)
             {
                 int currentChunkSize = infinite ? chunk : (int)Math.Min((long)chunk, games - sessionGames);
-                chunkOptions.Games = currentChunkSize;
+
+                var chunkOptions = new TrainingChunkOptions(
+                    algorithm: algorithm,
+                    game: arguments.Game,
+                    games: currentChunkSize,
+                    league: new LeagueTrainingSettings(warmupLeft, snapshotEvery));
+
+                // Видимость для оператора: этот чанк ещё прогрев или уже лига.
+                if (leagueMode)
+                    Console.WriteLine(warmupLeft > 0
+                        ? $"League: warmup осталось {warmupLeft:N0} партий (чанк — self-play)"
+                        : $"League: партии против снимка (snapshotEvery {snapshotEvery})");
 
                 TimeSpan before = sw.Elapsed;
 
@@ -234,6 +246,11 @@ namespace GomokuGame.Trainer
                 }
 
                 sessionGames += playedInChunk;
+
+                // Прогрев лиги потреблён этим чанком: внутри TrainManyLeague
+                // self-play партий сыграно не больше, чем партий чанка.
+                if (leagueMode)
+                    warmupLeft = Math.Max(0, warmupLeft - (int)playedInChunk);
 
                 TimeSpan after = sw.Elapsed;
 

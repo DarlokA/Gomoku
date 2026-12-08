@@ -903,9 +903,14 @@ namespace GomokuGame.AI
 
         /// <summary>
         /// League-обучение:
-        /// - Первый чанк (warmup) — обычный self-play.
+        /// - Первые warmupGames ИЗ ЭТОГО ВЫЗОВА — обычный self-play (прогрев).
         /// - Дальше — поочерёдно: learner за X против снимка, learner за O против снимка.
-        /// - Снимок обновляется каждые snapshotEvery партий.
+        /// - Снимок обновляется каждые snapshotEvery партий (минимум 1 за сторону).
+        ///
+        /// Warmup считается внутри одного вызова: если warmupGames >= games,
+        /// метод вернётся после прогрева и лига не включится. CLI-тренер
+        /// поэтому выдаёт warmup на всю сессию (уменьшает его по чанкам),
+        /// а не повторяет в каждом чанке.
         /// </summary>
         public static TrainingStats TrainManyLeague(
             AiPlayer learner,
@@ -939,7 +944,11 @@ namespace GomokuGame.AI
             snapshot.Epsilon = 0.1;
 
             int played = 0;
-            int halfChunk = snapshotEvery / 2;
+
+            // snapshotEvery < 2 дал бы halfChunk = 0: прогоны A/B не играли бы
+            // ни одной партии, played не рос — бесконечный цикл. Минимальный
+            // шаг — одна партия за X и одна за O.
+            int halfChunk = Math.Max(1, snapshotEvery / 2);
 
             while (played < remaining && !ct.IsCancellationRequested)
             {
