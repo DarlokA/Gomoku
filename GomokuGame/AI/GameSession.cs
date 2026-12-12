@@ -251,6 +251,34 @@ namespace GomokuGame.AI
         }
 
         // ─────────────────────────────────────────────────────────
+        //  Проверка хода участника
+        // ─────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Единственная точка проверки легальности хода, вернувшегося от
+        /// участника: координаты внутри поля и клетка свободна.
+        ///
+        /// Ответ участника — недоверенные данные (плагин — чужой код):
+        /// занятая клетка не перезаписывается, координаты за границами поля
+        /// не доходят до индексации массива. Нелегальный ход — нарушение
+        /// контракта <see cref="IGameParticipant"/>: движок не подменяет его
+        /// молча (подмена исказила бы обучение и эталонные прогоны), а
+        /// прерывает партию явной ошибкой с диагностикой.
+        /// </summary>
+        private static void EnsureLegalMove(GameBoard board, CellState player, int row, int col)
+        {
+            bool inside = row >= 0 && row < board.Size && col >= 0 && col < board.Size;
+            if (inside && board[row, col] == CellState.Empty) return;
+
+            string problem = inside
+                ? $"клетка занята ({board[row, col]})."
+                : $"координаты вне поля {board.Size}×{board.Size}.";
+
+            throw new InvalidOperationException(
+                $"Участник {player} вернул нелегальный ход (Row={row}, Col={col}): {problem}");
+        }
+
+        // ─────────────────────────────────────────────────────────
         //  Обобщённый цикл партии
         // ─────────────────────────────────────────────────────────
 
@@ -301,6 +329,7 @@ namespace GomokuGame.AI
                 if (move == null) break;
 
                 var (row, col) = move.Value;
+                EnsureLegalMove(board, current, row, col);
 
                 if (isSelfPlay)
                 {
@@ -687,6 +716,7 @@ namespace GomokuGame.AI
                 if (move == null) break;
 
                 var (row, col) = move.Value;
+                EnsureLegalMove(board, current, row, col);
                 board[row, col] = current;
                 moves++;
 
@@ -738,6 +768,7 @@ namespace GomokuGame.AI
                 if (move == null) break;
 
                 var (row, col) = move.Value;
+                EnsureLegalMove(board, current, row, col);
                 board[row, col] = current;
                 moves++;
 
@@ -1158,6 +1189,7 @@ namespace GomokuGame.AI
                 if (move == null) break;
 
                 var (row, col) = move.Value;
+                EnsureLegalMove(board, current, row, col);
                 board[row, col] = current;
                 moves++;
 
