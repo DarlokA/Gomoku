@@ -261,7 +261,7 @@ namespace GomokuGame.AI.Plugins
                 int sc = sample.X;
 
                 // Метрики считаются с временно поставленным семплом —
-                // ровно как в GameSession.PlayOneGame перед RecordMoveWithWeight.
+                // ровно как движок считал их для прежней истории обучения.
                 board[sr, sc] = CellState.X;
                 int lineLengthAfter = board.GetLineLengthAt(sr, sc, CellState.X);
                 double attackPotential = board.GetLinePotential(sr, sc, CellState.X, game.WinLength);

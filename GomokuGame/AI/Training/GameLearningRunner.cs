@@ -21,42 +21,9 @@ namespace GomokuGame.AI.Training
         public delegate double TrainStep(double[] state, double[] target, double learningRate);
 
         /// <summary>
-        /// Прежний вход прямой связки с AiPlayer: параметры берутся из игрока,
-        /// завершающие действия (decay epsilon, счётчики) возвращаются в него же.
-        /// Цикл — тот же, что и для плагина (<see cref="TrainingRunSettings"/>).
-        /// </summary>
-        public static double LearnFromGame(
-            AiPlayer player,
-            List<MoveRecord> history,
-            CellState winner,
-            int winLength,
-            TrainStep train)
-        {
-            var settings = new TrainingRunSettings
-            {
-                Mode = player.Mode,
-                Correction = player.Correction,
-                LearningRate = player.LearningRate,
-                Discount = player.Discount,
-                AttackWeight = player.AttackWeight,
-                DefenseWeight = player.DefenseWeight,
-                Buffer = player.CriticalBuffer,
-                EpisodesTrained = player.EpisodesTrained,
-                LastAverageLoss = player.LastAverageLoss,
-                OnEpisodeCompleted = player.DecayEpsilon
-            };
-
-            double loss = LearnFromGame(settings, history, winner, winLength, train);
-
-            player.EpisodesTrained = settings.EpisodesTrained;
-            player.LastAverageLoss = settings.LastAverageLoss;
-            return loss;
-        }
-
-        /// <summary>
         /// Цикл партии поверх произвольных параметров обучения: используется
-        /// и обёрткой над AiPlayer, и плагином, который владеет своими
-        /// гиперпараметрами и своим буфером критичных семплов.
+        /// плагином, который владеет своими гиперпараметрами и своим буфером
+        /// критичных семплов.
         /// </summary>
         public static double LearnFromGame(
             TrainingRunSettings settings,

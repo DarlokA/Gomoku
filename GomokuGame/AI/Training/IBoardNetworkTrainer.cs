@@ -1,8 +1,15 @@
-﻿using System.Collections.Generic;
 using GomokuGame.Models;
 
 namespace GomokuGame.AI.Training
 {
+    /// <summary>
+    /// Кодирует позицию доски для входа сети.
+    ///
+    /// Метод обучения отсюда удалён вместе с легаси-путём: обучение
+    /// идёт через <see cref="GameLearningRunner"/> поверх
+    /// <see cref="TrainingRunSettings"/> (плагин или обёртка), а не
+    /// через тренера, знающего про <see cref="AiPlayer"/>.
+    /// </summary>
     public interface IBoardNetworkTrainer
     {
         int InputSize { get; }
@@ -13,11 +20,5 @@ namespace GomokuGame.AI.Training
             int col,
             CellState player,
             int orientation = 0);
-
-        double LearnFromGame(
-            AiPlayer player,
-            List<MoveRecord> history,
-            CellState winner,
-            int winLength);
     }
 }

@@ -250,20 +250,12 @@ namespace GomokuGame.ViewModels
         {
             if (_ai == null) return;
 
-            // Путь плагина (чистый API): учимся по нейтральной записи партии,
+            // Обучение идёт по нейтральной записи партии через плагин:
             // плагин сам решает, ЧЕМУ и КАК учиться.
-            if (_ai.MovePlugin is IGamePlugin && _transcript != null)
-            {
-                _transcript.Complete(winner);
-                _ai.LearnFromTranscript(_transcript);
-                _ai.Save();
-                return;
-            }
+            if (_ai.MovePlugin is not IGamePlugin || _transcript == null) return;
 
-            // Прежний путь: старая история MoveRecord.
-            if (_ai.HistoryCount == 0) return;
-
-            _ai.LearnFromGame(winner, _settings.WinLength);
+            _transcript.Complete(winner);
+            _ai.LearnFromTranscript(_transcript);
             _ai.Save();
         }
 
@@ -315,8 +307,6 @@ namespace GomokuGame.ViewModels
                 StatusText = $"Ошибка плагина: {ex.Message}";
                 return;
             }
-
-            var opponent = player == CellState.X ? CellState.O : CellState.X;
 
             var bestCandidate = _ai.LastBestCandidate;
             var mostCritical = _ai.LastMostCritical;
@@ -391,31 +381,7 @@ namespace GomokuGame.ViewModels
                         IsCritical = weight >= 5.0
                     };
 
-                    // Путь плагина: состояния не кодируем, старую историю не
-                    // заполняем — обучение пойдёт по записи партии.
-                    if (_ai.MovePlugin is IGamePlugin)
-                    {
-                        // no-op
-                    }
-                    else
-                    {
-                        _board[sr, sc] = player;
-                        int sampleLineLen = _board.GetLineLengthAt(sr, sc, player);
-                        double sampleMyPotential = _board.GetLinePotential(sr, sc, player, _settings.WinLength);
-                        double sampleOppPotential = _board.GetMaxPotential(opponent, _settings.WinLength);
-                        _board[sr, sc] = CellState.Empty;
-
-                        _ai.RecordMoveWithWeight(
-                            sampleToRecord.State,
-                            sr, sc,
-                            player,
-                            sampleLineLen,
-                            sampleMyPotential,
-                            sampleOppPotential,
-                            weight,
-                            criticality: sampleToRecord.Criticality,
-                            isForcedCorrection: isForcedCorrection);
-                    }
+                    // Состояния не кодируются: обучение идёт по записи партии.
                 }
             }
 
@@ -460,7 +426,7 @@ namespace GomokuGame.ViewModels
 
         private void NewGame()
         {
-            _ai?.ResetHistory();
+            _ai?.ResetForNewGame();
             _board = new GameBoard(_settings.BoardSize, _settings.WinLength);
             InitializeBoard();
 

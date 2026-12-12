@@ -23,7 +23,7 @@ namespace GomokuGame.Tests
         private static GameTranscript Record(int seed, out GameResult result,
             int size = 9, int winLength = 5)
         {
-            var ai = AiPlayer.CreateFresh(seed);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(seed);
             result = GameSession.PlayOneGame(ai, size, winLength);
             Assert.IsNotNull(result.Transcript, "PlayOneGame обязан вернуть запись партии");
             return result.Transcript;
@@ -197,7 +197,7 @@ namespace GomokuGame.Tests
         {
             // Поведение не изменилось: на фикстуре A ходы, исход и loss
             // совпадают со значениями, снятыми ДО появления записи партии.
-            var ai = AiPlayer.CreateFresh(76);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(76);
             var result = GameSession.PlayOneGame(ai, 9, 5);
 
             Assert.AreEqual(CellState.O, result.Winner);

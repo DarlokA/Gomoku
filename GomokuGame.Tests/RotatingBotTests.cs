@@ -46,16 +46,18 @@ namespace GomokuGame.Tests
             var bot = new RotatingBot(ai, 0);
             var board = new GameBoard(15, 5);
 
-            int historyBefore = ai.HistoryCount;
+            string checksumBefore = ReferenceHash.WeightsChecksum(ai.Network);
+            int bufferBefore = ai.CriticalBuffer.BufferSize;
 
             // Бот делает несколько ходов
             bot.ChooseMove(board, CellState.X);
             board[7, 7] = CellState.X;
             bot.ChooseMove(board, CellState.O);
 
-            int historyAfter = ai.HistoryCount;
-
-            Assert.AreEqual(historyBefore, historyAfter, "Бот не должен писать в историю сети");
+            Assert.AreEqual(checksumBefore, ReferenceHash.WeightsChecksum(ai.Network),
+                "Бот не должен менять веса сети");
+            Assert.AreEqual(bufferBefore, ai.CriticalBuffer.BufferSize,
+                "Бот не должен писать в буфер критичных семплов");
         }
 
         [TestMethod]

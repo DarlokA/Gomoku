@@ -1,10 +1,24 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using GomokuGame.AI;
+using GomokuGame.AI.Training;
 using GomokuGame.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GomokuGame.Tests
 {
+    /// <summary>
+    /// Характеристика цикла обучения: режимы целей A–E, форс-коррекция,
+    /// вес критичности, порядок ориентаций, буфер критичных семплов.
+    ///
+    /// Прямой путь обучения (история MoveRecord на игроке) удалён:
+    /// цикл проверяется через общий <see cref="GameLearningRunner"/>
+    /// поверх <see cref="TrainingRunSettings"/> — тем же публичным API,
+    /// которым пользуется плагин. Тестовая сеть — единичный линейный
+    /// нейрон с входом 1, поэтому GradeMainNetworkPlugin здесь не
+    /// применим (он требует вход 324): раннер вызывается напрямую
+    /// с делегатом train над сетью игрока.
+    /// </summary>
     [TestClass]
     public class AiPlayerTrainingCharacterizationTests
     {
@@ -247,24 +261,24 @@ namespace GomokuGame.Tests
                 new[] { -1.0 }
             };
 
-            ai.RecordMoveWithWeight(
-                stateBefore: states[0],
-                row: 0,
-                col: 0,
-                player: CellState.X,
-                lineLengthAfter: 1,
-                attackPotential: 0,
-                opponentPotential: 0,
-                criticalityWeight: 5.0,
-                criticality: 0.9,
-                isForcedCorrection: true,
-                allOrientationStates: states,
-                isCritical: true);
+            var history = new List<MoveRecord>
+            {
+                new MoveRecord(states[0], 0, 0, CellState.X)
+                {
+                    LineLengthAfter = 1,
+                    AttackPotential = 0,
+                    OpponentPotential = 0,
+                    CriticalityWeight = 5.0,
+                    Criticality = 0.9,
+                    IsForcedCorrection = true,
+                    AllOrientationStates = states,
+                    IsCritical = true
+                }
+            };
 
-            ai.LearnFromGame(CellState.O, 5);
+            TrainThroughRunner(ai, history, CellState.O, 5);
 
             Assert.AreEqual(expectedBufferSize, ai.CriticalBuffer.BufferSize);
-            Assert.AreEqual(0, ai.HistoryCount);
             Assert.AreEqual(1, ai.EpisodesTrained);
 
             if (expectedBufferSize > 0)
@@ -302,16 +316,17 @@ namespace GomokuGame.Tests
             ai.CriticalBuffer.AddOrUpdate(states, 0.9, 5.0, key);
 
             // Обычный, некритичный пример.
-            ai.RecordMove(
-                stateBefore: new[] { 1.0 },
-                row: 0,
-                col: 0,
-                player: CellState.X,
-                lineLengthAfter: 3,
-                attackPotential: 0,
-                opponentPotential: 0);
+            var history = new List<MoveRecord>
+            {
+                new MoveRecord(new[] { 1.0 }, 0, 0, CellState.X)
+                {
+                    LineLengthAfter = 3,
+                    AttackPotential = 0,
+                    OpponentPotential = 0
+                }
+            };
 
-            ai.LearnFromGame(CellState.Empty, 5);
+            TrainThroughRunner(ai, history, CellState.Empty, 5);
 
             Assert.AreEqual(1, ai.CriticalBuffer.BufferSize);
             Assert.AreEqual(
@@ -333,7 +348,8 @@ namespace GomokuGame.Tests
             double oldBias = layer.B[0];
             double oldEpsilon = ai.Epsilon;
 
-            double loss = ai.LearnFromGame(CellState.X, 5);
+            double loss = TrainThroughRunner(
+                ai, new List<MoveRecord>(), CellState.X, 5);
 
             Assert.AreEqual(0.0, loss, Tolerance);
             Assert.AreEqual(7, ai.EpisodesTrained);
@@ -354,7 +370,8 @@ namespace GomokuGame.Tests
 
             ai.CriticalBuffer.AddOrUpdate(states, 0.9, 5.0, key);
 
-            double loss = ai.LearnFromGame(CellState.X, 5);
+            double loss = TrainThroughRunner(
+                ai, new List<MoveRecord>(), CellState.X, 5);
 
             Assert.AreEqual(0.0, loss, Tolerance);
             Assert.AreEqual(0, ai.EpisodesTrained);
@@ -398,6 +415,44 @@ namespace GomokuGame.Tests
             };
         }
 
+        /// <summary>
+        /// Прогон цикла обучения через общий GameLearningRunner поверх
+        /// TrainingRunSettings игрока (публичный API, которым пользуется
+        /// плагин): счётчики и ε-decay возвращаются на игрока.
+        /// </summary>
+        private static double TrainThroughRunner(
+            AiPlayer ai,
+            List<MoveRecord> history,
+            CellState winner,
+            int winLength)
+        {
+            var settings = new TrainingRunSettings
+            {
+                Mode = ai.Mode,
+                Correction = ai.Correction,
+                LearningRate = ai.LearningRate,
+                Discount = ai.Discount,
+                AttackWeight = ai.AttackWeight,
+                DefenseWeight = ai.DefenseWeight,
+                Buffer = ai.CriticalBuffer,
+                EpisodesTrained = ai.EpisodesTrained,
+                LastAverageLoss = ai.LastAverageLoss,
+                OnEpisodeCompleted = ai.DecayEpsilon
+            };
+
+            double loss = GameLearningRunner.LearnFromGame(
+                settings,
+                history,
+                winner,
+                winLength,
+                (state, target, lr) =>
+                    ai.Network.TrainOnExample(state, new[] { target[0] }, lr));
+
+            ai.EpisodesTrained = settings.EpisodesTrained;
+            ai.LastAverageLoss = settings.LastAverageLoss;
+            return loss;
+        }
+
         private static void AssertTraining(
             AiPlayer ai,
             CellState winner,
@@ -417,24 +472,25 @@ namespace GomokuGame.Tests
             double oldEpsilon = ai.Epsilon;
             bool reverse = oldEpisodes % 2 == 1;
 
+            var history = new List<MoveRecord>(moves.Length);
+
             for (int i = 0; i < moves.Length; i++)
             {
                 var move = moves[i];
                 double target = expectedTargets[i];
 
-                ai.RecordMoveWithWeight(
-                    stateBefore: move.State,
-                    row: move.Row,
-                    col: move.Col,
-                    player: move.Player,
-                    lineLengthAfter: move.LineLengthAfter,
-                    attackPotential: move.AttackPotential,
-                    opponentPotential: move.OpponentPotential,
-                    criticalityWeight: move.CriticalityWeight,
-                    criticality: move.Criticality,
-                    isForcedCorrection: move.IsForcedCorrection,
-                    allOrientationStates: move.AllOrientationStates,
-                    isCritical: false);
+                history.Add(new MoveRecord(
+                    move.State, move.Row, move.Col, move.Player)
+                {
+                    LineLengthAfter = move.LineLengthAfter,
+                    AttackPotential = move.AttackPotential,
+                    OpponentPotential = move.OpponentPotential,
+                    CriticalityWeight = move.CriticalityWeight,
+                    Criticality = move.Criticality,
+                    IsForcedCorrection = move.IsForcedCorrection,
+                    AllOrientationStates = move.AllOrientationStates,
+                    IsCritical = false
+                });
 
                 var states = move.AllOrientationStates
                     ?? new[] { move.State };
@@ -466,9 +522,10 @@ namespace GomokuGame.Tests
                 expectedTotalLoss += sampleLoss / states.Length;
             }
 
-            Assert.AreEqual(moves.Length, ai.HistoryCount);
+            Assert.AreEqual(moves.Length, history.Count);
 
-            double actualLoss = ai.LearnFromGame(winner, winLength);
+            double actualLoss = TrainThroughRunner(
+                ai, history, winner, winLength);
             double expectedLoss = expectedTotalLoss / moves.Length;
             string context = $"Mode: {ai.Mode}";
 
@@ -484,7 +541,6 @@ namespace GomokuGame.Tests
             Assert.AreEqual(
                 expectedBias, layer.B[0], Tolerance, context);
 
-            Assert.AreEqual(0, ai.HistoryCount, context);
             Assert.AreEqual(
                 oldEpisodes + 1, ai.EpisodesTrained, context);
 

@@ -47,7 +47,7 @@ namespace GomokuGame.AI
         /// </summary>
         double LearnFromTranscript(GameTranscript game);
 
-        /// <summary>Сброс состояния перед новой партией (аналог ResetHistory).</summary>
+        /// <summary>Сброс состояния перед новой партией.</summary>
         void ResetForNewGame();
     }
 }

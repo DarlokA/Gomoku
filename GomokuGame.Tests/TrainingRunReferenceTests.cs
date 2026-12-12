@@ -100,21 +100,6 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void Golden_ThreeGames_DirectPath_Matches_Reference()
-        {
-            var ai = CreateRefPlayer();
-
-            Assert.AreEqual(InitialChecksum, ReferenceHash.WeightsChecksum(ai.Network),
-                "Исходные веса сети до обучения");
-
-            for (int game = 0; game < Expected.Length; game++)
-            {
-                var result = GameSession.PlayOneGame(ai, BoardSize, WinLength);
-                AssertGame(game, result, ai);
-            }
-        }
-
-        [TestMethod]
         public void Golden_ThreeGames_PluginPath_Matches_Reference()
         {
             // Тот же прогон через плагин обязан дать те же замеры после каждой партии,
@@ -142,9 +127,12 @@ namespace GomokuGame.Tests
             // из GameTranscript и ведёт общий цикл обучения своими параметрами.
             // Обязан дать те же веса, loss и буфер, что и эталон.
 
-            // Эталонный прогон: партии играются прямым путём, у каждой партии
-            // остаётся нейтральная запись.
+            // Эталонный прогон: партии играются через плагин (обучение
+            // идёт только по записи партии), у каждой партии остаётся
+            // нейтральная запись.
             var reference = CreateRefPlayer();
+            reference.MovePlugin = new GradeMainNetworkPlugin(
+                reference.Network, criticalBuffer: reference.CriticalBuffer);
             var transcripts = new List<GameTranscript>();
 
             for (int game = 0; game < Expected.Length; game++)
@@ -181,42 +169,31 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void Plugin_Path_PlayOneGame_Does_Not_Encode_States()
+        public void Plugin_Path_PlayOneGame_Fills_Transcript_Only()
         {
-            // Шаг 2: когда подключён обучающий плагин, движок НЕ кодирует
-            // обучающие состояния и не заполняет старую историю MoveRecord —
-            // всё обучение идёт по нейтральной записи партии.
+            // Движок НЕ кодирует обучающие состояния в путь игрока —
+            // всё обучение идёт по нейтральной записи партии: она заполнена,
+            // сеть реально обучилась, а кодировок «x4» движок не готовит.
             var ai = CreateRefPlayer();
             ai.MovePlugin = new GradeMainNetworkPlugin(
                 ai.Network, criticalBuffer: ai.CriticalBuffer);
 
             var result = GameSession.PlayOneGame(ai, BoardSize, WinLength);
 
-            Assert.AreEqual(0, ai.HistoryCount,
-                "В plugin-пути движок не должен заполнять старую историю MoveRecord");
             Assert.IsTrue(result.Transcript.Moves.Count > 0,
-                "Но запись партии при этом заполнена");
+                "Запись партии заполнена");
             Assert.IsTrue(result.AverageLoss > 0,
                 "И сеть реально обучилась (ненулевой loss)");
-        }
-
-        [TestMethod]
-        public void Direct_Path_PlayOneGame_Still_Uses_Legacy_History()
-        {
-            // Без плагина прежний путь сохраняется: история MoveRecord заполняется.
-            var ai = CreateRefPlayer();
-
-            GameSession.PlayOneGame(ai, BoardSize, WinLength);
-
-            // После LearnFromGame история очищается, но EpisodesTrained вырос —
-            // значит цикл прошёл по старому пути с историей.
-            Assert.AreEqual(1, ai.EpisodesTrained);
+            Assert.IsTrue(ai.EpisodesTrained > 0,
+                "Эпизод обучения засчитан");
         }
 
         [TestMethod]
         public void Golden_ThreeGames_Transcript_Reproduces_Played_Moves()
         {
             var ai = CreateRefPlayer();
+            ai.MovePlugin = new GradeMainNetworkPlugin(
+                ai.Network, criticalBuffer: ai.CriticalBuffer);
 
             for (int game = 0; game < Expected.Length; game++)
             {

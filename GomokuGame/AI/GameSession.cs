@@ -89,16 +89,15 @@ namespace GomokuGame.AI
         }
 
         /// <summary>
-        /// Вычисляет движковый семпл для self-play и (в прямом пути)
-        /// записывает его через RecordMoveWithWeight.
-        /// В plugin-пути doRecord = false: семпл вычисляется для transcript,
-        /// но старая история MoveRecord не пополняется.
+        /// Вычисляет движковый семпл для self-play: клетку обучающего
+        /// примера, вес и признак форс-коррекции. Сам пример (x4-кодировка,
+        /// метрики доски) восстанавливает плагин из транскрипта — старая
+        /// история MoveRecord удалена вместе с легаси-путём.
         /// </summary>
         private sealed class SelfPlayRecorder
         {
             private readonly AiPlayer _ai;
-            private readonly bool _doRecord;
-            public SelfPlayRecorder(AiPlayer ai, bool doRecord) { _ai = ai; _doRecord = doRecord; }
+            public SelfPlayRecorder(AiPlayer ai) { _ai = ai; }
 
             public SelfPlaySampleResult Compute(
                 GameBoard board, CellState current, int winLength)
@@ -155,40 +154,9 @@ namespace GomokuGame.AI
                     isForcedCorrection = false;
                 }
 
-                // Симуляция + x4-кодировка + RecordMoveWithWeight — только прямой путь.
-                // В plugin-пути плагин восстановит нужное из transcript.
-                if (sampleToRecord != null && _doRecord)
-                {
-                    int sr = sampleToRecord.Row;
-                    int sc = sampleToRecord.Col;
-
-                    board[sr, sc] = current;
-                    int sampleLineLen = board.GetLineLengthAt(sr, sc, current);
-                    double sampleMyPotential =
-                        board.GetLinePotential(sr, sc, current, winLength);
-                    var opponent = current == CellState.X ? CellState.O : CellState.X;
-                    double sampleOppPotential =
-                        board.GetMaxPotential(opponent, winLength);
-                    board[sr, sc] = CellState.Empty;
-
-                    var allOrientationStates =
-                        _ai.EncodeTrainingStates(board, sr, sc, current);
-
-                    bool isCritical = weight >= 5.0;
-
-                    _ai.RecordMoveWithWeight(
-                        sampleToRecord.State,
-                        sr, sc,
-                        current,
-                        sampleLineLen,
-                        sampleMyPotential,
-                        sampleOppPotential,
-                        weight,
-                        criticality: sampleToRecord.Criticality,
-                        isForcedCorrection: isForcedCorrection,
-                        allOrientationStates: allOrientationStates,
-                        isCritical: isCritical);
-                }
+                // Симуляция + x4-кодировка + запись истории — удалены вместе
+                // с легаси-путём: обучающий пример плагин восстановит
+                // из transcript (позиция + клетка семпла + подсказки).
 
                 return new SelfPlaySampleResult
                 {
@@ -281,37 +249,53 @@ namespace GomokuGame.AI
                 $"Участник {player} вернул нелегальный ход (Row={row}, Col={col}): {problem}");
         }
 
+        /// <summary>
+        /// Проверка конфигурации обучения: прямого пути без плагина больше нет,
+        /// поэтому обучающаяся партия требует подключённого <see cref="IGamePlugin"/>.
+        /// Ошибка конфигурации называется сразу, до первого хода.
+        /// </summary>
+        public static void RequireTrainingPlugin(AiPlayer player)
+        {
+            if (player == null)
+                throw new ArgumentNullException(nameof(player));
+
+            if (player.MovePlugin is not IGamePlugin)
+                throw new InvalidOperationException(
+                    "Обучение требует подключённого обучающего плагина " +
+                    "(IGamePlugin): прямой путь по истории MoveRecord удалён. " +
+                    "Подключите плагин (например, GradeMainNetworkPlugin) до обучения.");
+        }
+
         // ─────────────────────────────────────────────────────────
         //  Обобщённый цикл партии
         // ─────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Единый цикл партии для всех трёх режимов.
+        /// Единый цикл партии для всех режимов.
         ///
         /// chooseMove — делегат выбора хода (инкапсулирует AiPlayer / RotatingBot /
         ///            любого <see cref="IGameParticipant"/> без сети).
         /// wasLastMoveRandom — был ли последний ход случайным (ε-greedy).
-        ///            Нужна только self-play ветке; для прежнего пути AiPlayer
+        ///            Нужна только self-play ветке; для участника AiPlayer
         ///            совпадает с «LastBestCandidate == null».
-        /// selfPlayRecorderFor — движковая запись семплов ПРЕЖНЕГО пути (AiPlayer),
+        /// selfPlayRecorderFor — движковая запись семплов (AiPlayer),
         ///            по стороне хода. Null — у участника без этой обвязки:
         ///            в транскрипт идёт сыгранный ход без Sample, движковые
         ///            подсказки не считаются.
         /// isSelfPlay — ε-greedy random → ранний выход без семпла.
-        /// recordPlayedMove — прямой путь fixed/bot: x4 + RecordMoveWithWeight
-        ///                    на сыгранном ходе learner (вес 1.0).
         /// learnerPlays — CellState.Empty в self-play (обе стороны учатся).
-        /// learner — AiPlayer прямого пути fixed/bot (в self-play не используется).
+        /// learner — AiPlayer в партиях fixed/bot (в self-play не используется);
+        ///            нужен, чтобы отметить случайные ходы learner в транскрипте.
+        /// transcript — ОБЯЗАТЕЛЬНАЯ запись партии: единственный источник обучения.
         /// </summary>
         private static GameResult PlayGameLoop(
             GameBoard board,
             int winLength,
             Func<GameBoard, CellState, (int Row, int Col)?> chooseMove,
             Func<CellState, bool>? wasLastMoveRandom,
-            GameTranscript? transcript,
+            GameTranscript transcript,
             bool isSelfPlay,
             Func<CellState, SelfPlayRecorder?>? selfPlayRecorderFor,
-            bool recordPlayedMove,
             AiPlayer? learner,
             CellState learnerPlays,
             TranscriptMoveFactory createTranscript,
@@ -324,9 +308,7 @@ namespace GomokuGame.AI
             while (true)
             {
                 // Позиция ДО хода — снимок чистого поля, до любых симуляций ниже.
-                Playfield? fieldBefore = transcript == null
-                    ? null
-                    : Playfield.From(board, current);
+                Playfield fieldBefore = Playfield.From(board, current);
 
                 var move = chooseMove(board, current);
                 if (move == null) break;
@@ -343,9 +325,9 @@ namespace GomokuGame.AI
                     {
                         // Случайный ход в запись входит — он реально был сыгран,
                         // просто обучающего семпла у него нет.
-                        transcript?.AddMove(new TranscriptMove
+                        transcript.AddMove(new TranscriptMove
                         {
-                            Field = fieldBefore!,
+                            Field = fieldBefore,
                             Player = current,
                             X = col,
                             Y = row,
@@ -395,11 +377,11 @@ namespace GomokuGame.AI
                     if (spResult?.MissedWin == true) missedWinsCount++;
 
                     // Transcript-запись
-                    transcript?.AddMove(spResult != null
-                        ? createTranscript(fieldBefore!, current, col, row, spResult)
+                    transcript.AddMove(spResult != null
+                        ? createTranscript(fieldBefore, current, col, row, spResult)
                         : new TranscriptMove
                         {
-                            Field = fieldBefore!,
+                            Field = fieldBefore,
                             Player = current,
                             X = col,
                             Y = row
@@ -443,45 +425,16 @@ namespace GomokuGame.AI
                     // ───────── fixed / bot ─────────
                     bool isLearner = current == learnerPlays;
 
-                    // x4-кодировка ДО постановки камня (прямой путь fixed/bot)
-                    double[][]? allOrientationStates = null;
-                    if (isLearner && recordPlayedMove)
-                    {
-                        allOrientationStates = new double[4][];
-                        for (int ori = 0; ori < 4; ori++)
-                            allOrientationStates[ori] =
-                                StateEncoder.Encode(board, row, col, current, ori);
-                    }
-
                     // Реальный ход
                     board[row, col] = current;
                     moves++;
 
-                    // RecordMoveWithWeight ПОСЛЕ постановки камня (прямой путь)
-                    if (isLearner && recordPlayedMove)
-                    {
-                        int lineLen = board.GetLineLengthAt(row, col, current);
-                        double myPotential =
-                            board.GetLinePotential(row, col, current, winLength);
-                        var opponent =
-                            current == CellState.X ? CellState.O : CellState.X;
-                        double oppPotential =
-                            board.GetMaxPotential(opponent, winLength);
-
-                        learner!.RecordMoveWithWeight(
-                            allOrientationStates![0],
-                            row, col, current,
-                            lineLen, myPotential, oppPotential,
-                            criticalityWeight: 1.0,
-                            allOrientationStates: allOrientationStates,
-                            isCritical: false);
-                    }
-
-                    // Transcript-запись (fixed/bot): семпл = сыгранный ход learner, вес 1.0
+                    // Transcript-запись (fixed/bot): семпл = сыгранный ход
+                    // learner, вес 1.0 — единственный источник обучения.
                     bool isRandom = isLearner && learner!.LastBestCandidate == null;
-                    transcript?.AddMove(new TranscriptMove
+                    transcript.AddMove(new TranscriptMove
                     {
-                        Field = fieldBefore!,
+                        Field = fieldBefore,
                         Player = current,
                         X = col,
                         Y = row,
@@ -597,25 +550,29 @@ namespace GomokuGame.AI
         {
             bool samePlayer = ReferenceEquals(x, o);
 
+            // Обучение — только через обучающий плагин. Проверяем ДО партии,
+            // чтобы не играть вслепую и сразу назвать ошибку конфигурации.
+            if (x is AiPlayer xAi) RequireTrainingPlugin(xAi);
+            if (!samePlayer && o is AiPlayer oAi) RequireTrainingPlugin(oAi);
+
             x.ResetForNewGame();
             if (!samePlayer) o.ResetForNewGame();
 
             var board = new GameBoard(boardSize, winLength);
 
-            // Нейтральная запись партии идёт РЯДОМ со старой историей обучения:
-            // только фиксирует факт игры и подсказки движка, ничего не считает
-            // и не трогает генераторы случайных чисел.
+            // Нейтральная запись партии — единственный источник обучающих
+            // данных: фиксирует факт игры и подсказки движка, ничего не
+            // считает и не трогает генераторы случайных чисел.
             var transcript = new GameTranscript(boardSize, boardSize, winLength);
 
-            // ── переходная совместимость: прежний путь только для AiPlayer ──
+            // Движковая запись семплов — только для AiPlayer (у остальных
+            // участников нет LastBestCandidate/LastMostCritical).
             var aiX = x as AiPlayer;
             var aiO = samePlayer ? aiX : o as AiPlayer;
 
-            // Семпл вычисляется ВСЕГДА для transcript (путь AiPlayer), но
-            // RecordMoveWithWeight вызывается только в прямом пути (без плагина).
             SelfPlayRecorder? RecorderOf(AiPlayer? ai) => ai == null
                 ? null
-                : new SelfPlayRecorder(ai, doRecord: ai.MovePlugin is not IGamePlugin);
+                : new SelfPlayRecorder(ai);
 
             var recorderX = RecorderOf(aiX);
             var recorderO = samePlayer ? recorderX : RecorderOf(aiO);
@@ -641,7 +598,6 @@ namespace GomokuGame.AI
                 transcript: transcript,
                 isSelfPlay: true,
                 selfPlayRecorderFor: c => c == CellState.X ? recorderX : recorderO,
-                recordPlayedMove: false,
                 learner: aiX,
                 learnerPlays: CellState.Empty,
                 createTranscript: CreateSelfPlayTranscriptMove,
@@ -874,13 +830,13 @@ namespace GomokuGame.AI
         /// <summary>
         /// Партия: обучаемый игрок против замороженного.
         /// learnerPlays — за кого играет learner (X или O).
-        /// Обучается только learner. Ходы frozenOpponent в историю не пишутся.
+        /// Обучается только learner. Ходы frozenOpponent в запись не входят
+        /// как обучающие семплы.
         ///
-        /// Когда у learner подключён обучающий плагин (IGamePlugin), партия
-        /// обучается ПО ЗАПИСИ — как в PlayOneGame: движок не кодирует состояния,
-        /// семплом является сам сыгранный ход learner с весом 1.0 (без критичности
-        /// и форс-коррекции — как в прежнем прямом пути этого метода).
-        /// Без плагина — прежний прямой путь, бит-в-бит.
+        /// Обучение — ТОЛЬКО по записи партии через обучающий плагин learner
+        /// (IGamePlugin): движок не кодирует состояния, семплом является сам
+        /// сыгранный ход learner с весом 1.0 (без критичности и форс-коррекции —
+        /// как в прежнем прямом пути этого метода).
         /// </summary>
         public static GameResult PlayOneGameAgainstFixed(
             AiPlayer learner,
@@ -889,31 +845,25 @@ namespace GomokuGame.AI
             int boardSize,
             int winLength)
         {
-            learner.ResetHistory();
+            if (learner == null)
+                throw new ArgumentNullException(nameof(learner));
+
+            // Обучение идёт только через плагин: без него партия не имеет
+            // смысла — сразу сообщаем об ошибке конфигурации.
+            RequireTrainingPlugin(learner);
+
+            learner.ResetForNewGame();
 
             var board = new GameBoard(boardSize, winLength);
 
-            var trainingPlugin = learner.MovePlugin as IGamePlugin;
-
-            // Запись партии ведётся только в plugin-пути: здесь она — единственный
-            // источник обучения. В прямом пути источник — старая история MoveRecord.
-            GameTranscript? transcript = trainingPlugin == null
-                ? null
-                : new GameTranscript(boardSize, boardSize, winLength);
-
-            // Прямой путь записывает сыгранный ход learner (x4 + RecordMoveWithWeight).
-            bool recordPlayedMove = trainingPlugin == null;
+            // Запись партии — единственный источник обучения.
+            var transcript = new GameTranscript(boardSize, boardSize, winLength);
 
             // Единая точка обучения для всех выходов из цикла.
             double Learn(CellState winner)
             {
-                if (transcript != null)
-                {
-                    transcript.Complete(winner);
-                    return learner.LearnFromTranscript(transcript);
-                }
-
-                return learner.LearnFromGame(winner, winLength);
+                transcript.Complete(winner);
+                return learner.LearnFromTranscript(transcript);
             }
 
             return PlayGameLoop(
@@ -928,7 +878,6 @@ namespace GomokuGame.AI
                 transcript: transcript,
                 isSelfPlay: false,
                 selfPlayRecorderFor: null,
-                recordPlayedMove: recordPlayedMove,
                 learner: learner,
                 learnerPlays: learnerPlays,
                 createTranscript: null!, // fixed/bot: transcript создаётся inline в loop
@@ -1060,12 +1009,10 @@ namespace GomokuGame.AI
         /// <summary>
         /// Партия: обучаемый игрок (learner) против бота.
         /// learnerPlays — за кого играет learner (X или O).
-        /// Обучается только learner. Ходы бота в историю learner не пишутся.
+        /// Обучается только learner. Ходы бота в обучение learner не входят.
         ///
-        /// Когда у learner подключён обучающий плагин (IGamePlugin), партия
-        /// обучается ПО ЗАПИСИ — как в PlayOneGame: движок не кодирует состояния,
-        /// семплом является сам сыгранный ход learner с весом 1.0.
-        /// Без плагина — прежний прямой путь, бит-в-бит.
+        /// Обучение — ТОЛЬКО по записи партии через обучающий плагин learner
+        /// (IGamePlugin): семплом является сам сыгранный ход learner с весом 1.0.
         /// </summary>
         public static GameResult PlayOneGameAgainstBot(
                             AiPlayer learner,
@@ -1074,28 +1021,22 @@ namespace GomokuGame.AI
                             int boardSize,
                             int winLength)
         {
-            learner.ResetHistory();
+            if (learner == null)
+                throw new ArgumentNullException(nameof(learner));
+
+            RequireTrainingPlugin(learner);
+
+            learner.ResetForNewGame();
 
             var board = new GameBoard(boardSize, winLength);
 
-            var trainingPlugin = learner.MovePlugin as IGamePlugin;
-
-            GameTranscript? transcript = trainingPlugin == null
-                ? null
-                : new GameTranscript(boardSize, boardSize, winLength);
-
-            bool recordPlayedMove = trainingPlugin == null;
+            var transcript = new GameTranscript(boardSize, boardSize, winLength);
 
             // Единая точка обучения для всех выходов из цикла.
             double Learn(CellState winner)
             {
-                if (transcript != null)
-                {
-                    transcript.Complete(winner);
-                    return learner.LearnFromTranscript(transcript);
-                }
-
-                return learner.LearnFromGame(winner, winLength);
+                transcript.Complete(winner);
+                return learner.LearnFromTranscript(transcript);
             }
 
             return PlayGameLoop(
@@ -1111,7 +1052,6 @@ namespace GomokuGame.AI
                 transcript: transcript,
                 isSelfPlay: false,
                 selfPlayRecorderFor: null,
-                recordPlayedMove: recordPlayedMove,
                 learner: learner,
                 learnerPlays: learnerPlays,
                 createTranscript: null!, // fixed/bot: transcript создаётся inline в loop

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using GomokuGame.AI;
 using GomokuGame.AI.Training;
 using GomokuGame.Models;
@@ -138,25 +139,48 @@ namespace GomokuGame.Tests
                 LearningRate = 0.1
             };
 
-            ai.RecordMove(
-                stateBefore: move.State,
-                row: move.Row,
-                col: move.Col,
-                player: move.Player,
-                lineLengthAfter: move.LineLengthAfter,
-                attackPotential: move.AttackPotential,
-                opponentPotential: move.OpponentPotential);
+            // Обучение — через общий цикл раннера (путь, которым
+            // пользуется плагин): история MoveRecord как источник примеров.
+            var history = new List<MoveRecord>
+            {
+                new MoveRecord(
+                    move.State, move.Row, move.Col, move.Player)
+                {
+                    LineLengthAfter = move.LineLengthAfter,
+                    AttackPotential = move.AttackPotential,
+                    OpponentPotential = move.OpponentPotential
+                }
+            };
+
+            var settings = new TrainingRunSettings
+            {
+                Mode = ai.Mode,
+                Correction = ai.Correction,
+                LearningRate = ai.LearningRate,
+                Discount = ai.Discount,
+                AttackWeight = ai.AttackWeight,
+                DefenseWeight = ai.DefenseWeight,
+                Buffer = ai.CriticalBuffer,
+                EpisodesTrained = ai.EpisodesTrained,
+                LastAverageLoss = ai.LastAverageLoss,
+                OnEpisodeCompleted = ai.DecayEpsilon
+            };
 
             // Намеренно передаём проигрыш X:
             // локальная победная цель E не зависит от этого аргумента.
-            double loss = ai.LearnFromGame(CellState.O, 5);
+            double loss = GameLearningRunner.LearnFromGame(
+                settings, history, CellState.O, 5,
+                (state, target, lr) =>
+                    ai.Network.TrainOnExample(state, new[] { target[0] }, lr));
+
+            ai.EpisodesTrained = settings.EpisodesTrained;
+            ai.LastAverageLoss = settings.LastAverageLoss;
 
             // Цель 1, исходный выход 0:
             // ошибка 1, обновление смещения при lr=0.1 равно +0.2.
             Assert.AreEqual(1.0, loss, Tolerance);
             Assert.AreEqual(0.2, layer.B[0], Tolerance);
 
-            Assert.AreEqual(0, ai.HistoryCount);
             Assert.AreEqual(1, ai.EpisodesTrained);
             Assert.AreEqual(0, ai.CriticalBuffer.BufferSize);
         }

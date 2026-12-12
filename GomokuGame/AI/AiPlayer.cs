@@ -79,8 +79,6 @@ namespace GomokuGame.AI
 
         private readonly CriticalSampleBuffer _criticalBuffer = new CriticalSampleBuffer();
 
-        private readonly List<MoveRecord> _gameHistory = new();
-        
         private readonly IBoardNetworkTrainer _trainer;
 
         public NetworkTopology Topology { get; }
@@ -92,7 +90,8 @@ namespace GomokuGame.AI
         // подключения доходит до плагина, чтение (движок, сериализация,
         // консоль тренера) возвращает плагиновые значения — расхождение
         // двух копий невозможно.
-        // Без плагина — собственные поля игрока: прежний прямой путь, эталон.
+        // Без плагина — собственные поля игрока: точка настройки до
+        // подключения плагина (SyncFrom переносит их в TrainingSettings).
 
         private Training.TrainingRunSettings? ActiveTraining =>
             MovePlugin is IGamePlugin gamePlugin ? gamePlugin.TrainingSettings : null;
@@ -148,7 +147,8 @@ namespace GomokuGame.AI
         /// вход — всё поле только для чтения, выход — координаты
         /// (X — столбец, Y — строка, от нуля). ε-greedy и обучающая
         /// обвязка (LastBestCandidate/LastMostCritical) остаются в AiPlayer.
-        /// По умолчанию null — работает прежний путь.
+        /// По умолчанию null — игрок умеет играть «в лоб» (без плагина),
+        /// но не учиться: обучение возможно только через IGamePlugin.
         ///
         /// Если подключаемый плагин обучается (IGamePlugin), его настройки
         /// обучения наследуют текущие гиперпараметры и счётчики игрока —
@@ -580,72 +580,6 @@ namespace GomokuGame.AI
             return (chosenRow, chosenCol);
         }
 
-        /// <summary>
-        /// Кодировки клетки для обучающего примера («гарантированный x4»)
-        /// прежнего прямого пути: 4 ориентации GradeMain.
-        /// Используется только путём без плагина (CLI-тренер, партии против
-        /// бота); в plugin-пути движок состояния не кодирует — обучение
-        /// идёт по записи партии (LearnFromTranscript).
-        /// </summary>
-        public double[][] EncodeTrainingStates(GameBoard board, int row, int col, CellState me)
-        {
-            var direct = new double[4][];
-            for (int ori = 0; ori < 4; ori++)
-                direct[ori] = EncodeState(board, row, col, me, ori);
-            return direct;
-        }
-
-        /// <summary>
-        /// Запись хода в историю с явным весом критичности.
-        /// </summary>
-        public void RecordMoveWithWeight(
-            double[] stateBefore,
-            int row, int col,
-            CellState player,
-            int lineLengthAfter,
-            double attackPotential,
-            double opponentPotential,
-            double criticalityWeight,
-            double criticality = 0.0,
-            bool isForcedCorrection = false,
-            double[][]? allOrientationStates = null,
-            bool isCritical = false)
-        {
-            _gameHistory.Add(new MoveRecord(stateBefore, row, col, player)
-            {
-                LineLengthAfter = lineLengthAfter,
-                AttackPotential = attackPotential,
-                OpponentPotential = opponentPotential,
-                CriticalityWeight = criticalityWeight,
-                Criticality = criticality,
-                IsForcedCorrection = isForcedCorrection,
-                AllOrientationStates = allOrientationStates,
-                IsCritical = isCritical
-            });
-        }
-
-        public void RecordMove(
-                double[] stateBefore,
-                int row, int col,
-                CellState player,
-                int lineLengthAfter,
-                double attackPotential,
-                double opponentPotential)
-        {
-            _gameHistory.Add(new MoveRecord(stateBefore, row, col, player)
-            {
-                LineLengthAfter = lineLengthAfter,
-                AttackPotential = attackPotential,
-                OpponentPotential = opponentPotential
-            });
-        }
-
-        public void RecordState(GameBoard board, int row, int col, CellState player)
-        {
-            var state = EncodeState(board, row, col, player);
-            _gameHistory.Add(new MoveRecord(state, row, col, player));
-        }
-
         // Режим целей и коррекция — фасад на TrainingSettings активного
         // плагина (см. блок гиперпараметров выше). Важно для Correction:
         // его читает движок в PlayOneGame при выборе семпла — с плагином
@@ -672,55 +606,41 @@ namespace GomokuGame.AI
         }
 
         /// <summary>
-        /// Прежний прямой путь: обучение по старой истории MoveRecord.
-        /// Используется путём без плагина (CLI-тренер, партии против бота,
-        /// UI без плагина). При подключённом плагине история пуста —
-        /// обучение идёт по записи партии (<see cref="LearnFromTranscript"/>).
-        /// </summary>
-        public double LearnFromGame(CellState winner, int winLength)
-        {
-            return _trainer.LearnFromGame(
-                this,
-                _gameHistory,
-                winner,
-                winLength);
-        }
-
-        /// <summary>
-        /// Обучение по нейтральной записи партии (чистый API, шаг 2):
-        /// движок и UI учатся этим методом, когда подключён обучающий плагин.
-        /// Плагин сам извлекает из записи, ЧЕМУ и КАК учиться; игрок
+        /// Обучение по нейтральной записи партии (чистый API плагинов):
+        /// плагин сам извлекает из записи, ЧЕМУ и КАК учиться; игрок
         /// обновляет только свои счётчики и ε-greedy.
-        /// Без плагина — прежний прямой путь по старой истории MoveRecord
-        /// (запись служит только источником итога партии).
+        ///
+        /// Обучение в проекте идёт ТОЛЬКО через <see cref="IGamePlugin"/>
+        /// (прямой путь по старой истории MoveRecord удалён): без
+        /// обучающего плагина игрок умеет играть, но не учиться.
         /// </summary>
         public double LearnFromTranscript(GameTranscript game)
         {
             if (game == null)
                 throw new ArgumentNullException(nameof(game));
 
-            if (MovePlugin is IGamePlugin gamePlugin)
-            {
-                // Аналог пустой истории прямого пути: ни одного обучающего
-                // семпла — обучения нет, эпизод не засчитывается.
-                int samples = 0;
-                foreach (var move in game.Moves)
-                    if (move.Sample != null) samples++;
+            if (MovePlugin is not IGamePlugin gamePlugin)
+                throw new InvalidOperationException(
+                    "Обучение требует подключённого обучающего плагина " +
+                    "(IGamePlugin): прямой путь по истории MoveRecord удалён.");
 
-                if (samples == 0)
-                    return 0;
+            // Аналог пустой истории: ни одного обучающего семпла —
+            // обучения нет, эпизод не засчитывается.
+            int samples = 0;
+            foreach (var move in game.Moves)
+                if (move.Sample != null) samples++;
 
-                double loss = gamePlugin.LearnFromGame(game);
+            if (samples == 0)
+                return 0;
 
-                // EpisodesTrained/LastAverageLoss больше не трогаем:
-                // свойства — фасад на TrainingSettings плагина, а их
-                // обновляет общий цикл обучения (GameLearningRunner).
-                // Повторный инкремент здесь удваивал бы эпизоды.
-                DecayEpsilon();
-                return loss;
-            }
+            double loss = gamePlugin.LearnFromGame(game);
 
-            return LearnFromGame(game.Winner, game.WinLength);
+            // EpisodesTrained/LastAverageLoss больше не трогаем:
+            // свойства — фасад на TrainingSettings плагина, а их
+            // обновляет общий цикл обучения (GameLearningRunner).
+            // Повторный инкремент здесь удваивал бы эпизоды.
+            DecayEpsilon();
+            return loss;
         }
 
         public void SetDeterministic()
@@ -733,13 +653,14 @@ namespace GomokuGame.AI
             Epsilon = Math.Max(EpsilonMin, Epsilon * EpsilonDecay);
         }
 
-        public void ResetHistory() => _gameHistory.Clear();
-        public int HistoryCount => _gameHistory.Count;
-
         /// <summary>
         /// Член контракта <see cref="IGameParticipant"/>: сброс состояния
-        /// перед новой партией. Для AiPlayer это прежний <see cref="ResetHistory"/>.
+        /// перед новой партией. Старая история MoveRecord (единственное,
+        /// что сбрасывал ResetHistory) удалена вместе с легаси-путём,
+        /// поэтому сброс состояния — за самим участником/плагином.
         /// </summary>
-        public void ResetForNewGame() => ResetHistory();
+        public void ResetForNewGame()
+        {
+        }
     }
 }

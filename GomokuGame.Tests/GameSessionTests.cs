@@ -10,7 +10,7 @@ namespace GomokuGame.Tests
         [TestMethod]
         public void PlayOneGame_Completes()
         {
-            var ai = AiPlayer.CreateFresh(seed: 42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(seed: 42);
             var result = GameSession.PlayOneGame(ai, boardSize: 6, winLength: 4);
 
             // Партия должна завершиться (не зациклиться)
@@ -22,7 +22,7 @@ namespace GomokuGame.Tests
         [Ignore("Loss может колебаться на коротких интервалах")]
         public void TrainMany_LossDecreases()
         {
-            var ai = AiPlayer.CreateFresh(seed: 42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(seed: 42);
             ai.LearningRate = 0.01;
             ai.Epsilon = 0.3;
             ai.EpsilonDecay = 0.99;
@@ -43,7 +43,7 @@ namespace GomokuGame.Tests
         [TestMethod]
         public void TrainManyAgainstBot_ShortRun_Completes()
         {
-            var ai = AiPlayer.CreateFresh(seed: 42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(seed: 42);
             var stats = GameSession.TrainManyAgainstBot(
                 ai, games: 50, boardSize: 9, winLength: 5, chunkSize: 50);
 
@@ -54,7 +54,7 @@ namespace GomokuGame.Tests
         [TestMethod]
         public void TrainManyAgainstBot_SwitchesOrientationBetweenChunks()
         {
-            var ai = AiPlayer.CreateFresh(seed: 42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(seed: 42);
 
             // 4 чанка по 10 партий = 40 партий
             // Ориентации: 0, 1, 2, 3

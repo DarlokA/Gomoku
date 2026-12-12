@@ -42,7 +42,7 @@ namespace GomokuGame.Tests
         private static (List<string> Played, List<string> Samples) Record(
             int size, int winLength, int seed, out GameResult result)
         {
-            var ai = AiPlayer.CreateFresh(seed);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(seed);
             result = GameSession.PlayOneGame(ai, size, winLength);
 
             var played = new List<string>();
@@ -126,7 +126,7 @@ namespace GomokuGame.Tests
         public void Samples_Random_Moves_Have_No_Training_Sample()
         {
             // Случайный ход есть в записи, но обучающего примера он не даёт.
-            var ai = AiPlayer.CreateFresh(76);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(76);
             var result = GameSession.PlayOneGame(ai, 9, 5);
 
             var randomMoves = new List<TranscriptMove>();
@@ -156,7 +156,7 @@ namespace GomokuGame.Tests
         {
             // Подставленная для обучения клетка записана отдельно и
             // не выдаётся за сыгранный ход.
-            var ai = AiPlayer.CreateFresh(76);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(76);
             var result = GameSession.PlayOneGame(ai, 9, 5);
 
             int forced = 0;

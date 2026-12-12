@@ -23,7 +23,7 @@ namespace GomokuGame.Tests
         [Timeout(60_000)] // регрессия на бесконечный цикл: зависание = провал
         public void TrainManyLeague_SnapshotEvery_Below_Two_Still_Completes()
         {
-            var ai = AiPlayer.CreateFresh(42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(42);
 
             var stats = GameSession.TrainManyLeague(
                 ai, games: 6, BoardSize, WinLength,
@@ -38,7 +38,7 @@ namespace GomokuGame.Tests
         [Timeout(60_000)]
         public void TrainManyLeague_SnapshotEvery_Zero_Still_Completes()
         {
-            var ai = AiPlayer.CreateFresh(42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(42);
 
             var stats = GameSession.TrainManyLeague(
                 ai, games: 4, BoardSize, WinLength,
@@ -52,7 +52,7 @@ namespace GomokuGame.Tests
         [Timeout(60_000)]
         public void TrainManyLeague_Warmup_Covers_All_Games_Returns_Selfplay()
         {
-            var ai = AiPlayer.CreateFresh(42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(42);
 
             // warmup >= games: весь вызов — прогрев self-play, лиги нет,
             // но метод штатно завершается и партии засчитаны.
@@ -70,7 +70,7 @@ namespace GomokuGame.Tests
         [Timeout(60_000)]
         public void TrainManyLeague_Warmup_Plus_League_Equals_Games()
         {
-            var ai = AiPlayer.CreateFresh(42);
+            var ai = TrainingPlayerFactory.CreateWithPlugin(42);
 
             // Классика: 2 партии прогрева + 6 против снимка = ровно games.
             var stats = GameSession.TrainManyLeague(

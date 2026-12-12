@@ -76,12 +76,47 @@ namespace GomokuGame.Trainer
 
             for (int i = 0; i < _population; i++)
             {
-                AiPlayer ai = i < _eliteCount
-                    ? seedAi.Clone(seed: 1000 + i)                            // чистый клон, без шума
-                    : MutateFrom(seedAi, _mutationSigma, cloneSeed: 1000 + i); // мутант
-                ai.Mode = _trainingMode;
+                // Элита — чистый клон (sigma 0), остальные — мутанты.
+                // Каждая особь получает свой обучающий плагин.
+                AiPlayer ai = CreateTrainableOffspring(
+                    seedAi,
+                    i < _eliteCount ? 0.0 : _mutationSigma,
+                    cloneSeed: 1000 + i,
+                    _trainingMode);
                 _individuals[i] = new Individual { Id = i, Ai = ai };
             }
+        }
+
+        /// <summary>
+        /// Обучение идёт только через плагин (прямой путь по истории
+        /// MoveRecord удалён): каждой особи нужен свой обучающий плагин
+        /// над её сетью и её буфером критичных семплов.
+        /// </summary>
+        private static void AttachPlugin(AiPlayer ai)
+        {
+            TrainingPluginFactory.AttachTo(ai);
+        }
+
+        /// <summary>
+        /// Создать обучаемого потомка: копия (sigma == 0 — чистый клон)
+        /// или мутация сети parent + свой обучающий плагин над сетью и
+        /// буфером клона. Единственная точка, где новая особь получает
+        /// IGamePlugin: Clone/MutateFrom плагин не переносят (он привязан
+        /// к сети и буферу конкретного игрока), поэтому без этого шага
+        /// разведённая особь не обучаема (GameSession.RequireTrainingPlugin).
+        /// </summary>
+        public static AiPlayer CreateTrainableOffspring(
+                AiPlayer parent,
+                double sigma,
+                int cloneSeed,
+                AiPlayer.LearningMode mode)
+        {
+            var ai = sigma > 0.0
+                ? MutateFrom(parent, sigma, cloneSeed)
+                : parent.Clone(cloneSeed);
+            ai.Mode = mode;
+            AttachPlugin(ai);
+            return ai;
         }
 
         public void RunChunkCycle()
@@ -209,8 +244,14 @@ namespace GomokuGame.Trainer
             for (int i = 0; i < rest.Length; i++)
             {
                 var parent = elite[i % elite.Length]; // равномерно по кругу
-                rest[i].Ai = MutateFrom(parent.Ai, _mutationSigma, cloneSeed: 2000 + i + _generationCounter * 100);
-                rest[i].Ai.Mode = _trainingMode;
+                // Новая особь обязана получить свой обучающий плагин:
+                // без него TrainPhase следующего цикла упадёт
+                // (GameSession.RequireTrainingPlugin).
+                rest[i].Ai = CreateTrainableOffspring(
+                    parent.Ai,
+                    _mutationSigma,
+                    cloneSeed: 2000 + i + _generationCounter * 100,
+                    _trainingMode);
                 rest[i].ResetTournamentStats();
             }
 
