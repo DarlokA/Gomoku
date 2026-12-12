@@ -5,6 +5,8 @@ VisualStudioVersion = 17.14.36511.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame", "GomokuGame.csproj", "{3733F665-5DCB-48CD-8E44-47FB1998B86E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Network", "..\GomokuGame.Network\GomokuGame.Network.csproj", "{8F4A2C61-93D2-4E7B-A1C5-6B0D3E9F5A42}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Tests", "..\GomokuGame.Tests\GomokuGame.Tests.csproj", "{469796A3-0DCC-464A-B76F-2DEB88A1AB81}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Trainer", "..\GomokuGame.Trainer\GomokuGame.Trainer.csproj", "{3A0F6D80-1465-4AFF-95A4-CEF1664BB69D}"
@@ -22,7 +24,10 @@ Global
 		{3733F665-5DCB-48CD-8E44-47FB1998B86E}.Debug|x64.ActiveCfg = Debug|x64
 		{3733F665-5DCB-48CD-8E44-47FB1998B86E}.Debug|x64.Build.0 = Debug|x64
 		{3733F665-5DCB-48CD-8E44-47FB1998B86E}.Release|x64.ActiveCfg = Release|x64
-		{3733F665-5DCB-48CD-8E44-47FB1998B86E}.Release|x64.Build.0 = Release|x64
+		{8F4A2C61-93D2-4E7B-A1C5-6B0D3E9F5A42}.Debug|x64.ActiveCfg = Debug|x64
+		{8F4A2C61-93D2-4E7B-A1C5-6B0D3E9F5A42}.Debug|x64.Build.0 = Debug|x64
+		{8F4A2C61-93D2-4E7B-A1C5-6B0D3E9F5A42}.Release|x64.ActiveCfg = Release|x64
+		{8F4A2C61-93D2-4E7B-A1C5-6B0D3E9F5A42}.Release|x64.Build.0 = Release|x64
 		{469796A3-0DCC-464A-B76F-2DEB88A1AB81}.Debug|x64.ActiveCfg = Debug|x64
 		{469796A3-0DCC-464A-B76F-2DEB88A1AB81}.Debug|x64.Build.0 = Debug|x64
 		{469796A3-0DCC-464A-B76F-2DEB88A1AB81}.Release|x64.ActiveCfg = Release|x64

@@ -12,6 +12,7 @@
   <ItemGroup>
 	<Page Include="App.xaml" />
     <ProjectReference Include="..\GomokuGame\GomokuGame.csproj" />
+    <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
   </ItemGroup>
 
 </Project>

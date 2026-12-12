@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="Assets\gomoku-icon.png" />
     <Resource Include="Assets\gomoku-icon.ico" />
     <Resource Include="Assets\window-icon.png" />

@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GomokuGame\GomokuGame.csproj" />
+    <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
     <ProjectReference Include="..\GomokuGame.Trainer\GomokuGame.Trainer.csproj" />
   </ItemGroup>
 
