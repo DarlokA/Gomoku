@@ -66,6 +66,25 @@ namespace GomokuGame.Tests
             StringAssert.Contains(ex.Message, "нелегальный ход");
         }
 
+        [TestMethod]
+        public void EnsureLegalMove_Is_Public_Single_Checkpoint()
+        {
+            // Публичная точка проверки доступна и вне цикла партии
+            // (ею пользуется UI-путь MainViewModel.MakeComputerMove).
+            var board = new GameBoard(5, 3);
+            board[2, 3] = CellState.X;
+
+            GameSession.EnsureLegalMove(board, CellState.O, 0, 0);   // пусто — ок
+            GameSession.EnsureLegalMove(board, CellState.O, 4, 4);   // пусто — ок
+
+            Assert.ThrowsException<InvalidOperationException>(
+                () => GameSession.EnsureLegalMove(board, CellState.O, 2, 3)); // занята
+            Assert.ThrowsException<InvalidOperationException>(
+                () => GameSession.EnsureLegalMove(board, CellState.O, -1, 0)); // вне поля
+            Assert.ThrowsException<InvalidOperationException>(
+                () => GameSession.EnsureLegalMove(board, CellState.O, 0, 5)); // вне поля
+        }
+
         /// <summary>
         /// Участник со скриптом из двух ходов: первый применяется, второй
         /// (нелегальный) должен быть отклонён движком. Доска запоминается,

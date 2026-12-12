@@ -298,6 +298,24 @@ namespace GomokuGame.ViewModels
 
             var (row, col) = move.Value;
             var player = CurrentPlayer;
+
+            // Движок проверяет ход участника сам: ответ плагина —
+            // недоверенные данные. Нелегальный ход — баг плагина, а не
+            // состояние доски: перезаписывать фишку или индексировать
+            // массив за границами нельзя.
+            try
+            {
+                GameSession.EnsureLegalMove(_board, player, row, col);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Чужой код не должен ронять UI: партию не продолжаем,
+                // диагностику показываем в статусе.
+                IsGameOver = true;
+                StatusText = $"Ошибка плагина: {ex.Message}";
+                return;
+            }
+
             var opponent = player == CellState.X ? CellState.O : CellState.X;
 
             var bestCandidate = _ai.LastBestCandidate;

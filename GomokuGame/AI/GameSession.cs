@@ -264,8 +264,11 @@ namespace GomokuGame.AI
         /// контракта <see cref="IGameParticipant"/>: движок не подменяет его
         /// молча (подмена исказила бы обучение и эталонные прогоны), а
         /// прерывает партию явной ошибкой с диагностикой.
+        ///
+        /// Публичный: тот же контракт обязателен и у путей, где цикл партии
+        /// не один (например, ход компьютера в UI — MainViewModel).
         /// </summary>
-        private static void EnsureLegalMove(GameBoard board, CellState player, int row, int col)
+        public static void EnsureLegalMove(GameBoard board, CellState player, int row, int col)
         {
             bool inside = row >= 0 && row < board.Size && col >= 0 && col < board.Size;
             if (inside && board[row, col] == CellState.Empty) return;
