@@ -1,3 +1,4 @@
+using GomokuGame.AI.Configuration;
 using GomokuGame.Models;
 using GomokuGame.Services;
 using System;
@@ -768,12 +769,157 @@ namespace GomokuGame.ViewModels
             }
         }
 
+        /// <summary>
+        /// Валидация входных данных: проверяет параметры, которые уйдут в командную
+        /// строку текущего режима (train/match/matchlog, алгоритм). Возвращает список
+        /// ошибок; пустой список — данные пригодны к запуску. Рамки зеркалят движок
+        /// (GameBoard: поле 5..30, длина линии 3..min) и парсеры CLI тренера.
+        /// </summary>
+        public IReadOnlyList<string> Validate()
+        {
+            var errors = new List<string>();
+
+            // Поле — как в GameBoard: 5..30 по каждой оси, линия 3..min(ширина, высота).
+            CheckRange(BoardWidth, 5, 30, "Ширина поля", errors);
+            CheckRange(BoardHeight, 5, 30, "Высота поля", errors);
+            CheckRange(WinLength, 3, Math.Min(BoardWidth, BoardHeight), "Длина линии", errors);
+
+            // Лог консоли необязателен, но заданный путь должен разрешаться.
+            CheckPath(ConsoleLogPath, "Лог консоли", errors);
+
+            if (IsMatchMode)
+            {
+                if (IsMatchLogMode)
+                {
+                    // matchlog: epsilon играющих сетей и путь лога ходов.
+                    CheckUnit(MatchEpsilon, "Epsilon матча", errors);
+                    CheckPath(GameLogPath, "Лог партии", errors);
+                }
+                else
+                {
+                    // match: games <= 0 тренер отклоняет сам (exit 1) — ловим здесь.
+                    if (Games <= 0)
+                        errors.Add($"Партий: {Games} — для матча нужно больше 0.");
+                }
+                return errors;
+            }
+
+            // --- train ---
+            // Пустое имя сети заменяется тренером на "network"; иначе — без
+            // символов, запрещённых в именах файлов (иначе упадёт часами позже,
+            // при сохранении результата).
+            if (!string.IsNullOrWhiteSpace(SaveName)
+                && SaveName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                errors.Add($"Имя сети: «{SaveName}» содержит символы, недопустимые в имени файла.");
+
+            // Пустая топология = дефолт тренера; заданную проверяем сразу,
+            // чтобы FormatException не прервал обучение уже на старте.
+            if (!string.IsNullOrWhiteSpace(Topology))
+            {
+                try
+                {
+                    TopologyParser.Parse(Topology);
+                }
+                catch (FormatException ex)
+                {
+                    errors.Add("Топология: " + ex.Message);
+                }
+            }
+
+            CheckAtLeast(Chunk, 1, "Chunk", errors);
+
+            if (IsGeneticMode)
+            {
+                // genetic игнорирует games/lr/epsilon/decay и прочие градиентные
+                // ключи — валидируем только то, что реально уйдёт в команду.
+                CheckAtLeast(Population, 2, "Популяция", errors);
+                CheckRange(EliteCount, 1, Population, "Элита", errors);
+                if (!double.IsFinite(MutationSigma) || MutationSigma < 0)
+                    errors.Add($"Мутация σ: {Format(MutationSigma)} — нужно не меньше 0.");
+                CheckAtLeast(GamesPerPair, 1, "Пар на пару", errors);
+                CheckAtLeast(Cycles, 0, "Циклов", errors);
+                return errors;
+            }
+
+            // standard/bot/league: в «бесконечном» режиме games:0 шлётся намеренно.
+            if (!IsInfinite && Games <= 0)
+                errors.Add($"Партий: {Games} — укажите больше 0 или включите «Бесконечное».");
+            if (!double.IsFinite(LearningRate) || LearningRate <= 0)
+                errors.Add($"LR: {Format(LearningRate)} — нужно больше 0.");
+            CheckUnit(Epsilon, "Epsilon", errors);
+
+            if (UseAutoDecay)
+            {
+                // Доля партий: от (0, 1] — при 0 тренер делит на ноль в авто-decay.
+                if (!double.IsFinite(DecayTarget) || DecayTarget <= 0 || DecayTarget > 1)
+                    errors.Add($"Доля партий (decayTarget): {Format(DecayTarget)} — допустимо больше 0 и не больше 1.");
+            }
+            else if (!double.IsFinite(Decay) || Decay <= 0 || Decay > 1)
+            {
+                errors.Add($"Decay: {Format(Decay)} — допустимо больше 0 и не больше 1.");
+            }
+
+            if (IsLeagueMode)
+            {
+                CheckAtLeast(WarmupGames, 0, "WarmUp", errors);
+                CheckAtLeast(SnapshotEvery, 1, "Snapshot", errors);
+            }
+
+            return errors;
+        }
+
+        /// <summary>Дробное значение для сообщения об ошибке (точка, как в CLI).</summary>
+        private static string Format(double value)
+            => value.ToString(CultureInfo.InvariantCulture);
+
+        private static void CheckRange(int value, int min, int max, string name, List<string> errors)
+        {
+            if (value < min || value > max)
+                errors.Add($"{name}: {value} — допустимо от {min} до {max}.");
+        }
+
+        private static void CheckAtLeast(int value, int min, string name, List<string> errors)
+        {
+            if (value < min)
+                errors.Add($"{name}: {value} — минимальное значение {min}.");
+        }
+
+        private static void CheckUnit(double value, string name, List<string> errors)
+        {
+            if (!double.IsFinite(value) || value < 0 || value > 1)
+                errors.Add($"{name}: {Format(value)} — допустимо от 0 до 1.");
+        }
+
+        private static void CheckPath(string path, string name, List<string> errors)
+        {
+            // Путь необязателен; пустой — ключ просто не отправится.
+            if (string.IsNullOrWhiteSpace(path)) return;
+            try
+            {
+                Path.GetFullPath(path);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                errors.Add($"{name}: «{path}» — недопустимый путь.");
+            }
+        }
+
         private void Start()
         {
             UpdatePreview();
             if (string.IsNullOrWhiteSpace(TrainerExePath) || !File.Exists(TrainerExePath))
             {
                 AppendLog("Не найден файл GomokuGame.Trainer.exe — укажи путь к нему через «Обзор».");
+                return;
+            }
+
+            // Валидация параметров: при ошибках запуск не начинается.
+            var errors = Validate();
+            if (errors.Count > 0)
+            {
+                AppendLog("=== Запуск отменён: неверные параметры ===");
+                foreach (string error in errors)
+                    AppendLog(" - " + error);
                 return;
             }
 
