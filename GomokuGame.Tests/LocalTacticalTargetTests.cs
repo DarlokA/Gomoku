@@ -79,12 +79,12 @@ namespace GomokuGame.Tests
 
             var wonContext = Context(
                 winLength: 5,
-                winner: CellState.X,
+                winner: CellState.Own,
                 lastWinnerIndex: 100);
 
             var lostContext = Context(
                 winLength: 5,
-                winner: CellState.O,
+                winner: CellState.Enemy,
                 lastWinnerIndex: 100);
 
             double draw = calculator.Compute(move, 0, drawContext);
@@ -169,7 +169,7 @@ namespace GomokuGame.Tests
             // Намеренно передаём проигрыш X:
             // локальная победная цель E не зависит от этого аргумента.
             double loss = GameLearningRunner.LearnFromGame(
-                settings, history, CellState.O, 5,
+                settings, history, CellState.Enemy, 5,
                 (state, target, lr) =>
                     ai.Network.TrainOnExample(state, new[] { target[0] }, lr));
 
@@ -190,9 +190,9 @@ namespace GomokuGame.Tests
         {
             var board = NewBoard(4);
 
-            board[Center, Center - 3] = CellState.O;
-            board[Center, Center - 2] = CellState.O;
-            board[Center, Center - 1] = CellState.O;
+            board[Center, Center - 3] = CellState.Enemy;
+            board[Center, Center - 2] = CellState.Enemy;
+            board[Center, Center - 1] = CellState.Enemy;
 
             // До хода противник может выиграть:
             // в центре либо в Center - 4.
@@ -208,16 +208,16 @@ namespace GomokuGame.Tests
         {
             var openBoard = NewBoard(4);
 
-            openBoard[Center, Center - 3] = CellState.O;
-            openBoard[Center, Center - 2] = CellState.O;
-            openBoard[Center, Center - 1] = CellState.O;
+            openBoard[Center, Center - 3] = CellState.Enemy;
+            openBoard[Center, Center - 2] = CellState.Enemy;
+            openBoard[Center, Center - 1] = CellState.Enemy;
 
             var closedBoard = NewBoard(4);
 
-            closedBoard[Center, Center - 4] = CellState.X;
-            closedBoard[Center, Center - 3] = CellState.O;
-            closedBoard[Center, Center - 2] = CellState.O;
-            closedBoard[Center, Center - 1] = CellState.O;
+            closedBoard[Center, Center - 4] = CellState.Own;
+            closedBoard[Center, Center - 3] = CellState.Enemy;
+            closedBoard[Center, Center - 2] = CellState.Enemy;
+            closedBoard[Center, Center - 1] = CellState.Enemy;
 
             double failedRescue = Compute(EncodeMove(openBoard), 4);
             double actualDefense = Compute(EncodeMove(closedBoard), 4);
@@ -231,14 +231,14 @@ namespace GomokuGame.Tests
         {
             var board = NewBoard(5);
 
-            board[Center, Center - 2] = CellState.X;
-            board[Center, Center - 1] = CellState.X;
-            board[Center, Center + 1] = CellState.X;
-            board[Center, Center + 2] = CellState.X;
+            board[Center, Center - 2] = CellState.Own;
+            board[Center, Center - 1] = CellState.Own;
+            board[Center, Center + 1] = CellState.Own;
+            board[Center, Center + 2] = CellState.Own;
 
             // Другая строка: видимая угроза противника.
             for (int dc = -2; dc <= 1; dc++)
-                board[Center + 2, Center + dc] = CellState.O;
+                board[Center + 2, Center + dc] = CellState.Enemy;
 
             double target = Compute(EncodeMove(board), 5);
 
@@ -250,20 +250,20 @@ namespace GomokuGame.Tests
         {
             var board = NewBoard(5);
 
-            board[Center, Center - 4] = CellState.X;
+            board[Center, Center - 4] = CellState.Own;
 
-            board[Center, Center - 3] = CellState.O;
-            board[Center, Center - 2] = CellState.O;
-            board[Center, Center - 1] = CellState.O;
+            board[Center, Center - 3] = CellState.Enemy;
+            board[Center, Center - 2] = CellState.Enemy;
+            board[Center, Center - 1] = CellState.Enemy;
 
-            board[Center, Center + 1] = CellState.X;
+            board[Center, Center + 1] = CellState.Own;
 
             // Контрольная позиция: те же свои камни,
             // но без предполагаемой угрозы противника.
             var baselineBoard = NewBoard(5);
 
-            baselineBoard[Center, Center - 4] = CellState.X;
-            baselineBoard[Center, Center + 1] = CellState.X;
+            baselineBoard[Center, Center - 4] = CellState.Own;
+            baselineBoard[Center, Center + 1] = CellState.Own;
 
             double baselineTarget = Compute(EncodeMove(baselineBoard), 5);
             double actualTarget = Compute(EncodeMove(board), 5);
@@ -282,9 +282,9 @@ namespace GomokuGame.Tests
         {
             var board = NewBoard(5);
 
-            board[Center, Center - 3] = CellState.O;
-            board[Center, Center - 2] = CellState.O;
-            board[Center, Center - 1] = CellState.O;
+            board[Center, Center - 3] = CellState.Enemy;
+            board[Center, Center - 2] = CellState.Enemy;
+            board[Center, Center - 1] = CellState.Enemy;
 
             double expected = Compute(EncodeMove(board), 5);
 
@@ -294,14 +294,14 @@ namespace GomokuGame.Tests
                     board,
                     Center,
                     Center,
-                    CellState.X,
+                    CellState.Own,
                     orientation);
 
                 var move = new MoveRecord(
                     state,
                     Center,
                     Center,
-                    CellState.X);
+                    CellState.Own);
 
                 double actual = Compute(move, 5);
 
@@ -335,10 +335,10 @@ namespace GomokuGame.Tests
             int rightCount = winLength - 1 - leftCount;
 
             for (int i = 1; i <= leftCount; i++)
-                board[Center, Center - i] = CellState.X;
+                board[Center, Center - i] = CellState.Own;
 
             for (int i = 1; i <= rightCount; i++)
-                board[Center, Center + i] = CellState.X;
+                board[Center, Center + i] = CellState.Own;
 
             return EncodeMove(board);
         }
@@ -354,13 +354,13 @@ namespace GomokuGame.Tests
             int rightCount = winLength - 1 - leftCount;
 
             for (int i = 1; i <= leftCount; i++)
-                board[Center, Center - i] = CellState.O;
+                board[Center, Center - i] = CellState.Enemy;
 
             for (int i = 1; i <= rightCount; i++)
-                board[Center, Center + i] = CellState.O;
+                board[Center, Center + i] = CellState.Enemy;
 
-            board[Center, Center - leftCount - 1] = CellState.X;
-            board[Center, Center + rightCount + 1] = CellState.X;
+            board[Center, Center - leftCount - 1] = CellState.Own;
+            board[Center, Center + rightCount + 1] = CellState.Own;
 
             return EncodeMove(board);
         }
@@ -373,7 +373,7 @@ namespace GomokuGame.Tests
             // до победной длины не хватает двух камней.
             // Центр — один из её свободных концов.
             for (int i = 1; i <= winLength - 2; i++)
-                board[Center, Center - i] = CellState.O;
+                board[Center, Center - i] = CellState.Enemy;
 
             return EncodeMove(board);
         }
@@ -385,7 +385,7 @@ namespace GomokuGame.Tests
             // После центрального хода своей линии
             // всё ещё будет не хватать одного камня до победы.
             for (int i = 1; i <= winLength - 2; i++)
-                board[Center, Center - i] = CellState.X;
+                board[Center, Center - i] = CellState.Own;
 
             return EncodeMove(board);
         }
@@ -401,7 +401,7 @@ namespace GomokuGame.Tests
                 board,
                 Center,
                 Center,
-                CellState.X);
+                CellState.Own);
 
             // Намеренно не заполняем глобальные потенциалы D:
             // E должен оценивать доступное сети локальное окно.
@@ -409,7 +409,7 @@ namespace GomokuGame.Tests
                 state,
                 Center,
                 Center,
-                CellState.X);
+                CellState.Own);
         }
 
         private static double Compute(

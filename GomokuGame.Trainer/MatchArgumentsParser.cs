@@ -21,7 +21,8 @@ namespace GomokuGame.Trainer
             return new MatchArguments
             {
                 Game = new GameSettings(
-                    GetArg(args, "board", 9),      // размер доски (по умолчанию 9x9)
+                    GetArg(args, "width", GetArg(args, "board", 9)),   // ширина доски (по умолчанию 9x9; board:N — алиас квадрата)
+                    GetArg(args, "height", GetArg(args, "board", 9)),  // высота доски (по умолчанию 9x9)
                     GetArg(args, "win", 5)),       // длина выигрышной линии (по умолчанию 5)
 
                 Games = GetArg(args, "games", 1000),        // общее количество партий в матче

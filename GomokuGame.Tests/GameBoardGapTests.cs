@@ -11,12 +11,12 @@ namespace GomokuGame.Tests
         {
             // . X . X X X .  — анкер (7,6), дырка (7,5), слева ещё X на (7,4)
             var board = new GameBoard(15, 5);
-            board[7, 4] = CellState.X;
-            board[7, 6] = CellState.X;
-            board[7, 7] = CellState.X;
-            board[7, 8] = CellState.X;
+            board[7, 4] = CellState.Own;
+            board[7, 6] = CellState.Own;
+            board[7, 7] = CellState.Own;
+            board[7, 8] = CellState.Own;
 
-            var line = board.GetMaxLineWithGap(7, 6, CellState.X);
+            var line = board.GetMaxLineWithGap(7, 6, CellState.Own);
 
             Assert.AreEqual(4, line.Length);
             Assert.AreEqual(2, line.OpenEnds);
@@ -29,13 +29,13 @@ namespace GomokuGame.Tests
         {
             // O X . X X X .  — левый конец закрыт чужим камнем
             var board = new GameBoard(15, 5);
-            board[7, 3] = CellState.O;
-            board[7, 4] = CellState.X;
-            board[7, 6] = CellState.X;
-            board[7, 7] = CellState.X;
-            board[7, 8] = CellState.X;
+            board[7, 3] = CellState.Enemy;
+            board[7, 4] = CellState.Own;
+            board[7, 6] = CellState.Own;
+            board[7, 7] = CellState.Own;
+            board[7, 8] = CellState.Own;
 
-            var line = board.GetMaxLineWithGap(7, 6, CellState.X);
+            var line = board.GetMaxLineWithGap(7, 6, CellState.Own);
 
             Assert.AreEqual(4, line.Length);
             Assert.AreEqual(1, line.OpenEnds);
@@ -46,11 +46,11 @@ namespace GomokuGame.Tests
         {
             // .XXX. — обычная контигуальная тройка, разрыва нигде нет
             var board = new GameBoard(15, 5);
-            board[7, 5] = CellState.X;
-            board[7, 6] = CellState.X;
-            board[7, 7] = CellState.X;
+            board[7, 5] = CellState.Own;
+            board[7, 6] = CellState.Own;
+            board[7, 7] = CellState.Own;
 
-            var line = board.GetMaxLineWithGap(7, 6, CellState.X);
+            var line = board.GetMaxLineWithGap(7, 6, CellState.Own);
 
             Assert.AreEqual(0, line.Length);
             Assert.AreEqual(-1, line.GapRow);
@@ -62,11 +62,11 @@ namespace GomokuGame.Tests
             // X . . X X — два пустых подряд не считаются "разрывом",
             // иначе любые две далёкие фишки искусственно слипались бы в угрозу
             var board = new GameBoard(15, 5);
-            board[7, 4] = CellState.X;
-            board[7, 7] = CellState.X;
-            board[7, 8] = CellState.X;
+            board[7, 4] = CellState.Own;
+            board[7, 7] = CellState.Own;
+            board[7, 8] = CellState.Own;
 
-            var line = board.GetMaxLineWithGap(7, 7, CellState.X);
+            var line = board.GetMaxLineWithGap(7, 7, CellState.Own);
 
             Assert.AreEqual(0, line.Length);
         }
@@ -76,11 +76,11 @@ namespace GomokuGame.Tests
         {
             // диагональ: X . X X — дырка на (6,6)
             var board = new GameBoard(15, 5);
-            board[5, 5] = CellState.X;
-            board[7, 7] = CellState.X;
-            board[8, 8] = CellState.X;
+            board[5, 5] = CellState.Own;
+            board[7, 7] = CellState.Own;
+            board[8, 8] = CellState.Own;
 
-            var line = board.GetMaxLineWithGap(7, 7, CellState.X);
+            var line = board.GetMaxLineWithGap(7, 7, CellState.Own);
 
             Assert.AreEqual(3, line.Length);
             Assert.AreEqual(6, line.GapRow);
@@ -92,9 +92,9 @@ namespace GomokuGame.Tests
         {
             // вызов от пустой клетки — не относится к player, результат нулевой
             var board = new GameBoard(15, 5);
-            board[7, 6] = CellState.X;
+            board[7, 6] = CellState.Own;
 
-            var line = board.GetMaxLineWithGap(7, 7, CellState.X);
+            var line = board.GetMaxLineWithGap(7, 7, CellState.Own);
 
             Assert.AreEqual(0, line.Length);
             Assert.AreEqual(-1, line.GapRow);
@@ -107,11 +107,11 @@ namespace GomokuGame.Tests
             // метод допускает разрыв только с одной стороны за раз,
             // поэтому эта конфигурация не должна давать length 5
             var board = new GameBoard(15, 5);
-            board[7, 4] = CellState.X;
-            board[7, 6] = CellState.X;
-            board[7, 8] = CellState.X;
+            board[7, 4] = CellState.Own;
+            board[7, 6] = CellState.Own;
+            board[7, 8] = CellState.Own;
 
-            var line = board.GetMaxLineWithGap(7, 6, CellState.X);
+            var line = board.GetMaxLineWithGap(7, 6, CellState.Own);
 
             Assert.IsTrue(line.Length < 5);
         }

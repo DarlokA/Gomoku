@@ -28,13 +28,13 @@ namespace GomokuGame.Tests
 
         /// <summary>Ход в формате эталона: «игрок:строка,столбец» + пометка о случайности.</summary>
         private static string PlayedToken(TranscriptMove move) =>
-            $"{move.Player}:{move.Y},{move.X}" + (move.IsRandom ? "(rand)" : "");
+            $"{(move.Player == CellState.Own ? "X" : "O")}:{move.Y},{move.X}" + (move.IsRandom ? "(rand)" : "");
 
         /// <summary>Обучающий пример в формате эталона.</summary>
         private static string SampleToken(TranscriptMove move)
         {
             var s = move.Sample!;
-            return $"{move.Player} played={move.Y},{move.X} cell={s.Y},{s.X} " +
+            return $"{(move.Player == CellState.Own ? "X" : "O")} played={move.Y},{move.X} cell={s.Y},{s.X} " +
                    $"weight={Inv(s.Weight)} forced={(s.IsForcedCorrection ? 1 : 0)} " +
                    $"crit={Inv(s.Criticality)} isCritical={(s.IsCritical ? 1 : 0)}";
         }
@@ -43,7 +43,7 @@ namespace GomokuGame.Tests
             int size, int winLength, int seed, out GameResult result)
         {
             var ai = TrainingPlayerFactory.CreateWithPlugin(seed);
-            result = GameSession.PlayOneGame(ai, size, winLength);
+            result = GameSession.PlayOneGame(ai, size, size, winLength);
 
             var played = new List<string>();
             var samples = new List<string>();
@@ -101,7 +101,7 @@ namespace GomokuGame.Tests
         {
             var (played, samples) = Record(9, 5, 76, out var result);
 
-            Assert.AreEqual(CellState.O, result.Winner);
+            Assert.AreEqual(CellState.Enemy, result.Winner);
             Assert.AreEqual(14, result.Moves);
             Assert.AreEqual(0.049495082036351966, result.AverageLoss, 0.0);
 
@@ -114,7 +114,7 @@ namespace GomokuGame.Tests
         {
             var (played, samples) = Record(5, 3, 70, out var result);
 
-            Assert.AreEqual(CellState.O, result.Winner);
+            Assert.AreEqual(CellState.Enemy, result.Winner);
             Assert.AreEqual(6, result.Moves);
             Assert.AreEqual(0.054993495354857175, result.AverageLoss, 0.0);
 
@@ -127,7 +127,7 @@ namespace GomokuGame.Tests
         {
             // Случайный ход есть в записи, но обучающего примера он не даёт.
             var ai = TrainingPlayerFactory.CreateWithPlugin(76);
-            var result = GameSession.PlayOneGame(ai, 9, 5);
+            var result = GameSession.PlayOneGame(ai, 9, 9, 5);
 
             var randomMoves = new List<TranscriptMove>();
             foreach (var move in result.Transcript!.Moves)
@@ -157,7 +157,7 @@ namespace GomokuGame.Tests
             // Подставленная для обучения клетка записана отдельно и
             // не выдаётся за сыгранный ход.
             var ai = TrainingPlayerFactory.CreateWithPlugin(76);
-            var result = GameSession.PlayOneGame(ai, 9, 5);
+            var result = GameSession.PlayOneGame(ai, 9, 9, 5);
 
             int forced = 0;
             foreach (var move in result.Transcript!.Moves)

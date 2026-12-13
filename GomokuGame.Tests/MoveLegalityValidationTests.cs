@@ -24,14 +24,14 @@ namespace GomokuGame.Tests
             var o = new ScriptedParticipant((4, 4), (4, 4));
 
             var ex = Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.PlayOneGame(x, o, boardSize: 5, winLength: 3));
+                () => GameSession.PlayOneGame(x, o, boardWidth: 5, boardHeight: 5, winLength: 3));
 
             StringAssert.Contains(ex.Message, "нелегальный ход");
 
             // Камень X остался нетронутым: занятая клетка не перезаписана.
             var board = x.LastBoard!;
-            Assert.AreEqual(CellState.X, board[0, 0]);
-            Assert.AreEqual(CellState.O, board[4, 4]);
+            Assert.AreEqual(CellState.Own, board[0, 0]);
+            Assert.AreEqual(CellState.Enemy, board[4, 4]);
             Assert.AreEqual(CellState.Empty, board[1, 0]);
         }
 
@@ -43,7 +43,7 @@ namespace GomokuGame.Tests
             var o = new ScriptedParticipant((1, 0), (5, 0));
 
             var ex = Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.PlayOneGame(x, o, boardSize: 5, winLength: 3));
+                () => GameSession.PlayOneGame(x, o, boardWidth: 5, boardHeight: 5, winLength: 3));
 
             StringAssert.Contains(ex.Message, "вне поля");
         }
@@ -61,7 +61,7 @@ namespace GomokuGame.Tests
             o.MovePlugin = new IllegalPlugin(PluginMoveKind.Occupied);
 
             var ex = Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.PlayMatch(x, o, boardSize: 5, winLength: 3));
+                () => GameSession.PlayMatch(x, o, boardWidth: 5, boardHeight: 5, winLength: 3));
 
             StringAssert.Contains(ex.Message, "нелегальный ход");
         }
@@ -72,17 +72,17 @@ namespace GomokuGame.Tests
             // Публичная точка проверки доступна и вне цикла партии
             // (ею пользуется UI-путь MainViewModel.MakeComputerMove).
             var board = new GameBoard(5, 3);
-            board[2, 3] = CellState.X;
+            board[2, 3] = CellState.Own;
 
-            GameSession.EnsureLegalMove(board, CellState.O, 0, 0);   // пусто — ок
-            GameSession.EnsureLegalMove(board, CellState.O, 4, 4);   // пусто — ок
+            GameSession.EnsureLegalMove(board, CellState.Enemy, 0, 0);   // пусто — ок
+            GameSession.EnsureLegalMove(board, CellState.Enemy, 4, 4);   // пусто — ок
 
             Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.EnsureLegalMove(board, CellState.O, 2, 3)); // занята
+                () => GameSession.EnsureLegalMove(board, CellState.Enemy, 2, 3)); // занята
             Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.EnsureLegalMove(board, CellState.O, -1, 0)); // вне поля
+                () => GameSession.EnsureLegalMove(board, CellState.Enemy, -1, 0)); // вне поля
             Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.EnsureLegalMove(board, CellState.O, 0, 5)); // вне поля
+                () => GameSession.EnsureLegalMove(board, CellState.Enemy, 0, 5)); // вне поля
         }
 
         /// <summary>

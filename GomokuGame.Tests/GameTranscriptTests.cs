@@ -24,7 +24,7 @@ namespace GomokuGame.Tests
             int size = 9, int winLength = 5)
         {
             var ai = TrainingPlayerFactory.CreateWithPlugin(seed);
-            result = GameSession.PlayOneGame(ai, size, winLength);
+            result = GameSession.PlayOneGame(ai, size, size, winLength);
             Assert.IsNotNull(result.Transcript, "PlayOneGame обязан вернуть запись партии");
             return result.Transcript;
         }
@@ -36,17 +36,17 @@ namespace GomokuGame.Tests
         {
             var transcript = Record(seed: 76, out var game);
 
-            var replay = new GameBoard(transcript.Width, transcript.WinLength);
+            var replay = new GameBoard(transcript.Width, transcript.Height, transcript.WinLength);
             foreach (var move in transcript.Moves)
                 replay[move.Y, move.X] = move.Player;
 
             // Та же конечная доска клетка в клетку.
             Assert.IsNotNull(game.FinalBoard);
-            Assert.AreEqual(game.FinalBoard.Size, replay.Size);
+            Assert.AreEqual(game.FinalBoard.Width, replay.Width);
             Assert.AreEqual(game.FinalBoard.WinLength, replay.WinLength);
 
-            for (int r = 0; r < replay.Size; r++)
-                for (int c = 0; c < replay.Size; c++)
+            for (int r = 0; r < replay.Height; r++)
+                for (int c = 0; c < replay.Width; c++)
                     Assert.AreEqual(game.FinalBoard[r, c], replay[r, c],
                         $"Клетка ({r},{c}) расходится с реальной доской партии");
 
@@ -64,7 +64,7 @@ namespace GomokuGame.Tests
             // непротиворечива и полностью воспроизводима с пустой доски.
             var transcript = Record(seed: 42, out _);
 
-            var replay = new GameBoard(transcript.Width, transcript.WinLength);
+            var replay = new GameBoard(transcript.Width, transcript.Height, transcript.WinLength);
 
             for (int i = 0; i < transcript.Moves.Count; i++)
             {
@@ -94,8 +94,8 @@ namespace GomokuGame.Tests
         {
             var transcript = Record(seed: 7, out var game);
 
-            var replay = new GameBoard(transcript.Width, transcript.WinLength);
-            var expected = CellState.X; // X всегда ходит первым
+            var replay = new GameBoard(transcript.Width, transcript.Height, transcript.WinLength);
+            var expected = CellState.Own; // X всегда ходит первым
 
             for (int i = 0; i < transcript.Moves.Count; i++)
             {
@@ -106,7 +106,7 @@ namespace GomokuGame.Tests
                     $"Ход {i}: записанная клетка ({move.Y},{move.X}) уже занята");
 
                 replay[move.Y, move.X] = move.Player;
-                expected = expected == CellState.X ? CellState.O : CellState.X;
+                expected = expected == CellState.Own ? CellState.Enemy : CellState.Own;
             }
 
             // Последний ход подтверждает исход на восстановленной доске.
@@ -174,7 +174,7 @@ namespace GomokuGame.Tests
 
                 // Восстановленная только по сыгранным ходам доска не знает
                 // про подменённую клетку — она не попала в партию.
-                var replay = new GameBoard(transcript.Width, transcript.WinLength);
+                var replay = new GameBoard(transcript.Width, transcript.Height, transcript.WinLength);
                 for (int i = 0; i < transcript.Moves.Count; i++)
                 {
                     var previous = transcript.Moves[i];
@@ -198,9 +198,9 @@ namespace GomokuGame.Tests
             // Поведение не изменилось: на фикстуре A ходы, исход и loss
             // совпадают со значениями, снятыми ДО появления записи партии.
             var ai = TrainingPlayerFactory.CreateWithPlugin(76);
-            var result = GameSession.PlayOneGame(ai, 9, 5);
+            var result = GameSession.PlayOneGame(ai, 9, 9, 5);
 
-            Assert.AreEqual(CellState.O, result.Winner);
+            Assert.AreEqual(CellState.Enemy, result.Winner);
             Assert.AreEqual(14, result.Moves);
             Assert.AreEqual(0.049495082036351966, result.AverageLoss, 0.0);
             Assert.AreEqual("4aff7a6ca5b0be7d", ReferenceHash.WeightsChecksum(ai.Network));

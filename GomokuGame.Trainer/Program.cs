@@ -1,4 +1,5 @@
 using GomokuGame.AI;
+using GomokuGame.Models;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -107,7 +108,8 @@ namespace GomokuGame.Trainer
 
         private static void RunMatch(MatchArguments arguments)
         {
-            int boardSize = arguments.Game.BoardSize;
+            int boardWidth = arguments.Game.BoardWidth;
+            int boardHeight = arguments.Game.BoardHeight;
             int winLength = arguments.Game.WinLength;
             int games = arguments.Games;
             string fileX = arguments.FileX;
@@ -128,7 +130,7 @@ namespace GomokuGame.Trainer
 
 
             Console.WriteLine("=== GomokuGame Trainer / MATCH ===");
-            Console.WriteLine($"Board:   {boardSize}x{boardSize}");
+            Console.WriteLine($"Board:   {boardWidth}x{boardHeight}");
             Console.WriteLine($"Win len: {winLength}");
             Console.WriteLine($"Games:   {games}");
             Console.WriteLine($"X plays: {fileX}");
@@ -140,7 +142,7 @@ namespace GomokuGame.Trainer
 
             var sw = Stopwatch.StartNew();
             var stats = GameSession.PlayMatchSeriesParallel(
-                aiX, aiO, games, boardSize, winLength, threadCount);
+                aiX, aiO, games, boardWidth, boardHeight, winLength, threadCount);
             sw.Stop();
 
             Console.WriteLine("=== RESULT ===");
@@ -154,7 +156,8 @@ namespace GomokuGame.Trainer
 
         private static void RunMatchLog(MatchLogArguments arguments)
         {
-            int boardSize = arguments.Game.BoardSize;
+            int boardWidth = arguments.Game.BoardWidth;
+            int boardHeight = arguments.Game.BoardHeight;
             int winLength = arguments.Game.WinLength;
             string fileX = arguments.FileX;
             string fileO = arguments.FileO;
@@ -174,7 +177,7 @@ namespace GomokuGame.Trainer
                 ? new System.IO.StreamWriter(logFile, append: false)
                 : Console.Out;
 
-            var result = GameSession.PlayMatchWithLog(aiX, aiO, boardSize, winLength, writer);
+            var result = GameSession.PlayMatchWithLog(aiX, aiO, boardWidth, boardHeight, winLength, writer);
 
             if (logFile != null)
             {
@@ -182,7 +185,7 @@ namespace GomokuGame.Trainer
                 writer.Dispose();
                 Console.WriteLine($"Log saved to: {logFile}");
             }
-            Console.WriteLine($"Winner: {result.Winner}, moves: {result.Moves}");
+            Console.WriteLine($"Winner: {result.Winner switch { CellState.Own => "X", CellState.Enemy => "O", _ => "Empty" }}, moves: {result.Moves}");
         }
 
         /// <summary>

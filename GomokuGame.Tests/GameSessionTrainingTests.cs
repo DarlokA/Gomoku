@@ -35,7 +35,7 @@ namespace GomokuGame.Tests
                 var stats = GameSession.TrainMany(
                     ai,
                     chunk,
-                    boardSize,
+                    boardSize, boardSize,
                     winLength,
                     progressEvery: chunk);
 

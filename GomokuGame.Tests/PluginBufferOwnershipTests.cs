@@ -35,7 +35,7 @@ namespace GomokuGame.Tests
             plugin.CriticalBuffer.Reseed(BufferSeed);
             ai.MovePlugin = plugin;
 
-            GameSession.PlayOneGame(ai, 9, 5);
+            GameSession.PlayOneGame(ai, 9, 9, 5);
             Assert.IsTrue(plugin.CriticalBuffer.BufferSize > 0,
                 "Фикстура: буфер плагина непустой до сохранения");
 
@@ -70,7 +70,7 @@ namespace GomokuGame.Tests
                     "Активный буфер после передачи плагину — тот же объём");
 
                 // Продолжение обучения через плагин работает на восстановленном буфере.
-                var result = GameSession.PlayOneGame(loaded, 9, 5);
+                var result = GameSession.PlayOneGame(loaded, 9, 9, 5);
                 Assert.IsTrue(result.AverageLoss > 0,
                     "Продолжение обучения после save/load даёт ненулевой loss");
             }

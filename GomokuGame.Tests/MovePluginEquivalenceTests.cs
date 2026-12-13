@@ -27,8 +27,8 @@ namespace GomokuGame.Tests
             (int r, int c)[] os)
         {
             var board = new GameBoard(9, 5);
-            foreach (var (r, c) in xs) board[r, c] = CellState.X;
-            foreach (var (r, c) in os) board[r, c] = CellState.O;
+            foreach (var (r, c) in xs) board[r, c] = CellState.Own;
+            foreach (var (r, c) in os) board[r, c] = CellState.Enemy;
             return board;
         }
 
@@ -49,7 +49,7 @@ namespace GomokuGame.Tests
         public void Plugin_P1_Empty_Board_Same_As_Reference()
         {
             var board = CreateBoard(new (int, int)[0], new (int, int)[0]);
-            var move = ChooseViaPlugin(board, CellState.X);
+            var move = ChooseViaPlugin(board, CellState.Own);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(3, move.Value.Row); // эталон P1
@@ -62,7 +62,7 @@ namespace GomokuGame.Tests
             var board = CreateBoard(
                 new[] { (4, 4), (4, 5), (4, 6) },
                 new[] { (3, 4), (3, 5) });
-            var move = ChooseViaPlugin(board, CellState.X);
+            var move = ChooseViaPlugin(board, CellState.Own);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(2, move.Value.Row); // эталон P2
@@ -75,7 +75,7 @@ namespace GomokuGame.Tests
             var board = CreateBoard(
                 new[] { (4, 2), (4, 3), (4, 4), (4, 5) },
                 new[] { (2, 2), (6, 6), (5, 3) });
-            var move = ChooseViaPlugin(board, CellState.X);
+            var move = ChooseViaPlugin(board, CellState.Own);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(3, move.Value.Row); // эталон P3
@@ -88,7 +88,7 @@ namespace GomokuGame.Tests
             var board = CreateBoard(
                 new[] { (4, 4), (4, 5), (4, 6) },
                 new[] { (3, 4), (3, 5) });
-            var move = ChooseViaPlugin(board, CellState.O);
+            var move = ChooseViaPlugin(board, CellState.Enemy);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(3, move.Value.Row); // эталон P4
@@ -101,7 +101,7 @@ namespace GomokuGame.Tests
             var board = CreateBoard(
                 new[] { (4, 4), (4, 5), (4, 6) },
                 new[] { (3, 4), (3, 5) });
-            var move = ChooseViaPlugin(board, CellState.X, rotating: true);
+            var move = ChooseViaPlugin(board, CellState.Own, rotating: true);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(6, move.Value.Row); // эталон P5 (TTA)
@@ -123,10 +123,10 @@ namespace GomokuGame.Tests
                 {
                     int r = rng.Next(9), c = rng.Next(9);
                     if (board[r, c] != CellState.Empty) continue;
-                    board[r, c] = i % 2 == 0 ? CellState.X : CellState.O;
+                    board[r, c] = i % 2 == 0 ? CellState.Own : CellState.Enemy;
                 }
 
-                var me = trial % 2 == 0 ? CellState.X : CellState.O;
+                var me = trial % 2 == 0 ? CellState.Own : CellState.Enemy;
 
                 var direct = CreateRefPlayer();
                 var directMove = direct.ChooseMove(board, me);
@@ -162,29 +162,29 @@ namespace GomokuGame.Tests
             o.MovePlugin = new GradeMainNetworkPlugin(o.Network);
 
             var board = new GameBoard(9, 5);
-            var current = CellState.X;
+            var current = CellState.Own;
             var sequence = new List<string>();
             string result = "draw (full)";
 
             while (true)
             {
-                var ai = current == CellState.X ? x : o;
+                var ai = current == CellState.Own ? x : o;
                 var move = ai.ChooseMove(board, current);
                 if (move == null) break;
 
                 var (row, col) = move.Value;
                 board[row, col] = current;
-                sequence.Add($"{current}:{row},{col}");
+                sequence.Add($"{(current == CellState.Own ? "X" : "O")}:{row},{col}");
 
                 if (board.GetWinningLine(row, col, current) != null)
                 {
-                    result = $"winner {current}";
+                    result = $"winner {(current == CellState.Own ? "X" : "O")}";
                     break;
                 }
 
                 if (board.IsFull()) break;
 
-                current = current == CellState.X ? CellState.O : CellState.X;
+                current = current == CellState.Own ? CellState.Enemy : CellState.Own;
             }
 
             // Сравниваем с эталоном M1, полученным прямым путём.
@@ -201,16 +201,16 @@ namespace GomokuGame.Tests
         public void Playfield_From_Encodes_Own_And_Enemy_By_Mover()
         {
             var board = new GameBoard(9, 5);
-            board[2, 7] = CellState.X; // строка 2, столбец 7
-            board[5, 1] = CellState.O;
+            board[2, 7] = CellState.Own; // строка 2, столбец 7
+            board[5, 1] = CellState.Enemy;
 
-            var asX = Playfield.From(board, CellState.X);
+            var asX = Playfield.From(board, CellState.Own);
             Assert.AreEqual(PlayfieldCell.Own, asX.CellAt(x: 7, y: 2));
             Assert.AreEqual(PlayfieldCell.Enemy, asX.CellAt(x: 1, y: 5));
             Assert.AreEqual(PlayfieldCell.Empty, asX.CellAt(0, 0));
 
             // С точки зрения O те же клетки зеркалятся.
-            var asO = Playfield.From(board, CellState.O);
+            var asO = Playfield.From(board, CellState.Enemy);
             Assert.AreEqual(PlayfieldCell.Enemy, asO.CellAt(x: 7, y: 2));
             Assert.AreEqual(PlayfieldCell.Own, asO.CellAt(x: 1, y: 5));
 
@@ -228,10 +228,10 @@ namespace GomokuGame.Tests
             var board = new GameBoard(5, 3);
             for (int r = 0; r < 5; r++)
                 for (int c = 0; c < 5; c++)
-                    board[r, c] = CellState.O;
+                    board[r, c] = CellState.Enemy;
             board[3, 0] = CellState.Empty;
 
-            var field = Playfield.From(board, CellState.X);
+            var field = Playfield.From(board, CellState.Own);
             var plugin = new GradeMainNetworkPlugin(
                 AiPlayer.CreateFresh(42).Network);
 
@@ -248,23 +248,28 @@ namespace GomokuGame.Tests
             var board = new GameBoard(5, 3);
             for (int r = 0; r < 5; r++)
                 for (int c = 0; c < 5; c++)
-                    board[r, c] = (r + c) % 2 == 0 ? CellState.X : CellState.O;
+                    board[r, c] = (r + c) % 2 == 0 ? CellState.Own : CellState.Enemy;
 
             var plugin = new GradeMainNetworkPlugin(
                 AiPlayer.CreateFresh(42).Network);
 
-            Assert.IsNull(plugin.ChooseMove(Playfield.From(board, CellState.X)));
+            Assert.IsNull(plugin.ChooseMove(Playfield.From(board, CellState.Own)));
         }
 
         [TestMethod]
-        public void Plugin_Rejects_NonSquare_Field()
+        public void Plugin_Accepts_NonSquare_Field()
         {
+            // Произвольный размер поля (9×7) теперь поддерживается:
+            // плагин возвращает легальный ход внутри границ.
             var field = Playfield.Create(9, 7, 5, (x, y) => PlayfieldCell.Empty);
             var plugin = new GradeMainNetworkPlugin(
                 AiPlayer.CreateFresh(42).Network);
 
-            Assert.ThrowsException<NotSupportedException>(
-                () => plugin.ChooseMove(field));
+            var move = plugin.ChooseMove(field);
+
+            Assert.IsNotNull(move);
+            Assert.IsTrue(move.Value.X >= 0 && move.Value.X < 9, "X вне ширины поля");
+            Assert.IsTrue(move.Value.Y >= 0 && move.Value.Y < 7, "Y вне высоты поля");
         }
 
         [TestMethod]
@@ -292,10 +297,10 @@ namespace GomokuGame.Tests
                 {
                     int r = rng.Next(9), c = rng.Next(9);
                     if (board[r, c] != CellState.Empty) continue;
-                    board[r, c] = i % 2 == 0 ? CellState.X : CellState.O;
+                    board[r, c] = i % 2 == 0 ? CellState.Own : CellState.Enemy;
                 }
 
-                var me = trial % 2 == 0 ? CellState.X : CellState.O;
+                var me = trial % 2 == 0 ? CellState.Own : CellState.Enemy;
                 bool rotating = trial % 3 == 2;
 
                 var direct = CreateRefPlayer();
@@ -330,7 +335,7 @@ namespace GomokuGame.Tests
             var board = CreateBoard(
                 new[] { (4, 4), (4, 5), (4, 6) },
                 new[] { (3, 4), (3, 5) });
-            var field = Playfield.From(board, CellState.X);
+            var field = Playfield.From(board, CellState.Own);
 
             Assert.AreEqual(4, plugin.TrainingStateCount);
 
@@ -338,13 +343,13 @@ namespace GomokuGame.Tests
             for (int ori = 0; ori < 4; ori++)
             {
                 CollectionAssert.AreEqual(
-                    ai.EncodeState(board, 2, 3, CellState.X, ori),
+                    ai.EncodeState(board, 2, 3, CellState.Own, ori),
                     plugin.EncodeState(field, x: 3, y: 2, orientation: ori));
             }
 
             // Оценка через плагин == EvaluateMove прямого пути.
             Assert.AreEqual(
-                ai.EvaluateMove(board, 2, 3, CellState.X),
+                ai.EvaluateMove(board, 2, 3, CellState.Own),
                 plugin.EvaluateMove(field, x: 3, y: 2),
                 1e-12);
 
@@ -378,8 +383,8 @@ namespace GomokuGame.Tests
             var transcript = new GameTranscript(9, 9, 5);
             transcript.AddMove(new TranscriptMove
             {
-                Field = Playfield.From(board, CellState.X),
-                Player = CellState.X,
+                Field = Playfield.From(board, CellState.Own),
+                Player = CellState.Own,
                 X = 3,
                 Y = 2,
                 Sample = new TranscriptSample
@@ -392,7 +397,7 @@ namespace GomokuGame.Tests
                     IsCritical = false
                 }
             });
-            transcript.Complete(CellState.X);
+            transcript.Complete(CellState.Own);
 
             double loss = plugin.LearnFromGame(transcript);
 

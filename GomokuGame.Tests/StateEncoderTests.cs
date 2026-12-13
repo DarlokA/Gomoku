@@ -21,7 +21,7 @@ namespace GomokuGame.Tests
         public void Encode_CenterIsSimulatedMove()
         {
             var board = new GameBoard(15, 5);
-            var data = StateEncoder.Encode(board, 7, 7, CellState.X);
+            var data = StateEncoder.Encode(board, 7, 7, CellState.Own);
 
             int k = StateEncoder.WindowSize;
             int stride = k * k;
@@ -41,9 +41,9 @@ namespace GomokuGame.Tests
             // Заполняем всё окно 9×9 вокруг (7,7) своими фишками
             for (int r = 3; r <= 11; r++)
                 for (int c = 3; c <= 11; c++)
-                    board[r, c] = CellState.X;
+                    board[r, c] = CellState.Own;
 
-            var data = StateEncoder.Encode(board, 7, 7, CellState.X);
+            var data = StateEncoder.Encode(board, 7, 7, CellState.Own);
 
             int stride = StateEncoder.WindowSize * StateEncoder.WindowSize;
 
@@ -59,7 +59,7 @@ namespace GomokuGame.Tests
         public void Encode_EmptyBoard_AllChannelsCorrect()
         {
             var board = new GameBoard(15, 5);
-            var data = StateEncoder.Encode(board, 7, 7, CellState.X);
+            var data = StateEncoder.Encode(board, 7, 7, CellState.Own);
 
             int k = StateEncoder.WindowSize;
             int stride = k * k;
@@ -91,7 +91,7 @@ namespace GomokuGame.Tests
         {
             // Ход в углу доски (0,0): окно 9×9 заходит за край во все стороны кроме вправо-вниз.
             var board = new GameBoard(15, 5);
-            var data = StateEncoder.Encode(board, 0, 0, CellState.X);
+            var data = StateEncoder.Encode(board, 0, 0, CellState.Own);
 
             int k = StateEncoder.WindowSize;
             int stride = k * k;
@@ -119,9 +119,9 @@ namespace GomokuGame.Tests
             var board = new GameBoard(15, 5);
 
             // X справа от центра: (7, 8) → dr=0, dc=+1
-            board[7, 8] = CellState.X;
+            board[7, 8] = CellState.Own;
 
-            var data = StateEncoder.Encode(board, 7, 7, CellState.O);
+            var data = StateEncoder.Encode(board, 7, 7, CellState.Enemy);
 
             int k = StateEncoder.WindowSize;
             int stride = k * k;
@@ -136,12 +136,12 @@ namespace GomokuGame.Tests
             var board = new GameBoard(15, 5);
 
             // X справа от центра: (7, 8)
-            board[7, 8] = CellState.X;
+            board[7, 8] = CellState.Own;
 
-            var data0 = StateEncoder.Encode(board, 7, 7, CellState.O, 0);
-            var data1 = StateEncoder.Encode(board, 7, 7, CellState.O, 1);
-            var data2 = StateEncoder.Encode(board, 7, 7, CellState.O, 2);
-            var data3 = StateEncoder.Encode(board, 7, 7, CellState.O, 3);
+            var data0 = StateEncoder.Encode(board, 7, 7, CellState.Enemy, 0);
+            var data1 = StateEncoder.Encode(board, 7, 7, CellState.Enemy, 1);
+            var data2 = StateEncoder.Encode(board, 7, 7, CellState.Enemy, 2);
+            var data3 = StateEncoder.Encode(board, 7, 7, CellState.Enemy, 3);
 
             int stride = StateEncoder.WindowSize * StateEncoder.WindowSize;
 
@@ -165,7 +165,7 @@ namespace GomokuGame.Tests
         public void Debug_CenterIndex()
         {
             var board = new GameBoard(15, 5);
-            var data = StateEncoder.Encode(board, 7, 7, CellState.X);
+            var data = StateEncoder.Encode(board, 7, 7, CellState.Own);
 
             int k = StateEncoder.WindowSize;
             int stride = k * k;

@@ -86,13 +86,13 @@ dotnet run --project GomokuGame/GomokuGame.csproj -c Release
 ### Обучение одной сети методом self-play
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard board:9 win:5 games:10000 mode:C save:network
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard width:9 height:9 win:5 games:10000 mode:C save:network
 ```
 
 Короткий тестовый прогон:
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard board:9 win:5 games:100 chunk:10 mode:C save:test
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard width:9 height:9 win:5 games:100 chunk:10 mode:C save:test
 ```
 
 ### Другие режимы обучения
@@ -100,31 +100,31 @@ dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algor
 Обучение против бота:
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:bot board:9 win:5 games:20000 save:network_bot
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:bot width:9 height:9 win:5 games:20000 save:network_bot
 ```
 
 Обучение с snapshots-соперниками:
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:league board:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:league width:9 height:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league
 ```
 
 Генетическое обучение:
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:genetic board:9 win:5 chunk:50 population:4 eliteCount:2 mutationSigma:0.05 gamesPerPair:20 cycles:3 save:test_sigma
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:genetic width:9 height:9 win:5 chunk:50 population:4 eliteCount:2 mutationSigma:0.05 gamesPerPair:20 cycles:3 save:test_sigma
 ```
 
 ### Матч двух сетей
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- match board:9 win:5 games:500 x:network_a o:network_b
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- match width:9 height:9 win:5 games:500 x:network_a o:network_b
 ```
 
 ### Партия с подробным логом ходов
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- matchlog board:9 win:5 x:network_a o:network_b epsilon:0 log:match1.txt
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- matchlog width:9 height:9 win:5 x:network_a o:network_b epsilon:0 log:match1.txt
 ```
 
 Полное описание аргументов находится в [`GomokuGame.Trainer/readme.txt`](GomokuGame.Trainer/readme.txt).

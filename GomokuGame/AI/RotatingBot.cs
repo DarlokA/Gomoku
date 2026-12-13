@@ -49,8 +49,8 @@ namespace GomokuGame.AI
         public (int Row, int Col)? ChooseMove(GameBoard board, CellState me)
         {
             var empties = new List<(int Row, int Col)>();
-            for (int r = 0; r < board.Size; r++)
-                for (int c = 0; c < board.Size; c++)
+            for (int r = 0; r < board.Height; r++)
+                for (int c = 0; c < board.Width; c++)
                     if (board[r, c] == CellState.Empty)
                         empties.Add((r, c));
 

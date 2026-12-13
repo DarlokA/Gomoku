@@ -43,24 +43,24 @@ namespace GomokuGame.Tests
             double expectedTarget)
         {
             var ai = CreatePlayer(AiPlayer.LearningMode.LineLengthOnly);
-            var move = Move(CellState.X, lineLength);
+            var move = Move(CellState.Own, lineLength);
 
             AssertTraining(
-                ai, CellState.O, winLength,
+                ai, CellState.Enemy, winLength,
                 new[] { move },
                 new[] { expectedTarget });
         }
 
         [DataTestMethod]
         [DataRow(CellState.Empty)]
-        [DataRow(CellState.O)]
+        [DataRow(CellState.Enemy)]
         public void B_DrawOrLosingPlayer_TargetIsHalf(CellState winner)
         {
             var ai = CreatePlayer(AiPlayer.LearningMode.DiscountedOutcome);
 
             AssertTraining(
                 ai, winner, 5,
-                new[] { Move(CellState.X, 5) },
+                new[] { Move(CellState.Own, 5) },
                 new[] { 0.5 });
         }
 
@@ -78,13 +78,13 @@ namespace GomokuGame.Tests
             // Текущая дистанция для первой записи X равна 2, а не 1.
             var moves = new[]
             {
-                Move(CellState.X, 2),
-                Move(CellState.O, 3),
-                Move(CellState.X, 5)
+                Move(CellState.Own, 2),
+                Move(CellState.Enemy, 3),
+                Move(CellState.Own, 5)
             };
 
             AssertTraining(
-                ai, CellState.X, 5, moves,
+                ai, CellState.Own, 5, moves,
                 new[] { firstTarget, 0.5, 1.0 });
         }
 
@@ -96,7 +96,7 @@ namespace GomokuGame.Tests
 
             AssertTraining(
                 ai, CellState.Empty, 5,
-                new[] { Move(CellState.X, 3) },
+                new[] { Move(CellState.Own, 3) },
                 new[] { 0.55 });
         }
 
@@ -108,13 +108,13 @@ namespace GomokuGame.Tests
 
             var moves = new[]
             {
-                Move(CellState.X, 3),
-                Move(CellState.O, 1),
-                Move(CellState.X, 5)
+                Move(CellState.Own, 3),
+                Move(CellState.Enemy, 1),
+                Move(CellState.Own, 5)
             };
 
             AssertTraining(
-                ai, CellState.X, 5, moves,
+                ai, CellState.Own, 5, moves,
                 new[] { 0.955, 0.5, 1.0 });
         }
 
@@ -123,8 +123,8 @@ namespace GomokuGame.Tests
         [DataRow(10, 5.0, 5.0, CellState.Empty, 0.40)]
         [DataRow(5, 50.0, 0.0, CellState.Empty, 0.90)]
         [DataRow(5, 0.0, 50.0, CellState.Empty, 0.0)]
-        [DataRow(5, 5.0, 5.0, CellState.X, 0.80)]
-        [DataRow(5, 5.0, 0.0, CellState.X, 1.0)]
+        [DataRow(5, 5.0, 5.0, CellState.Own, 0.80)]
+        [DataRow(5, 5.0, 0.0, CellState.Own, 1.0)]
         public void D_CurrentTarget_CombinesOutcomeAttackAndDefense(
             int winLength,
             double attack,
@@ -135,7 +135,7 @@ namespace GomokuGame.Tests
             var ai = CreatePlayer(
                 AiPlayer.LearningMode.AttackDefenseShaping);
 
-            var move = Move(CellState.X, 5);
+            var move = Move(CellState.Own, 5);
             move.AttackPotential = attack;
             move.OpponentPotential = opponent;
 
@@ -154,7 +154,7 @@ namespace GomokuGame.Tests
             ai.AttackWeight = 0.2;
             ai.DefenseWeight = 0.3;
 
-            var move = Move(CellState.X, 3);
+            var move = Move(CellState.Own, 3);
             move.AttackPotential = 5.0;
             move.OpponentPotential = 5.0;
 
@@ -176,7 +176,7 @@ namespace GomokuGame.Tests
                      Enum.GetValues<AiPlayer.LearningMode>())
             {
                 var ai = CreatePlayer(mode);
-                var move = Move(CellState.X, 1);
+                var move = Move(CellState.Own, 1);
 
                 move.IsForcedCorrection = true;
                 move.Criticality = criticality;
@@ -184,7 +184,7 @@ namespace GomokuGame.Tests
                 move.OpponentPotential = 100;
 
                 AssertTraining(
-                    ai, CellState.O, 5,
+                    ai, CellState.Enemy, 5,
                     new[] { move },
                     new[] { expectedTarget });
             }
@@ -198,7 +198,7 @@ namespace GomokuGame.Tests
         public void SampleWeight_MultipliesLearningRate(double weight)
         {
             var ai = CreatePlayer(AiPlayer.LearningMode.LineLengthOnly);
-            var move = Move(CellState.X, 4);
+            var move = Move(CellState.Own, 4);
             move.CriticalityWeight = weight;
 
             AssertTraining(
@@ -219,7 +219,7 @@ namespace GomokuGame.Tests
             // Намеренно разные диагностические входы:
             // перестановка обновлений должна быть заметна по весам.
             var move = new MoveRecord(
-                new[] { 9.0 }, 0, 0, CellState.X)
+                new[] { 9.0 }, 0, 0, CellState.Own)
             {
                 LineLengthAfter = 4,
                 AllOrientationStates = new[]
@@ -263,7 +263,7 @@ namespace GomokuGame.Tests
 
             var history = new List<MoveRecord>
             {
-                new MoveRecord(states[0], 0, 0, CellState.X)
+                new MoveRecord(states[0], 0, 0, CellState.Own)
                 {
                     LineLengthAfter = 1,
                     AttackPotential = 0,
@@ -276,7 +276,7 @@ namespace GomokuGame.Tests
                 }
             };
 
-            TrainThroughRunner(ai, history, CellState.O, 5);
+            TrainThroughRunner(ai, history, CellState.Enemy, 5);
 
             Assert.AreEqual(expectedBufferSize, ai.CriticalBuffer.BufferSize);
             Assert.AreEqual(1, ai.EpisodesTrained);
@@ -318,7 +318,7 @@ namespace GomokuGame.Tests
             // Обычный, некритичный пример.
             var history = new List<MoveRecord>
             {
-                new MoveRecord(new[] { 1.0 }, 0, 0, CellState.X)
+                new MoveRecord(new[] { 1.0 }, 0, 0, CellState.Own)
                 {
                     LineLengthAfter = 3,
                     AttackPotential = 0,
@@ -349,7 +349,7 @@ namespace GomokuGame.Tests
             double oldEpsilon = ai.Epsilon;
 
             double loss = TrainThroughRunner(
-                ai, new List<MoveRecord>(), CellState.X, 5);
+                ai, new List<MoveRecord>(), CellState.Own, 5);
 
             Assert.AreEqual(0.0, loss, Tolerance);
             Assert.AreEqual(7, ai.EpisodesTrained);
@@ -371,7 +371,7 @@ namespace GomokuGame.Tests
             ai.CriticalBuffer.AddOrUpdate(states, 0.9, 5.0, key);
 
             double loss = TrainThroughRunner(
-                ai, new List<MoveRecord>(), CellState.X, 5);
+                ai, new List<MoveRecord>(), CellState.Own, 5);
 
             Assert.AreEqual(0.0, loss, Tolerance);
             Assert.AreEqual(0, ai.EpisodesTrained);

@@ -42,7 +42,7 @@ namespace GomokuGame.Tests
 
             // Та же последовательность, что в TrainPhase генетики:
             // обучение особи должно пройти без InvalidOperationException.
-            var stats = GameSession.TrainMany(mutant, games: 1, boardSize: 5, winLength: 3);
+            var stats = GameSession.TrainMany(mutant, games: 1, boardWidth: 5, boardHeight: 5, winLength: 3);
 
             Assert.AreEqual(1, stats.GamesPlayed);
         }
@@ -59,7 +59,7 @@ namespace GomokuGame.Tests
             Assert.IsNull(rawClone.MovePlugin,
                 "Clone внезапно начал переносить плагин — пересмотрите контракт CreateTrainableOffspring");
             Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.TrainMany(rawClone, games: 1, boardSize: 5, winLength: 3));
+                () => GameSession.TrainMany(rawClone, games: 1, boardWidth: 5, boardHeight: 5, winLength: 3));
         }
     }
 }

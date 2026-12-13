@@ -7,17 +7,40 @@ namespace GomokuGame.Models
     {
         private readonly CellState[,] _cells;
 
-        public int Size { get; }
+        /// <summary>
+        /// Ширина доски (число столбцов).
+        /// </summary>
+        public int Width { get; }
+
+        /// <summary>
+        /// Высота доски (число строк).
+        /// </summary>
+        public int Height { get; }
+
         public int WinLength { get; }
 
-        public GameBoard(int size, int winLength)
+        /// <summary>
+        /// Основной конструктор: произвольный прямоугольный размер поля.
+        /// </summary>
+        public GameBoard(int width, int height, int winLength)
         {
-            if (size < 5 || size > 30) throw new ArgumentOutOfRangeException(nameof(size));
-            if (winLength < 3 || winLength > size) throw new ArgumentOutOfRangeException(nameof(winLength));
+            if (width < 5 || width > 30) throw new ArgumentOutOfRangeException(nameof(width));
+            if (height < 5 || height > 30) throw new ArgumentOutOfRangeException(nameof(height));
+            if (winLength < 3 || winLength > Math.Min(width, height))
+                throw new ArgumentOutOfRangeException(nameof(winLength));
 
-            Size = size;
+            Width = width;
+            Height = height;
             WinLength = winLength;
-            _cells = new CellState[size, size];
+            _cells = new CellState[height, width];
+        }
+
+        /// <summary>
+        /// Квадратное поле size x size (совместимость существующих вызовов).
+        /// </summary>
+        public GameBoard(int size, int winLength)
+            : this(size, size, winLength)
+        {
         }
 
         public CellState this[int row, int col]
@@ -35,7 +58,7 @@ namespace GomokuGame.Models
         /// </summary>
         public GameBoard Clone()
         {
-            var copy = new GameBoard(Size, WinLength);
+            var copy = new GameBoard(Width, Height, WinLength);
             Array.Copy(_cells, copy._cells, _cells.Length);
             return copy;
         }
@@ -81,7 +104,7 @@ namespace GomokuGame.Models
         {
             int r = row + dRow;
             int c = col + dCol;
-            while (r >= 0 && r < Size && c >= 0 && c < Size && _cells[r, c] == player)
+            while (r >= 0 && r < Height && c >= 0 && c < Width && _cells[r, c] == player)
             {
                 line.Add((r, c));
                 r += dRow;
@@ -91,8 +114,8 @@ namespace GomokuGame.Models
 
         public bool IsFull()
         {
-            for (int r = 0; r < Size; r++)
-                for (int c = 0; c < Size; c++)
+            for (int r = 0; r < Height; r++)
+                for (int c = 0; c < Width; c++)
                     if (_cells[r, c] == CellState.Empty) return false;
             return true;
         }
@@ -103,7 +126,7 @@ namespace GomokuGame.Models
         /// </summary>
         public (int Length, int OpenEnds, int DRow, int DCol) GetMaxLineWithOpenEnds(int row, int col, CellState player)
         {
-            if (row < 0 || row >= Size || col < 0 || col >= Size) return (0, 0, 0, 0);
+            if (row < 0 || row >= Height || col < 0 || col >= Width) return (0, 0, 0, 0);
             if (_cells[row, col] != player) return (0, 0, 0, 0);
 
             int[][] dirs = { new[] { 0, 1 }, new[] { 1, 0 }, new[] { 1, 1 }, new[] { 1, -1 } };
@@ -117,10 +140,10 @@ namespace GomokuGame.Models
                 int len = 1 + leftCount + rightCount;
 
                 int lr = row - dRow * (leftCount + 1), lc = col - dCol * (leftCount + 1);
-                bool leftOpen = lr >= 0 && lr < Size && lc >= 0 && lc < Size && _cells[lr, lc] == CellState.Empty;
+                bool leftOpen = lr >= 0 && lr < Height && lc >= 0 && lc < Width && _cells[lr, lc] == CellState.Empty;
 
                 int rr = row + dRow * (rightCount + 1), rc = col + dCol * (rightCount + 1);
-                bool rightOpen = rr >= 0 && rr < Size && rc >= 0 && rc < Size && _cells[rr, rc] == CellState.Empty;
+                bool rightOpen = rr >= 0 && rr < Height && rc >= 0 && rc < Width && _cells[rr, rc] == CellState.Empty;
 
                 int openEnds = (leftOpen ? 1 : 0) + (rightOpen ? 1 : 0);
 
@@ -149,7 +172,7 @@ namespace GomokuGame.Models
 
             int r = row + dRow, c = col + dCol;
             int step = 1;
-            while (r >= 0 && r < Size && c >= 0 && c < Size)
+            while (r >= 0 && r < Height && c >= 0 && c < Width)
             {
                 if (_cells[r, c] == player)
                 {
@@ -159,7 +182,7 @@ namespace GomokuGame.Models
                 else if (_cells[r, c] == CellState.Empty && !gapUsed)
                 {
                     int nr = r + dRow, nc = c + dCol;
-                    bool nextIsPlayer = nr >= 0 && nr < Size && nc >= 0 && nc < Size && _cells[nr, nc] == player;
+                    bool nextIsPlayer = nr >= 0 && nr < Height && nc >= 0 && nc < Width && _cells[nr, nc] == player;
                     if (!nextIsPlayer) break; // обычный свободный конец, не разрыв
                     gapUsed = true;
                     gapRow = r;
@@ -187,7 +210,7 @@ namespace GomokuGame.Models
         public (int Length, int OpenEnds, int DRow, int DCol, int GapRow, int GapCol) GetMaxLineWithGap(
             int row, int col, CellState player)
         {
-            if (row < 0 || row >= Size || col < 0 || col >= Size) return (0, 0, 0, 0, -1, -1);
+            if (row < 0 || row >= Height || col < 0 || col >= Width) return (0, 0, 0, 0, -1, -1);
             if (_cells[row, col] != player) return (0, 0, 0, 0, -1, -1);
 
             int[][] dirs = { new[] { 0, 1 }, new[] { 1, 0 }, new[] { 1, 1 }, new[] { 1, -1 } };
@@ -215,10 +238,10 @@ namespace GomokuGame.Models
                     int len = 1 + leftCount + rightCount;
 
                     int lr = row - dRow * (leftSteps + 1), lc = col - dCol * (leftSteps + 1);
-                    bool leftOpen = lr >= 0 && lr < Size && lc >= 0 && lc < Size && _cells[lr, lc] == CellState.Empty;
+                    bool leftOpen = lr >= 0 && lr < Height && lc >= 0 && lc < Width && _cells[lr, lc] == CellState.Empty;
 
                     int rr = row + dRow * (rightSteps + 1), rc = col + dCol * (rightSteps + 1);
-                    bool rightOpen = rr >= 0 && rr < Size && rc >= 0 && rc < Size && _cells[rr, rc] == CellState.Empty;
+                    bool rightOpen = rr >= 0 && rr < Height && rc >= 0 && rc < Width && _cells[rr, rc] == CellState.Empty;
 
                     int openEnds = (leftOpen ? 1 : 0) + (rightOpen ? 1 : 0);
 
@@ -241,7 +264,7 @@ namespace GomokuGame.Models
         /// </summary>
         public (int Length, int OpenEnds) GetLineWithGapInDirection(int row, int col, int dRow, int dCol, CellState player)
         {
-            if (row < 0 || row >= Size || col < 0 || col >= Size) return (0, 0);
+            if (row < 0 || row >= Height || col < 0 || col >= Width) return (0, 0);
             if (_cells[row, col] != player) return (0, 0);
 
             int leftPure = CountDir(row, col, -dRow, -dCol, player);
@@ -249,9 +272,9 @@ namespace GomokuGame.Models
 
             int bestLen = 1 + leftPure + rightPure;
             int lr0 = row - dRow * (leftPure + 1), lc0 = col - dCol * (leftPure + 1);
-            bool leftOpen0 = lr0 >= 0 && lr0 < Size && lc0 >= 0 && lc0 < Size && _cells[lr0, lc0] == CellState.Empty;
+            bool leftOpen0 = lr0 >= 0 && lr0 < Height && lc0 >= 0 && lc0 < Width && _cells[lr0, lc0] == CellState.Empty;
             int rr0 = row + dRow * (rightPure + 1), rc0 = col + dCol * (rightPure + 1);
-            bool rightOpen0 = rr0 >= 0 && rr0 < Size && rc0 >= 0 && rc0 < Size && _cells[rr0, rc0] == CellState.Empty;
+            bool rightOpen0 = rr0 >= 0 && rr0 < Height && rc0 >= 0 && rc0 < Width && _cells[rr0, rc0] == CellState.Empty;
             int bestOpen = (leftOpen0 ? 1 : 0) + (rightOpen0 ? 1 : 0);
 
             var leftGap = CountDirWithOneGap(row, col, -dRow, -dCol, player);
@@ -263,9 +286,9 @@ namespace GomokuGame.Models
 
                 int len = 1 + leftCount + rightCount;
                 int lr = row - dRow * (leftSteps + 1), lc = col - dCol * (leftSteps + 1);
-                bool leftOpen = lr >= 0 && lr < Size && lc >= 0 && lc < Size && _cells[lr, lc] == CellState.Empty;
+                bool leftOpen = lr >= 0 && lr < Height && lc >= 0 && lc < Width && _cells[lr, lc] == CellState.Empty;
                 int rr = row + dRow * (rightSteps + 1), rc = col + dCol * (rightSteps + 1);
-                bool rightOpen = rr >= 0 && rr < Size && rc >= 0 && rc < Size && _cells[rr, rc] == CellState.Empty;
+                bool rightOpen = rr >= 0 && rr < Height && rc >= 0 && rc < Width && _cells[rr, rc] == CellState.Empty;
                 int openEnds = (leftOpen ? 1 : 0) + (rightOpen ? 1 : 0);
 
                 if (len > bestLen || (len == bestLen && openEnds > bestOpen))
@@ -286,7 +309,7 @@ namespace GomokuGame.Models
         /// </summary>
         public int GetLineLengthAt(int row, int col, CellState player)
         {
-            if (row < 0 || row >= Size || col < 0 || col >= Size) return 0;
+            if (row < 0 || row >= Height || col < 0 || col >= Width) return 0;
             if (_cells[row, col] != player) return 0;
 
             int[][] dirs =
@@ -313,7 +336,7 @@ namespace GomokuGame.Models
             int count = 0;
             int r = row + dRow;
             int c = col + dCol;
-            while (r >= 0 && r < Size && c >= 0 && c < Size && _cells[r, c] == player)
+            while (r >= 0 && r < Height && c >= 0 && c < Width && _cells[r, c] == player)
             {
                 count++;
                 r += dRow;
@@ -339,7 +362,7 @@ namespace GomokuGame.Models
         /// </summary>
         public double GetLinePotential(int row, int col, CellState player, int winLength)
         {
-            if (row < 0 || row >= Size || col < 0 || col >= Size) return 0.0;
+            if (row < 0 || row >= Height || col < 0 || col >= Width) return 0.0;
             if (_cells[row, col] != player) return 0.0;
 
             int[][] dirs =
@@ -359,7 +382,7 @@ namespace GomokuGame.Models
                 // считаем, сколько своих фишек подряд влево и сколько свободных клеток за ними
                 int leftOwn = 0;
                 int r = row - dRow, c = col - dCol;
-                while (r >= 0 && r < Size && c >= 0 && c < Size && _cells[r, c] == player)
+                while (r >= 0 && r < Height && c >= 0 && c < Width && _cells[r, c] == player)
                 {
                     leftOwn++;
                     r -= dRow;
@@ -367,7 +390,7 @@ namespace GomokuGame.Models
                 }
                 int leftFree = 0;
                 int rr = r, cc = c;
-                while (rr >= 0 && rr < Size && cc >= 0 && cc < Size && _cells[rr, cc] == CellState.Empty)
+                while (rr >= 0 && rr < Height && cc >= 0 && cc < Width && _cells[rr, cc] == CellState.Empty)
                 {
                     leftFree++;
                     rr -= dRow;
@@ -377,7 +400,7 @@ namespace GomokuGame.Models
                 // то же самое вправо
                 int rightOwn = 0;
                 r = row + dRow; c = col + dCol;
-                while (r >= 0 && r < Size && c >= 0 && c < Size && _cells[r, c] == player)
+                while (r >= 0 && r < Height && c >= 0 && c < Width && _cells[r, c] == player)
                 {
                     rightOwn++;
                     r += dRow;
@@ -385,7 +408,7 @@ namespace GomokuGame.Models
                 }
                 int rightFree = 0;
                 rr = r; cc = c;
-                while (rr >= 0 && rr < Size && cc >= 0 && cc < Size && _cells[rr, cc] == CellState.Empty)
+                while (rr >= 0 && rr < Height && cc >= 0 && cc < Width && _cells[rr, cc] == CellState.Empty)
                 {
                     rightFree++;
                     rr += dRow;
@@ -445,8 +468,8 @@ namespace GomokuGame.Models
         public double GetMaxPotential(CellState player, int winLength)
         {
             double max = 0;
-            for (int r = 0; r < Size; r++)
-                for (int c = 0; c < Size; c++)
+            for (int r = 0; r < Height; r++)
+                for (int c = 0; c < Width; c++)
                 {
                     if (_cells[r, c] != player) continue;
                     double p = GetLinePotential(r, c, player, winLength);
@@ -458,8 +481,8 @@ namespace GomokuGame.Models
         public int GetMoveCount()
         {
             int count = 0;
-            for (int r = 0; r < Size; r++)
-                for (int c = 0; c < Size; c++)
+            for (int r = 0; r < Height; r++)
+                for (int c = 0; c < Width; c++)
                     if (_cells[r, c] != CellState.Empty)
                         count++;
             return count;
@@ -478,25 +501,25 @@ namespace GomokuGame.Models
 
             // Заголовок колонок
             sb.Append("    ");
-            for (int c = 0; c < Size; c++)
+            for (int c = 0; c < Width; c++)
                 sb.Append((c % 10).ToString()).Append(' ');
             sb.AppendLine();
 
             // Верхняя рамка
             sb.Append("   +");
-            for (int c = 0; c < Size; c++)
+            for (int c = 0; c < Width; c++)
                 sb.Append("--");
             sb.AppendLine("+");
 
-            for (int r = 0; r < Size; r++)
+            for (int r = 0; r < Height; r++)
             {
                 sb.Append((r % 10).ToString()).Append(" |");
-                for (int c = 0; c < Size; c++)
+                for (int c = 0; c < Width; c++)
                 {
                     char ch = _cells[r, c] switch
                     {
-                        CellState.X => 'X',
-                        CellState.O => 'O',
+                        CellState.Own => 'X',
+                        CellState.Enemy => 'O',
                         _ => '.'
                     };
 
@@ -511,7 +534,7 @@ namespace GomokuGame.Models
 
             // Нижняя рамка
             sb.Append("   +");
-            for (int c = 0; c < Size; c++)
+            for (int c = 0; c < Width; c++)
                 sb.Append("--");
             sb.AppendLine("+");
 

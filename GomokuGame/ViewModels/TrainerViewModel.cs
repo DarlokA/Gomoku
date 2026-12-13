@@ -82,8 +82,11 @@ namespace GomokuGame.ViewModels
         }
 
         // --- Общие параметры поля ---
-        private int _boardSize = 9;
-        public int BoardSize { get => _boardSize; set { if (SetProperty(ref _boardSize, value)) UpdatePreview(); } }
+        private int _boardWidth = 9;
+        public int BoardWidth { get => _boardWidth; set { if (SetProperty(ref _boardWidth, value)) UpdatePreview(); } }
+
+        private int _boardHeight = 9;
+        public int BoardHeight { get => _boardHeight; set { if (SetProperty(ref _boardHeight, value)) UpdatePreview(); } }
 
         private int _winLength = 5;
         public int WinLength { get => _winLength; set { if (SetProperty(ref _winLength, value)) UpdatePreview(); } }
@@ -465,7 +468,14 @@ namespace GomokuGame.ViewModels
             switch (key)
             {
                 case "board":
-                    if (int.TryParse(value, out int b)) BoardSize = b;
+                    // Старый ключ board:N — квадратное поле N×N (алиас).
+                    if (int.TryParse(value, out int b)) { BoardWidth = b; BoardHeight = b; }
+                    break;
+                case "width":
+                    if (int.TryParse(value, out int bw)) BoardWidth = bw;
+                    break;
+                case "height":
+                    if (int.TryParse(value, out int bh)) BoardHeight = bh;
                     break;
                 case "win":
                     if (int.TryParse(value, out int w)) WinLength = w;
@@ -643,7 +653,8 @@ namespace GomokuGame.ViewModels
                     // matchlog board:9 win:5 x:network o:network epsilon:0 [log:match.txt] [consolelog:...]
                     // Одна партия с записью каждого хода; лимита партий у matchlog нет.
                     args.Add("matchlog");
-                    args.Add($"board:{BoardSize}");
+                    args.Add($"width:{BoardWidth}");
+                    args.Add($"height:{BoardHeight}");
                     args.Add($"win:{WinLength}");
                     args.Add($"x:{FileA}");
                     args.Add($"o:{FileB}");
@@ -658,7 +669,8 @@ namespace GomokuGame.ViewModels
                     // Бесконечного режима у match нет: games отправляется всегда
                     // (games:0 дал бы пустой матч и деление на games в отчёте).
                     args.Add("match");
-                    args.Add($"board:{BoardSize}");
+                    args.Add($"width:{BoardWidth}");
+                    args.Add($"height:{BoardHeight}");
                     args.Add($"win:{WinLength}");
                     args.Add($"games:{Games}");
                     args.Add($"x:{FileA}");
@@ -678,7 +690,8 @@ namespace GomokuGame.ViewModels
 
                 args.Add("train");
                 args.Add($"algorithm:{Algorithm}");
-                args.Add($"board:{BoardSize}");
+                args.Add($"width:{BoardWidth}");
+                args.Add($"height:{BoardHeight}");
                 args.Add($"win:{WinLength}");
 
                 if (!geneticMode)

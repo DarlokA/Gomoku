@@ -238,15 +238,15 @@ namespace GomokuGame.AI
         /// </summary>
         public static void EnsureLegalMove(GameBoard board, CellState player, int row, int col)
         {
-            bool inside = row >= 0 && row < board.Size && col >= 0 && col < board.Size;
+            bool inside = row >= 0 && row < board.Height && col >= 0 && col < board.Width;
             if (inside && board[row, col] == CellState.Empty) return;
 
             string problem = inside
                 ? $"клетка занята ({board[row, col]})."
-                : $"координаты вне поля {board.Size}×{board.Size}.";
+                : $"координаты вне поля {board.Width}×{board.Height}.";
 
             throw new InvalidOperationException(
-                $"Участник {player} вернул нелегальный ход (Row={row}, Col={col}): {problem}");
+                $"Участник {(player == CellState.Own ? "X" : "O")} вернул нелегальный ход (Row={row}, Col={col}): {problem}");
         }
 
         /// <summary>
@@ -301,7 +301,7 @@ namespace GomokuGame.AI
             TranscriptMoveFactory createTranscript,
             Func<CellState, double> learn)
         {
-            var current = CellState.X; // X всегда ходит первым
+            var current = CellState.Own; // X всегда ходит первым
             int moves = 0;
             int missedWinsCount = 0;
 
@@ -364,7 +364,7 @@ namespace GomokuGame.AI
                             };
                         }
 
-                        current = current == CellState.X ? CellState.O : CellState.X;
+                        current = current == CellState.Own ? CellState.Enemy : CellState.Own;
                         continue;
                     }
 
@@ -478,7 +478,7 @@ namespace GomokuGame.AI
                     }
                 }
 
-                current = current == CellState.X ? CellState.O : CellState.X;
+                current = current == CellState.Own ? CellState.Enemy : CellState.Own;
             }
 
             // Сюда не должны попасть, но на всякий случай
@@ -515,9 +515,9 @@ namespace GomokuGame.AI
         /// </summary>
         public static GameResult PlayOneGame(
             AiPlayer ai,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength)
-            => PlaySelfPlayGame(ai, ai, boardSize, winLength);
+            => PlaySelfPlayGame(ai, ai, boardWidth, boardHeight, winLength);
 
         /// <summary>
         /// Сыграть одну self-play партию двумя участниками произвольной
@@ -530,9 +530,9 @@ namespace GomokuGame.AI
         public static GameResult PlayOneGame(
             IGameParticipant x,
             IGameParticipant o,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength)
-            => PlaySelfPlayGame(x, o, boardSize, winLength);
+            => PlaySelfPlayGame(x, o, boardWidth, boardHeight, winLength);
 
         /// <summary>
         /// Общий self-play цикл. Единственное место, где движок различает
@@ -545,7 +545,7 @@ namespace GomokuGame.AI
         private static GameResult PlaySelfPlayGame(
             IGameParticipant x,
             IGameParticipant o,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength)
         {
             bool samePlayer = ReferenceEquals(x, o);
@@ -558,12 +558,12 @@ namespace GomokuGame.AI
             x.ResetForNewGame();
             if (!samePlayer) o.ResetForNewGame();
 
-            var board = new GameBoard(boardSize, winLength);
+            var board = new GameBoard(boardWidth, boardHeight, winLength);
 
             // Нейтральная запись партии — единственный источник обучающих
             // данных: фиксирует факт игры и подсказки движка, ничего не
             // считает и не трогает генераторы случайных чисел.
-            var transcript = new GameTranscript(boardSize, boardSize, winLength);
+            var transcript = new GameTranscript(boardWidth, boardHeight, winLength);
 
             // Движковая запись семплов — только для AiPlayer (у остальных
             // участников нет LastBestCandidate/LastMostCritical).
@@ -593,11 +593,11 @@ namespace GomokuGame.AI
             return PlayGameLoop(
                 board,
                 winLength,
-                chooseMove: (b, c) => (c == CellState.X ? x : o).ChooseMove(b, c),
-                wasLastMoveRandom: c => (c == CellState.X ? x : o).LastMoveWasRandom,
+                chooseMove: (b, c) => (c == CellState.Own ? x : o).ChooseMove(b, c),
+                wasLastMoveRandom: c => (c == CellState.Own ? x : o).LastMoveWasRandom,
                 transcript: transcript,
                 isSelfPlay: true,
-                selfPlayRecorderFor: c => c == CellState.X ? recorderX : recorderO,
+                selfPlayRecorderFor: c => c == CellState.Own ? recorderX : recorderO,
                 learner: aiX,
                 learnerPlays: CellState.Empty,
                 createTranscript: CreateSelfPlayTranscriptMove,
@@ -610,7 +610,7 @@ namespace GomokuGame.AI
         public static TrainingStats TrainMany(
             AiPlayer ai,
             int games,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength,
             Action<TrainingStats>? onProgress = null,
             CancellationToken ct = default,
@@ -622,7 +622,7 @@ namespace GomokuGame.AI
             {
                 if (ct.IsCancellationRequested) break;
 
-                GameResult result = PlayOneGame(ai, boardSize, winLength);
+                GameResult result = PlayOneGame(ai, boardWidth, boardHeight, winLength);
 
                 stats.GamesPlayed++;
                 stats.totalMoves += result.Moves;
@@ -632,8 +632,8 @@ namespace GomokuGame.AI
                 stats.AverageAttemptsToLearn = ai.CriticalBuffer.AverageAttemptsToLearn;
                 switch (result.Winner)
                 {
-                    case CellState.X: stats.XWins++; break;
-                    case CellState.O: stats.OWins++; break;
+                    case CellState.Own: stats.XWins++; break;
+                    case CellState.Enemy: stats.OWins++; break;
                     default: stats.Draws++; break;
                 }
                 stats.LastAverageLoss = result.AverageLoss;
@@ -657,20 +657,20 @@ namespace GomokuGame.AI
         public static GameResult PlayMatchWithLog(
             AiPlayer aiX,
             AiPlayer aiO,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength,
             System.IO.TextWriter log)
         {
-            var board = new GameBoard(boardSize, winLength);
-            var current = CellState.X;
+            var board = new GameBoard(boardWidth, boardHeight, winLength);
+            var current = CellState.Own;
             int moves = 0;
 
-            log.WriteLine($"=== Match with log: {boardSize}x{boardSize}, win {winLength} ===");
+            log.WriteLine($"=== Match with log: {boardWidth}x{boardHeight}, win {winLength} ===");
             log.WriteLine();
 
             while (true)
             {
-                var ai = current == CellState.X ? aiX : aiO;
+                var ai = current == CellState.Own ? aiX : aiO;
                 var move = ai.ChooseMove(board, current);
                 if (move == null) break;
 
@@ -681,14 +681,14 @@ namespace GomokuGame.AI
 
                 var (len, openEnds, _, _) = board.GetMaxLineWithOpenEnds(row, col, current);
 
-                log.WriteLine($"Move {moves,3}: {current} -> ({row},{col})  line={len} openEnds={openEnds}");
+                log.WriteLine($"Move {moves,3}: {(current == CellState.Own ? "X" : "O")} -> ({row},{col})  line={len} openEnds={openEnds}");
                 log.WriteLine(board.ToAsciiString());
                 log.WriteLine();
 
                 var winLine = board.GetWinningLine(row, col, current);
                 if (winLine != null)
                 {
-                    log.WriteLine($"=== WINNER: {current}, moves: {moves} ===");
+                    log.WriteLine($"=== WINNER: {(current == CellState.Own ? "X" : "O")}, moves: {moves} ===");
                     log.WriteLine(board.ToAsciiString(winLine));
                     return new GameResult { Winner = current, Moves = moves };
                 }
@@ -699,7 +699,7 @@ namespace GomokuGame.AI
                     return new GameResult { Winner = CellState.Empty, Moves = moves };
                 }
 
-                current = current == CellState.X ? CellState.O : CellState.X;
+                current = current == CellState.Own ? CellState.Enemy : CellState.Own;
             }
 
             log.WriteLine("=== DRAW (no moves) ===");
@@ -713,16 +713,16 @@ namespace GomokuGame.AI
         public static GameResult PlayMatch(
             AiPlayer aiX,
             AiPlayer aiO,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength)
         {
-            var board = new GameBoard(boardSize, winLength);
-            var current = CellState.X;
+            var board = new GameBoard(boardWidth, boardHeight, winLength);
+            var current = CellState.Own;
             int moves = 0;
 
             while (true)
             {
-                var ai = current == CellState.X ? aiX : aiO;
+                var ai = current == CellState.Own ? aiX : aiO;
                 var move = ai.ChooseMove(board, current);
                 if (move == null) break;
 
@@ -742,7 +742,7 @@ namespace GomokuGame.AI
                     return new GameResult { Winner = CellState.Empty, Moves = moves };
                 }
 
-                current = current == CellState.X ? CellState.O : CellState.X;
+                current = current == CellState.Own ? CellState.Enemy : CellState.Own;
             }
 
             return new GameResult { Winner = CellState.Empty, Moves = moves };
@@ -752,19 +752,19 @@ namespace GomokuGame.AI
             AiPlayer aiX,
             AiPlayer aiO,
             int games,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength)
         {
             var stats = new MatchStats { Games = games };
 
             for (int i = 0; i < games; i++)
             {
-                var result = PlayMatch(aiX, aiO, boardSize, winLength);
+                var result = PlayMatch(aiX, aiO, boardWidth, boardHeight, winLength);
                 stats.totalMoves += result.Moves;
                 switch (result.Winner)
                 {
-                    case CellState.X: stats.XWins++; break;
-                    case CellState.O: stats.OWins++; break;
+                    case CellState.Own: stats.XWins++; break;
+                    case CellState.Enemy: stats.OWins++; break;
                     default: stats.Draws++; break;
                 }
             }
@@ -776,7 +776,7 @@ namespace GomokuGame.AI
                 AiPlayer aiX,
                 AiPlayer aiO,
                 int games,
-                int boardSize,
+                int boardWidth, int boardHeight,
                 int winLength,
                 int threadCount)
         {
@@ -796,12 +796,12 @@ namespace GomokuGame.AI
                 int x = 0, o = 0, d = 0, m = 0;
                 for (int i = 0; i < myGames; i++)
                 {
-                    var result = PlayMatch(localX, localO, boardSize, winLength);
+                    var result = PlayMatch(localX, localO, boardWidth, boardHeight, winLength);
                     m += result.Moves;
                     switch (result.Winner)
                     {
-                        case CellState.X: x++; break;
-                        case CellState.O: o++; break;
+                        case CellState.Own: x++; break;
+                        case CellState.Enemy: o++; break;
                         default: d++; break;
                     }
                 }
@@ -842,7 +842,7 @@ namespace GomokuGame.AI
             AiPlayer learner,
             AiPlayer frozenOpponent,
             CellState learnerPlays,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength)
         {
             if (learner == null)
@@ -854,10 +854,10 @@ namespace GomokuGame.AI
 
             learner.ResetForNewGame();
 
-            var board = new GameBoard(boardSize, winLength);
+            var board = new GameBoard(boardWidth, boardHeight, winLength);
 
             // Запись партии — единственный источник обучения.
-            var transcript = new GameTranscript(boardSize, boardSize, winLength);
+            var transcript = new GameTranscript(boardWidth, boardHeight, winLength);
 
             // Единая точка обучения для всех выходов из цикла.
             double Learn(CellState winner)
@@ -898,7 +898,7 @@ namespace GomokuGame.AI
         public static TrainingStats TrainManyLeague(
             AiPlayer learner,
             int games,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength,
             int warmupGames = 500,
             int snapshotEvery = 100,
@@ -912,7 +912,7 @@ namespace GomokuGame.AI
             if (warmupGames > 0)
             {
                 int warmup = Math.Min(warmupGames, games);
-                var warmupStats = TrainMany(learner, warmup, boardSize, winLength,
+                var warmupStats = TrainMany(learner, warmup, boardWidth, boardHeight, winLength,
                                             progressEvery: warmup);
 
                 AccumulateStats(stats, warmupStats);
@@ -940,13 +940,13 @@ namespace GomokuGame.AI
                 for (int i = 0; i < gamesThisRun; i++)
                 {
                     var result = PlayOneGameAgainstFixed(
-                        learner, snapshot, CellState.X, boardSize, winLength);
+                        learner, snapshot, CellState.Own, boardWidth, boardHeight, winLength);
 
                     stats.GamesPlayed++;
                     switch (result.Winner)
                     {
-                        case CellState.X: stats.XWins++; break;
-                        case CellState.O: stats.OWins++; break;
+                        case CellState.Own: stats.XWins++; break;
+                        case CellState.Enemy: stats.OWins++; break;
                         default: stats.Draws++; break;
                     }
                     stats.LastAverageLoss = result.AverageLoss;
@@ -963,13 +963,13 @@ namespace GomokuGame.AI
                 for (int i = 0; i < gamesThisRun; i++)
                 {
                     var result = PlayOneGameAgainstFixed(
-                        learner, snapshot, CellState.O, boardSize, winLength);
+                        learner, snapshot, CellState.Enemy, boardWidth, boardHeight, winLength);
 
                     stats.GamesPlayed++;
                     switch (result.Winner)
                     {
-                        case CellState.X: stats.XWins++; break;
-                        case CellState.O: stats.OWins++; break;
+                        case CellState.Own: stats.XWins++; break;
+                        case CellState.Enemy: stats.OWins++; break;
                         default: stats.Draws++; break;
                     }
                     stats.LastAverageLoss = result.AverageLoss;
@@ -1018,7 +1018,7 @@ namespace GomokuGame.AI
                             AiPlayer learner,
                             RotatingBot bot,
                             CellState learnerPlays,
-                            int boardSize,
+                            int boardWidth, int boardHeight,
                             int winLength)
         {
             if (learner == null)
@@ -1028,9 +1028,9 @@ namespace GomokuGame.AI
 
             learner.ResetForNewGame();
 
-            var board = new GameBoard(boardSize, winLength);
+            var board = new GameBoard(boardWidth, boardHeight, winLength);
 
-            var transcript = new GameTranscript(boardSize, boardSize, winLength);
+            var transcript = new GameTranscript(boardWidth, boardHeight, winLength);
 
             // Единая точка обучения для всех выходов из цикла.
             double Learn(CellState winner)
@@ -1067,7 +1067,7 @@ namespace GomokuGame.AI
         public static TrainingStats TrainManyAgainstBot(
             AiPlayer learner,
             int games,
-            int boardSize,
+            int boardWidth, int boardHeight,
             int winLength,
             int chunkSize = 500,
             Action<TrainingStats>? onProgress = null)
@@ -1083,16 +1083,16 @@ namespace GomokuGame.AI
                 for (int i = 0; i < chunkSize; i++)
                 {
                     // Чередуем: чётные — learner за X, нечётные — за O
-                    CellState learnerPlays = (i % 2 == 0) ? CellState.X : CellState.O;
+                    CellState learnerPlays = (i % 2 == 0) ? CellState.Own : CellState.Enemy;
 
                     var result = PlayOneGameAgainstBot(
-                        learner, bot, learnerPlays, boardSize, winLength);
+                        learner, bot, learnerPlays, boardWidth, boardHeight, winLength);
 
                     stats.GamesPlayed++;
                     switch (result.Winner)
                     {
-                        case CellState.X: stats.XWins++; break;
-                        case CellState.O: stats.OWins++; break;
+                        case CellState.Own: stats.XWins++; break;
+                        case CellState.Enemy: stats.OWins++; break;
                         default: stats.Draws++; break;
                     }
                     stats.LastAverageLoss = result.AverageLoss;
@@ -1118,16 +1118,16 @@ namespace GomokuGame.AI
             PlayDemoGame(
                 AiPlayer aiX,
                 AiPlayer aiO,
-                int boardSize,
+                int boardWidth, int boardHeight,
                 int winLength)
         {
-            var board = new GameBoard(boardSize, winLength);
-            var current = CellState.X;
+            var board = new GameBoard(boardWidth, boardHeight, winLength);
+            var current = CellState.Own;
             int moves = 0;
 
             while (true)
             {
-                var ai = current == CellState.X ? aiX : aiO;
+                var ai = current == CellState.Own ? aiX : aiO;
                 var move = ai.ChooseMove(board, current);
                 if (move == null) break;
 
@@ -1143,7 +1143,7 @@ namespace GomokuGame.AI
                 if (board.IsFull())
                     return (board, CellState.Empty, moves, null);
 
-                current = current == CellState.X ? CellState.O : CellState.X;
+                current = current == CellState.Own ? CellState.Enemy : CellState.Own;
             }
 
             return (board, CellState.Empty, moves, null);

@@ -5,7 +5,8 @@ namespace GomokuGame.Models
 {
     public class GameSettings : INotifyPropertyChanged
     {
-        private int _boardSize = 15;
+        private int _boardWidth = 15;
+        private int _boardHeight = 15;
         private int _winLength = 5;
         private string _xColor = "#1976D2";
         private string _oColor = "#D32F2F";
@@ -41,13 +42,24 @@ namespace GomokuGame.Models
             }
         }
 
-        public int BoardSize
+        public int BoardWidth
         {
-            get => _boardSize;
+            get => _boardWidth;
             set
             {
-                if (_boardSize == value) return;
-                _boardSize = value;
+                if (_boardWidth == value) return;
+                _boardWidth = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public int BoardHeight
+        {
+            get => _boardHeight;
+            set
+            {
+                if (_boardHeight == value) return;
+                _boardHeight = value;
                 OnPropertyChanged();
             }
         }

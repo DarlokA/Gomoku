@@ -63,7 +63,8 @@ namespace GomokuGame.Trainer
         {
             GradientTrainingArguments options = arguments.Gradient;
 
-            int boardSize = arguments.Game.BoardSize;
+            int boardWidth = arguments.Game.BoardWidth;
+            int boardHeight = arguments.Game.BoardHeight;
             int winLength = arguments.Game.WinLength;
 
             int games = options.Games;
@@ -124,7 +125,7 @@ namespace GomokuGame.Trainer
 
             int sessionXWins = 0, sessionOWins = 0, sessionDraws = 0, sessionTotalMovies = 0, sessionMissedWins = 0;
 
-            Console.Title = $"Gomoku Trainer — {saveName} ({algorithm}) — {boardSize}x{boardSize} win{winLength}";
+            Console.Title = $"Gomoku Trainer — {saveName} ({algorithm}) — {boardWidth}x{boardHeight} win{winLength}";
 
             Console.CancelKeyPress += (sender, e) =>
             {
@@ -176,7 +177,7 @@ namespace GomokuGame.Trainer
             var trainingPlugin = TrainingPluginFactory.AttachTo(ai);
 
             Console.WriteLine("=== GomokuGame Trainer / TRAIN ===");
-            Console.WriteLine($"Board:   {boardSize}x{boardSize}");
+            Console.WriteLine($"Board:   {boardWidth}x{boardHeight}");
             Console.WriteLine($"Win len: {winLength}");
             Console.WriteLine($"Games:   {(infinite ? "∞ (стоп — закрыть окно / Ctrl+C)" : games.ToString())}");
             Console.WriteLine($"LR:      {lr}");
@@ -298,7 +299,7 @@ namespace GomokuGame.Trainer
                     $"CriticalSamplesLearnedCount {ai.CriticalBuffer.LearnedSamplesCount,10:N0} {deltaCriticalSamplesLearnedCount,10:+#,##0;-#,##0;0} | " +
                     $"AverageAttemptsToLearn {ai.CriticalBuffer.AverageAttemptsToLearn,10:F2}");
 
-                var patternValues = PatternProbe.EvaluateAll(ai, boardSize, winLength);
+                var patternValues = PatternProbe.EvaluateAll(ai, boardWidth, boardHeight, winLength);
                 PatternProbe.LogToConsole(b + 1, done, patternValues);
                 PatternProbe.AppendCsv(saveName, gamesDoneBeforeThisSession, done, stats, lastLoss, ai.Epsilon, sw.Elapsed.TotalSeconds, (after - before).TotalMilliseconds / playedInChunk, avg_movies, ai.CriticalBuffer.BufferSize, ai.CriticalBuffer.LearnedSamplesCount, ai.CriticalBuffer.AverageAttemptsToLearn, patternValues);
 
@@ -306,11 +307,11 @@ namespace GomokuGame.Trainer
                 {
                     var demoO = ai.Clone(seed: 111 + b);
                     demoO.Epsilon = 0.1;
-                    var (board, winner, demMoves, winLine) = GameSession.PlayDemoGame(ai, demoO, boardSize, winLength);
+                    var (board, winner, demMoves, winLine) = GameSession.PlayDemoGame(ai, demoO, boardWidth, boardHeight, winLength);
                     Console.WriteLine();
                     Console.WriteLine($"=== Demo game (chunk {b + 1}, after {done:N0} games) ===");
                     Console.WriteLine(board.ToAsciiString(winLine));
-                    Console.WriteLine($"Winner: {(winner == CellState.Empty ? "Draw" : winner.ToString())}, moves: {demMoves}");
+                    Console.WriteLine($"Winner: {winner switch { CellState.Own => "X", CellState.Enemy => "O", _ => "Draw" }}, moves: {demMoves}");
                     Console.WriteLine();
                 }
 
@@ -396,7 +397,8 @@ namespace GomokuGame.Trainer
         {
             GeneticTrainingArguments options = arguments.Genetic;
 
-            int boardSize = arguments.Game.BoardSize;
+            int boardWidth = arguments.Game.BoardWidth;
+            int boardHeight = arguments.Game.BoardHeight;
             int winLength = arguments.Game.WinLength;
             int chunk = arguments.Chunk;
             
@@ -420,7 +422,7 @@ namespace GomokuGame.Trainer
             string? existingPath = File.Exists(savePath) ? savePath : null;
 
             Console.WriteLine("=== GomokuGame Trainer / TRAIN (genetic) ===");
-            Console.WriteLine($"Board:         {boardSize}x{boardSize}");
+            Console.WriteLine($"Board:         {boardWidth}x{boardHeight}");
             Console.WriteLine($"Win len:       {winLength}");
             Console.WriteLine($"Chunk games:   {chunk}");
             Console.WriteLine($"Population:    {population}");
@@ -435,7 +437,7 @@ namespace GomokuGame.Trainer
 
             var trainer = new GeneticTrainer(
                 population, eliteCount, mutationSigma,
-                gamesPerPair, boardSize, winLength, chunk,
+                gamesPerPair, boardWidth, boardHeight, winLength, chunk,
                 trainingMode, saveName,
                 arguments.Topology, arguments.Seed);
 

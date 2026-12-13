@@ -48,9 +48,13 @@
 
 			<StackPanel Grid.Column="0">
 				<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-					<TextBlock Text="Размер поля:" Width="120" VerticalAlignment="Center"/>
-					<TextBox Width="80" Text="{Binding BoardSize, UpdateSourceTrigger=PropertyChanged}"/>
-				</StackPanel>
+                                        <TextBlock Text="Ширина поля:" Width="120" VerticalAlignment="Center"/>
+                                        <TextBox Width="80" Text="{Binding BoardWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <TextBlock Text="Высота поля:" Width="120" VerticalAlignment="Center"/>
+                                        <TextBox Width="80" Text="{Binding BoardHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
 				<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
 					<TextBlock Text="Длина линии:" Width="120" VerticalAlignment="Center"/>
 					<TextBox Width="80" Text="{Binding WinLength, UpdateSourceTrigger=PropertyChanged}"/>

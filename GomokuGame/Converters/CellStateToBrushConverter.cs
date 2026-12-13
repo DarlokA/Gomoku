@@ -17,8 +17,8 @@ namespace GomokuGame.Converters
 
             string hex = state switch
             {
-                CellState.X => xColor,
-                CellState.O => oColor,
+                CellState.Own => xColor,
+                CellState.Enemy => oColor,
                 _ => "#000000"
             };
 

@@ -47,6 +47,7 @@ namespace GomokuGame.Services
                 // Но если в старом JSON было XPlayerType = "Computer" — надо это учесть.
                 // Простейший способ: прочитать старый PlayerType через отдельный парс.
                 TryMigratePlayerType(json, settings);
+                TryMigrateBoardSize(json, settings);
 
                 return settings;
             }
@@ -78,6 +79,31 @@ namespace GomokuGame.Services
                 {
                     string oVal = oProp.GetString() ?? "Human";
                     settings.OIsComputer = oVal.Equals("Computer", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch
+            {
+                // Битый JSON — оставляем дефолты
+            }
+        }
+
+        /// <summary>
+        /// Миграция старого квадратного BoardSize в пару BoardWidth/BoardHeight:
+        /// если в JSON есть только BoardSize — копируем его в оба измерения.
+        /// </summary>
+        private static void TryMigrateBoardSize(string json, GameSettings settings)
+        {
+            if (json.Contains("\"BoardWidth\""))
+                return; // уже новый формат
+
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("BoardSize", out var sizeProp)
+                    && sizeProp.TryGetInt32(out int size))
+                {
+                    settings.BoardWidth = size;
+                    settings.BoardHeight = size;
                 }
             }
             catch

@@ -55,14 +55,14 @@ namespace GomokuGame.Tests
             var frozen = CreateOpponent();
 
             var result = GameSession.PlayOneGameAgainstFixed(
-                viaPlugin, frozen, CellState.X, BoardSize, WinLength);
+                viaPlugin, frozen, CellState.Own, BoardSize, BoardSize, WinLength);
 
             Assert.IsNotNull(result.Transcript, "Запись партии заполнена");
 
             int learnerMoves = 0, samples = 0;
             foreach (var move in result.Transcript.Moves)
             {
-                if (move.Player == CellState.X) learnerMoves++;
+                if (move.Player == CellState.Own) learnerMoves++;
                 if (move.Sample != null) samples++;
             }
 

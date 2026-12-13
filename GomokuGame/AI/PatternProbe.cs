@@ -35,8 +35,8 @@ namespace GomokuGame.AI
 
         private static Pattern[] BuildPatterns()
         {
-            var X = CellState.X;
-            var O = CellState.O;
+            var X = CellState.Own;
+            var O = CellState.Enemy;
 
             return new[]
             {
@@ -155,16 +155,17 @@ namespace GomokuGame.AI
         /// Строит доску с паттерном вокруг центра (center, center).
         /// Целевая клетка — сам центр. Остальные — пустые.
         /// </summary>
-        public static GameBoard BuildBoard(Pattern pattern, int boardSize, int winLength)
+        public static GameBoard BuildBoard(Pattern pattern, int boardWidth, int boardHeight, int winLength)
         {
-            var board = new GameBoard(boardSize, winLength);
-            int center = boardSize / 2;
+            var board = new GameBoard(boardWidth, boardHeight, winLength);
+            int centerRow = boardHeight / 2;
+            int centerCol = boardWidth / 2;
 
             foreach (var (dr, dc, player) in pattern.Cells)
             {
-                int r = center + dr;
-                int c = center + dc;
-                if (r >= 0 && r < boardSize && c >= 0 && c < boardSize)
+                int r = centerRow + dr;
+                int c = centerCol + dc;
+                if (r >= 0 && r < boardHeight && c >= 0 && c < boardWidth)
                     board[r, c] = player;
             }
 
@@ -177,14 +178,13 @@ namespace GomokuGame.AI
         /// Прогон одного паттерна через сеть.
         /// Возвращает выход сети на центральную клетку (me = X).
         /// </summary>
-        public static double Evaluate(AiPlayer ai, Pattern pattern, int boardSize, int winLength)
+        public static double Evaluate(AiPlayer ai, Pattern pattern, int boardWidth, int boardHeight, int winLength)
         {
-            var board = BuildBoard(pattern, boardSize, winLength);
-            int center = boardSize / 2;
+            var board = BuildBoard(pattern, boardWidth, boardHeight, winLength);
 
-            // StateEncoder смотрит 9×9 вокруг (center, center).
-            // me = X, orientation = 0 — фиксировано.
-            var input = StateEncoder.Encode(board, center, center, CellState.X, 0);
+            // StateEncoder смотрит окно 9×9 вокруг (centerRow, centerCol) — центра доски.
+            // me = X, orientation = 0 — фишки фиксированы.
+            var input = StateEncoder.Encode(board, boardHeight / 2, boardWidth / 2, CellState.Own, 0);
             var output = ai.Network.Forward(input);
             return output[0];
         }
@@ -194,11 +194,11 @@ namespace GomokuGame.AI
         /// <summary>
         /// Прогоняет все паттерны и возвращает словарь имя -> выход.
         /// </summary>
-        public static Dictionary<string, double> EvaluateAll(AiPlayer ai, int boardSize, int winLength)
+        public static Dictionary<string, double> EvaluateAll(AiPlayer ai, int boardWidth, int boardHeight, int winLength)
         {
             var result = new Dictionary<string, double>(AllPatterns.Length);
             foreach (var p in AllPatterns)
-                result[p.Name] = Evaluate(ai, p, boardSize, winLength);
+                result[p.Name] = Evaluate(ai, p, boardWidth, boardHeight, winLength);
             return result;
         }
 

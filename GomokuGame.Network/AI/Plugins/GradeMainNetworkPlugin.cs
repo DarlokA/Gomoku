@@ -102,7 +102,7 @@ namespace GomokuGame.AI.Plugins
             var board = ToGameBoard(field);
 
             // Плагин видит поле как «свои/чужие»: внутренне свои = X.
-            const CellState me = CellState.X;
+            const CellState me = CellState.Own;
 
             // Обход поля в прежнем порядке: сначала строки (Y), затем столбцы (X).
             var empties = new List<(int Row, int Col)>();
@@ -185,7 +185,7 @@ namespace GomokuGame.AI.Plugins
             var board = ToGameBoard(field);
 
             // Плагин видит поле как «свои/чужие»: внутренне свои = X.
-            return GradeMain.StateEncoder.Encode(board, y, x, CellState.X, orientation);
+            return GradeMain.StateEncoder.Encode(board, y, x, CellState.Own, orientation);
         }
 
         /// <summary>
@@ -198,7 +198,7 @@ namespace GomokuGame.AI.Plugins
                 throw new ArgumentNullException(nameof(field));
 
             var board = ToGameBoard(field);
-            return EvaluateStateless(board, y, x, CellState.X);
+            return EvaluateStateless(board, y, x, CellState.Own);
         }
 
         /// <summary>
@@ -262,17 +262,17 @@ namespace GomokuGame.AI.Plugins
 
                 // Метрики считаются с временно поставленным семплом —
                 // ровно как движок считал их для прежней истории обучения.
-                board[sr, sc] = CellState.X;
-                int lineLengthAfter = board.GetLineLengthAt(sr, sc, CellState.X);
-                double attackPotential = board.GetLinePotential(sr, sc, CellState.X, game.WinLength);
-                double opponentPotential = board.GetMaxPotential(CellState.O, game.WinLength);
+                board[sr, sc] = CellState.Own;
+                int lineLengthAfter = board.GetLineLengthAt(sr, sc, CellState.Own);
+                double attackPotential = board.GetLinePotential(sr, sc, CellState.Own, game.WinLength);
+                double opponentPotential = board.GetMaxPotential(CellState.Enemy, game.WinLength);
                 board[sr, sc] = CellState.Empty;
 
                 // Гарантированный x4: 4 ориентации той же позиции (семпл убран).
                 var allOrientationStates = new double[TrainingStateCount][];
                 for (int o = 0; o < TrainingStateCount; o++)
                     allOrientationStates[o] =
-                        GradeMain.StateEncoder.Encode(board, sr, sc, CellState.X, o);
+                        GradeMain.StateEncoder.Encode(board, sr, sc, CellState.Own, o);
 
                 history.Add(new MoveRecord(allOrientationStates[0], sr, sc, move.Player)
                 {
@@ -292,25 +292,20 @@ namespace GomokuGame.AI.Plugins
 
         /// <summary>
         /// Конвертер универсального поля во внутреннюю доску GradeMain.
-        /// Сеть обучена на квадратном окне, поэтому первая реализация
-        /// поддерживает квадратные поля в привычных GameBoard пределах.
+        /// Поддерживает произвольные размеры: GameBoard сам проверяет допустимые
+        /// размеры (5..30 по каждой оси) и winLength.
         /// </summary>
         private static GameBoard ToGameBoard(Playfield field)
         {
-            if (field.Width != field.Height)
-                throw new NotSupportedException(
-                    $"Плагин '{nameof(GradeMainNetworkPlugin)}' поддерживает только " +
-                    $"квадратные поля, получено {field.Width}×{field.Height}.");
-
-            // GameBoard сам проверит допустимые размеры (5..30) и winLength.
-            var board = new GameBoard(field.Width, field.WinLength);
+            // GameBoard сам проверяет допустимые размеры (5..30) и winLength.
+            var board = new GameBoard(field.Width, field.Height, field.WinLength);
 
             for (int y = 0; y < field.Height; y++)
                 for (int x = 0; x < field.Width; x++)
                     board[y, x] = field.CellAt(x, y) switch
                     {
-                        PlayfieldCell.Own => CellState.X,
-                        PlayfieldCell.Enemy => CellState.O,
+                        PlayfieldCell.Own => CellState.Own,
+                        PlayfieldCell.Enemy => CellState.Enemy,
                         _ => CellState.Empty
                     };
 

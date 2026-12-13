@@ -46,7 +46,7 @@ GomokuGame Trainer
 
 ОБЩИЕ АРГУМЕНТЫ ОБУЧЕНИЯ (train, все алгоритмы, кроме указанных исключений)
 ---------------------------------------------------------------------------
-    board:N             Размер доски (по умолчанию 9)
+    width:N / height:N  Размер доски по осям (по умолчанию 9x9; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
     mode:A|B|C|D|E      Режим обучения (по умолчанию C)
     chunk:N             Число партий в чанке между логами (по умолчанию 500)
@@ -100,13 +100,13 @@ GomokuGame Trainer
 Принимает все "общие аргументы обучения".
 
     Пример:
-        GomokuGame.Trainer.exe train algorithm:standard board:15 win:5 games:20000 mode:A save:network_a_2
+        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:20000 mode:A save:network_a_2
 
     Пример (режим E, без коррекции):
-        GomokuGame.Trainer.exe train algorithm:standard board:9 win:5 games:20000 mode:E correction:Off save:network_e
+        GomokuGame.Trainer.exe train algorithm:standard width:9 height:9 win:5 games:20000 mode:E correction:Off save:network_e
 
     Короткий тестовый прогон с логом в файл:
-        GomokuGame.Trainer.exe train algorithm:standard board:15 win:5 games:10 chunk:2 mode:A correction:Full save:network_a_test consolelog:c:\logs\network_a_test.txt
+        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:10 chunk:2 mode:A correction:Full save:network_a_test consolelog:c:\logs\network_a_test.txt
 
 
 КОМАНДА train algorithm:bot
@@ -116,7 +116,7 @@ GomokuGame Trainer
 mode, correction, chunk, save, demo, seed, topology).
 
     Пример:
-        GomokuGame.Trainer.exe train algorithm:bot board:9 win:5 games:20000 save:network_bot
+        GomokuGame.Trainer.exe train algorithm:bot width:9 height:9 win:5 games:20000 save:network_bot
 
 
 КОМАНДА train algorithm:league
@@ -140,7 +140,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
                         стороной).
 
     Пример:
-        GomokuGame.Trainer.exe train algorithm:league board:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league
+        GomokuGame.Trainer.exe train algorithm:league width:9 height:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league
 
 
 КОМАНДА train algorithm:genetic
@@ -148,7 +148,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 Эволюция популяции сетей: обучение -> турнир all-vs-all -> отбор лучших ->
 мутация потомков. Лучшая особь каждого цикла сохраняется в {save}.json.
 
-    board:N             Размер доски (по умолчанию 9)
+    width:N / height:N  Размер доски по осям (по умолчанию 9x9; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
     chunk:N             Число партий обучения на особь за цикл (по умолчанию 500)
     mode:A|B|C|D|E      Режим обучения (по умолчанию C)
@@ -179,20 +179,20 @@ snapshotEvery партий. Learner чередует игру за X и за O �
     (lr 0.01, epsilon 0.3 -> min 0.02, decay 0.995, correction Full).
 
     Пример (короткий прогон, 3 цикла):
-        GomokuGame.Trainer.exe train algorithm:genetic board:9 win:5 chunk:50 population:4 eliteCount:2 mutationSigma:0.05 gamesPerPair:20 cycles:3 save:test_sigma
+        GomokuGame.Trainer.exe train algorithm:genetic width:9 height:9 win:5 chunk:50 population:4 eliteCount:2 mutationSigma:0.05 gamesPerPair:20 cycles:3 save:test_sigma
 
     Пример (нестандартная топология):
-        GomokuGame.Trainer.exe train algorithm:genetic board:9 win:5 cycles:5 "topology:{324,64,1}[Grade](Оценка позиции)" save:network_genetic
+        GomokuGame.Trainer.exe train algorithm:genetic width:9 height:9 win:5 cycles:5 "topology:{324,64,1}[Grade](Оценка позиции)" save:network_genetic
 
     Пример (длинный прогон без ограничения циклов):
-        GomokuGame.Trainer.exe train algorithm:genetic board:9 win:5 population:8 eliteCount:4 mutationSigma:0.03 gamesPerPair:100 save:network_genetic
+        GomokuGame.Trainer.exe train algorithm:genetic width:9 height:9 win:5 population:8 eliteCount:4 mutationSigma:0.03 gamesPerPair:100 save:network_genetic
 
 
 КОМАНДА match
 -------------
 Матч между двумя сетями, партии распределяются по потокам (по числу ядер CPU).
 
-    board:N             Размер доски (по умолчанию 9)
+    width:N / height:N  Размер доски по осям (по умолчанию 9x9; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
     games:N             Число партий матча (по умолчанию 1000).
                         Должно быть больше нуля: games:0 — ошибка конфигурации
@@ -201,7 +201,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
     o:имя|random        Сеть за O (по умолчанию network)
 
     Пример:
-        GomokuGame.Trainer.exe match board:9 win:5 games:500 x:network_a o:network_b
+        GomokuGame.Trainer.exe match width:9 height:9 win:5 games:500 x:network_a o:network_b
 
     Выводится: счёт X/O/ничьи, win rate, число ходов (avg), время.
 
@@ -210,7 +210,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 ----------------
 Одна партия между двумя сетями с записью ходов (доска в лог после каждого хода).
 
-    board:N             Размер доски (по умолчанию 15, не 9!)
+    width:N / height:N  Размер доски по осям (по умолчанию 15x15 для матчей, не 9!; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
     x:имя|random        Сеть за X (по умолчанию network)
     o:имя|random        Сеть за O (по умолчанию network)
@@ -219,7 +219,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
     log:<путь>          Файл для записи лога; без ключа лог идёт в консоль
 
     Пример:
-        GomokuGame.Trainer.exe matchlog board:9 win:5 x:network_a o:network_b epsilon:0 log:match1.txt
+        GomokuGame.Trainer.exe matchlog width:9 height:9 win:5 x:network_a o:network_b epsilon:0 log:match1.txt
 
 
 ПОВЕДЕНИЕ ПРИ ЗАГРУЗКЕ СЕТЕЙ (x:random / o:random и train)
@@ -296,7 +296,8 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 СВОДНАЯ ТАБЛИЦА ДЕФОЛТОВ
 ------------------------
     Параметр        standard/bot  league  match   matchlog  genetic
-    board           9             9       9       15        9
+    width           9             9       9       15        9
+    height          9             9       9       15        9
     win             5             5       5       5         5
     games           10000 (0=∞)   10000   1000    —         —
     lr              0.001         0.001   —       —         (0.01 из AiPlayer)
@@ -322,22 +323,22 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 ПРИМЕРЫ
 -------
     Обучение на доске 15, режим A, 20 000 партий:
-        GomokuGame.Trainer.exe train algorithm:standard board:15 win:5 games:20000 mode:A save:network_a_2
+        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:20000 mode:A save:network_a_2
 
     Обучение в лиге:
-        GomokuGame.Trainer.exe train algorithm:league board:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league
+        GomokuGame.Trainer.exe train algorithm:league width:9 height:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league
 
     Обучение против бота:
-        GomokuGame.Trainer.exe train algorithm:bot board:9 win:5 games:20000 save:network_bot
+        GomokuGame.Trainer.exe train algorithm:bot width:9 height:9 win:5 games:20000 save:network_bot
 
     Матч двух сетей:
-        GomokuGame.Trainer.exe match board:9 win:5 games:500 x:network_a o:network_b
+        GomokuGame.Trainer.exe match width:9 height:9 win:5 games:500 x:network_a o:network_b
 
     Матч сети против случайного игрока:
-        GomokuGame.Trainer.exe match board:9 win:5 games:200 x:network_a o:random
+        GomokuGame.Trainer.exe match width:9 height:9 win:5 games:200 x:network_a o:random
 
     Одна партия с логом:
-        GomokuGame.Trainer.exe matchlog board:9 win:5 x:network_a o:network_b epsilon:0 log:match1.txt
+        GomokuGame.Trainer.exe matchlog width:9 height:9 win:5 x:network_a o:network_b epsilon:0 log:match1.txt
 
     Обучение с зеркалированием консоли в файл:
-        GomokuGame.Trainer.exe train algorithm:standard board:9 win:5 games:1000 save:test consolelog:test_log.txt
+        GomokuGame.Trainer.exe train algorithm:standard width:9 height:9 win:5 games:1000 save:test consolelog:test_log.txt

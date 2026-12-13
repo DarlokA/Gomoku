@@ -80,18 +80,19 @@ namespace GomokuGame.AI.Plugins
         public static Playfield From(GameBoard board, CellState me)
         {
             if (board == null) throw new ArgumentNullException(nameof(board));
-            if (me != CellState.X && me != CellState.O)
+            if (me != CellState.Own && me != CellState.Enemy)
                 throw new ArgumentException(
                     "Ходящий игрок должен быть X или O.", nameof(me));
 
-            int size = board.Size;
-            var cells = new PlayfieldCell[size * size];
+            int width = board.Width;
+            int height = board.Height;
+            var cells = new PlayfieldCell[width * height];
 
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
                 {
                     var state = board[y, x];
-                    cells[y * size + x] = state switch
+                    cells[y * width + x] = state switch
                     {
                         CellState.Empty => PlayfieldCell.Empty,
                         var s when s == me => PlayfieldCell.Own,
@@ -99,7 +100,7 @@ namespace GomokuGame.AI.Plugins
                     };
                 }
 
-            return new Playfield(size, size, board.WinLength, cells);
+            return new Playfield(width, height, board.WinLength, cells);
         }
 
         /// <summary>

@@ -21,7 +21,8 @@ namespace GomokuGame.Trainer
             return new MatchLogArguments
             {
                 Game = new GameSettings(
-                    GetArg(args, "board", 15),      // размер доски (по умолчанию 15x15 для матчей)
+                    GetArg(args, "width", GetArg(args, "board", 15)),  // ширина доски (по умолчанию 15x15 для матчей; board:N — алиас квадрата)
+                    GetArg(args, "height", GetArg(args, "board", 15)), // высота доски (по умолчанию 15x15 для матчей)
                     GetArg(args, "win", 5)),       // длина выигрышной линии (по умолчанию 5)
 
                 FileX = GetArgString(args, "x", "network"), // файл сети X (игрока крестика)

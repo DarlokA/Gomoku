@@ -31,8 +31,8 @@ namespace GomokuGame.ViewModels
 
         public string Display => State switch
         {
-            CellState.X => "X",
-            CellState.O => "O",
+            CellState.Own => "X",
+            CellState.Enemy => "O",
             _ => string.Empty
         };
 

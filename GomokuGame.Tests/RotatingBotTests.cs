@@ -14,7 +14,7 @@ namespace GomokuGame.Tests
             var bot = new RotatingBot(ai, orientation: 0);
 
             var board = new GameBoard(15, 5);
-            var move = bot.ChooseMove(board, CellState.X);
+            var move = bot.ChooseMove(board, CellState.Own);
 
             Assert.IsNotNull(move, "Бот должен найти ход на пустой доске");
         }
@@ -26,15 +26,15 @@ namespace GomokuGame.Tests
             var board = new GameBoard(15, 5);
 
             // Ставим несколько X, чтобы оценки различались
-            board[7, 7] = CellState.X;
-            board[7, 8] = CellState.X;
+            board[7, 7] = CellState.Own;
+            board[7, 8] = CellState.Own;
 
             var bot0 = new RotatingBot(ai, 0);
             var bot1 = new RotatingBot(ai, 1);
 
             // Оценка одного и того же хода должна различаться
-            double score0 = bot0.EvaluateMove(board, 6, 7, CellState.X);
-            double score1 = bot1.EvaluateMove(board, 6, 7, CellState.X);
+            double score0 = bot0.EvaluateMove(board, 6, 7, CellState.Own);
+            double score1 = bot1.EvaluateMove(board, 6, 7, CellState.Own);
 
             Assert.AreNotEqual(score0, score1, "Разные ориентации должны давать разные оценки");
         }
@@ -50,9 +50,9 @@ namespace GomokuGame.Tests
             int bufferBefore = ai.CriticalBuffer.BufferSize;
 
             // Бот делает несколько ходов
-            bot.ChooseMove(board, CellState.X);
-            board[7, 7] = CellState.X;
-            bot.ChooseMove(board, CellState.O);
+            bot.ChooseMove(board, CellState.Own);
+            board[7, 7] = CellState.Own;
+            bot.ChooseMove(board, CellState.Enemy);
 
             Assert.AreEqual(checksumBefore, ReferenceHash.WeightsChecksum(ai.Network),
                 "Бот не должен менять веса сети");

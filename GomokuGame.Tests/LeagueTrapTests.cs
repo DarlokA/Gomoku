@@ -26,7 +26,7 @@ namespace GomokuGame.Tests
             var ai = TrainingPlayerFactory.CreateWithPlugin(42);
 
             var stats = GameSession.TrainManyLeague(
-                ai, games: 6, BoardSize, WinLength,
+                ai, games: 6, BoardSize, BoardSize, WinLength,
                 warmupGames: 0, snapshotEvery: 1);
 
             Assert.AreEqual(6, stats.GamesPlayed,
@@ -41,7 +41,7 @@ namespace GomokuGame.Tests
             var ai = TrainingPlayerFactory.CreateWithPlugin(42);
 
             var stats = GameSession.TrainManyLeague(
-                ai, games: 4, BoardSize, WinLength,
+                ai, games: 4, BoardSize, BoardSize, WinLength,
                 warmupGames: 0, snapshotEvery: 0);
 
             Assert.AreEqual(4, stats.GamesPlayed,
@@ -57,7 +57,7 @@ namespace GomokuGame.Tests
             // warmup >= games: весь вызов — прогрев self-play, лиги нет,
             // но метод штатно завершается и партии засчитаны.
             var stats = GameSession.TrainManyLeague(
-                ai, games: 4, BoardSize, WinLength,
+                ai, games: 4, BoardSize, BoardSize, WinLength,
                 warmupGames: 10, snapshotEvery: 2);
 
             Assert.AreEqual(4, stats.GamesPlayed,
@@ -74,7 +74,7 @@ namespace GomokuGame.Tests
 
             // Классика: 2 партии прогрева + 6 против снимка = ровно games.
             var stats = GameSession.TrainManyLeague(
-                ai, games: 8, BoardSize, WinLength,
+                ai, games: 8, BoardSize, BoardSize, WinLength,
                 warmupGames: 2, snapshotEvery: 2);
 
             Assert.AreEqual(8, stats.GamesPlayed,

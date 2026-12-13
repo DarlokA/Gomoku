@@ -37,13 +37,22 @@
 
 		<!-- Размер поля -->
 		<StackPanel Grid.Row="0" Margin="0,0,0,12">
-			<TextBlock Text="Размер поля (5–30):" FontWeight="SemiBold"/>
+			<TextBlock Text="Ширина поля (5–30):" FontWeight="SemiBold"/>
 			<StackPanel Orientation="Horizontal" Margin="0,4,0,0">
 				<Slider Minimum="5" Maximum="30"
                         TickFrequency="1" IsSnapToTickEnabled="True"
                         Width="200"
-                        Value="{Binding BoardSize}"/>
-				<TextBlock Text="{Binding BoardSize}" Margin="10,0,0,0"
+                        Value="{Binding BoardWidth}"/>
+				<TextBlock Text="{Binding BoardWidth}" Margin="10,0,0,0"
+                           VerticalAlignment="Center" FontWeight="Bold"/>
+			</StackPanel>
+			<TextBlock Text="Высота поля (5–30):" FontWeight="SemiBold" Margin="0,8,0,0"/>
+			<StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+				<Slider Minimum="5" Maximum="30"
+                        TickFrequency="1" IsSnapToTickEnabled="True"
+                        Width="200"
+                        Value="{Binding BoardHeight}"/>
+				<TextBlock Text="{Binding BoardHeight}" Margin="10,0,0,0"
                            VerticalAlignment="Center" FontWeight="Bold"/>
 			</StackPanel>
 		</StackPanel>

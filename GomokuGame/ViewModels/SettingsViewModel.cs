@@ -7,7 +7,7 @@ namespace GomokuGame.ViewModels
 {
     public class SettingsViewModel : ViewModelBase
     {
-        private static int maxWinLength(int boardSize) => System.Math.Min(7, boardSize);
+        private static int maxWinLength(int minDimension) => System.Math.Min(7, minDimension);
 
         public bool EnableGameLog
         {
@@ -16,28 +16,44 @@ namespace GomokuGame.ViewModels
         }
         private bool _enableGameLog;
 
-        public int BoardSize
+        public int BoardWidth
         {
-            get => _boardSize;
+            get => _boardWidth;
             set
             {
-                if (SetProperty(ref _boardSize, value))
-                {
-                    if (WinLength > maxWinLength(value))
-                        WinLength = maxWinLength(value);
-                    OnPropertyChanged(nameof(MaxWinLength));
-                    OnPropertyChanged(nameof(CanSave));
-                }
+                if (SetProperty(ref _boardWidth, value))
+                    OnBoardDimensionChanged();
             }
         }
-        private int _boardSize;
+        private int _boardWidth;
+
+        public int BoardHeight
+        {
+            get => _boardHeight;
+            set
+            {
+                if (SetProperty(ref _boardHeight, value))
+                    OnBoardDimensionChanged();
+            }
+        }
+        private int _boardHeight;
+
+        private void OnBoardDimensionChanged()
+        {
+            int limit = maxWinLength(System.Math.Min(BoardWidth, BoardHeight));
+            if (WinLength > limit)
+                WinLength = limit;
+            OnPropertyChanged(nameof(MaxWinLength));
+            OnPropertyChanged(nameof(CanSave));
+        }
 
         public int WinLength
         {
             get => _winLength;
             set
             {
-                int clamped = System.Math.Clamp(value, 3, maxWinLength(BoardSize));
+                int clamped = System.Math.Clamp(
+                    value, 3, maxWinLength(System.Math.Min(BoardWidth, BoardHeight)));
                 if (SetProperty(ref _winLength, clamped))
                     OnPropertyChanged(nameof(CanSave));
             }
@@ -60,10 +76,13 @@ namespace GomokuGame.ViewModels
         }
         private ColorItem _oColor;
 
-        public int MaxWinLength => maxWinLength(BoardSize);
+        public int MaxWinLength =>
+            maxWinLength(System.Math.Min(BoardWidth, BoardHeight));
 
-        public bool CanSave => BoardSize >= 5 && BoardSize <= 30
-                    && WinLength >= 3 && WinLength <= MaxWinLength;
+        public bool CanSave =>
+            BoardWidth >= 5 && BoardWidth <= 30
+            && BoardHeight >= 5 && BoardHeight <= 30
+            && WinLength >= 3 && WinLength <= MaxWinLength;
 
         public ICommand SaveCommand { get; }
         public ICommand CancelCommand { get; }
@@ -141,7 +160,8 @@ namespace GomokuGame.ViewModels
         public SettingsViewModel(GameSettings source)
         {
             _enableGameLog = source.EnableGameLog;
-            _boardSize = source.BoardSize;
+            _boardWidth = source.BoardWidth;
+            _boardHeight = source.BoardHeight;
             _winLength = System.Math.Clamp(source.WinLength, 3, 9);
             _xColor = ColorPalette.FindByHex(source.XColor);
             _oColor = ColorPalette.FindByHex(source.OColor);
@@ -169,7 +189,8 @@ namespace GomokuGame.ViewModels
         public void ApplyTo(GameSettings target)
         {
             target.EnableGameLog = EnableGameLog;
-            target.BoardSize = BoardSize;
+            target.BoardWidth = BoardWidth;
+            target.BoardHeight = BoardHeight;
             target.WinLength = WinLength;
             target.XColor = XColor.Hex;
             target.OColor = OColor.Hex;

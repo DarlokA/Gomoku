@@ -32,7 +32,7 @@ namespace GomokuGame.ViewModels
 
         public ObservableCollection<CellViewModel> Cells { get; } = new();
 
-        private CellState _currentPlayer = CellState.X;
+        private CellState _currentPlayer = CellState.Own;
         public CellState CurrentPlayer
         {
             get => _currentPlayer;
@@ -46,7 +46,7 @@ namespace GomokuGame.ViewModels
             }
         }
 
-        public string CurrentPlayerDisplay => CurrentPlayer == CellState.X ? "X" : "O";
+        public string CurrentPlayerDisplay => CurrentPlayer == CellState.Own ? "X" : "O";
 
         private string _statusText = "Ход игрока X";
         public string StatusText
@@ -63,13 +63,14 @@ namespace GomokuGame.ViewModels
         }
 
         // Свойства для биндинга в XAML
-        public int BoardSize => _settings.BoardSize;
+        public int BoardWidth => _settings.BoardWidth;
+        public int BoardHeight => _settings.BoardHeight;
         public string XColor => _settings.XColor;
         public string OColor => _settings.OColor;
 
         
         private bool IsCurrentPlayerComputer() =>
-                        CurrentPlayer == CellState.X ? _settings.XIsComputer : _settings.OIsComputer;
+                        CurrentPlayer == CellState.Own ? _settings.XIsComputer : _settings.OIsComputer;
 
         private bool _isComputerThinking;
         public bool IsComputerThinking
@@ -91,12 +92,12 @@ namespace GomokuGame.ViewModels
 
             RebuildAi();   // ← вместо старого LoadOrCreate
 
-            _board = new GameBoard(_settings.BoardSize, _settings.WinLength);
+            _board = new GameBoard(_settings.BoardWidth, _settings.BoardHeight, _settings.WinLength);
 
             // Первая партия после запуска тоже должна иметь запись
             // (NewGame в конструкторе не вызывается).
             _transcript = new GameTranscript(
-                _settings.BoardSize, _settings.BoardSize, _settings.WinLength);
+                _settings.BoardWidth, _settings.BoardHeight, _settings.WinLength);
 
             CellClickCommand = new RelayCommand<CellViewModel>(
                 OnCellClick, c => c != null && c.IsEmpty && !IsGameOver);
@@ -143,7 +144,8 @@ namespace GomokuGame.ViewModels
 
         private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(GameSettings.BoardSize)
+            if (e.PropertyName == nameof(GameSettings.BoardWidth)
+                || e.PropertyName == nameof(GameSettings.BoardHeight)
                 || e.PropertyName == nameof(GameSettings.WinLength)
                 || e.PropertyName == nameof(GameSettings.SelectedNetwork)
                 || e.PropertyName == nameof(GameSettings.XIsComputer)
@@ -163,11 +165,12 @@ namespace GomokuGame.ViewModels
         private void InitializeBoard()
         {
             Cells.Clear();
-            for (int r = 0; r < _settings.BoardSize; r++)
-                for (int c = 0; c < _settings.BoardSize; c++)
+            for (int r = 0; r < _settings.BoardHeight; r++)
+                for (int c = 0; c < _settings.BoardWidth; c++)
                     Cells.Add(new CellViewModel(r, c));
 
-            OnPropertyChanged(nameof(BoardSize));
+            OnPropertyChanged(nameof(BoardWidth));
+            OnPropertyChanged(nameof(BoardHeight));
         }
 
         private void OnCellClick(CellViewModel? cell)
@@ -241,7 +244,7 @@ namespace GomokuGame.ViewModels
                 return;
             }
 
-            CurrentPlayer = CurrentPlayer == CellState.X ? CellState.O : CellState.X;
+            CurrentPlayer = CurrentPlayer == CellState.Own ? CellState.Enemy : CellState.Own;
             StatusText = StatusStrings.Turn(CurrentPlayer);
             ScheduleComputerMoveIfNeeded();
         }
@@ -427,17 +430,17 @@ namespace GomokuGame.ViewModels
         private void NewGame()
         {
             _ai?.ResetForNewGame();
-            _board = new GameBoard(_settings.BoardSize, _settings.WinLength);
+            _board = new GameBoard(_settings.BoardWidth, _settings.BoardHeight, _settings.WinLength);
             InitializeBoard();
 
             // Новая партия — новая нейтральная запись (для обучения плагина).
             _transcript = new GameTranscript(
-                _settings.BoardSize, _settings.BoardSize, _settings.WinLength);
+                _settings.BoardWidth, _settings.BoardHeight, _settings.WinLength);
             _pendingAiTranscript = null;
 
             IsGameOver = false;
-            CurrentPlayer = CellState.X;
-            StatusText = StatusStrings.Turn(CellState.X);
+            CurrentPlayer = CellState.Own;
+            StatusText = StatusStrings.Turn(CellState.Own);
 
             // Логгер
             string logDir = Path.Combine(
@@ -459,7 +462,7 @@ namespace GomokuGame.ViewModels
 
                 _logger = new GameLogger(logPath);
                 _logger.LogHeader(
-                    _settings.BoardSize, _settings.WinLength,
+                    _settings.BoardWidth, _settings.BoardHeight, _settings.WinLength,
                     _settings.XIsComputer ? _settings.SelectedNetwork : "Human",
                     _settings.OIsComputer ? _settings.SelectedNetwork : "Human");
             }

@@ -1,16 +1,18 @@
 ﻿namespace GomokuGame.Trainer
 {
     /// <summary>
-    /// Размер поля и условие победы.
+    /// Размер поля (Width — столбцы, Height — строки) и условие победы.
     /// </summary>
     internal readonly struct GameSettings
     {
-        public int BoardSize { get; }
+        public int BoardWidth { get; }
+        public int BoardHeight { get; }
         public int WinLength { get; }
 
-        public GameSettings(int boardSize, int winLength)
+        public GameSettings(int boardWidth, int boardHeight, int winLength)
         {
-            BoardSize = boardSize;
+            BoardWidth = boardWidth;
+            BoardHeight = boardHeight;
             WinLength = winLength;
         }
     }

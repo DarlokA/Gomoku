@@ -21,10 +21,10 @@ namespace GomokuGame.AI
             _sb.AppendLine($"=== Game started: {DateTime.Now:yyyy-MM-dd HH:mm:ss} ===");
         }
 
-        public void LogHeader(int boardSize, int winLength,
+        public void LogHeader(int boardWidth, int boardHeight, int winLength,
                               string xPlayer, string oPlayer)
         {
-            _sb.AppendLine($"Board: {boardSize}x{boardSize}, Win: {winLength}");
+            _sb.AppendLine($"Board: {boardWidth}x{boardHeight}, Win: {winLength}");
             _sb.AppendLine($"X: {xPlayer}");
             _sb.AppendLine($"O: {oPlayer}");
             _sb.AppendLine();
@@ -34,19 +34,24 @@ namespace GomokuGame.AI
         {
             _moveNumber++;
 
-            var opponent = player == CellState.X ? CellState.O : CellState.X;
+            var opponent = player == CellState.Own ? CellState.Enemy : CellState.Own;
             int lineLen = board.GetLineLengthAt(row, col, player);
             double myPotential = board.GetLinePotential(row, col, player, board.WinLength);
             double oppPotential = board.GetMaxPotential(opponent, board.WinLength);
 
-            _sb.AppendLine($"Move {_moveNumber}: {player} -> ({row}, {col})   [line={lineLen}, myPotential={myPotential:F2}, oppPotential={oppPotential:F2}]");
+            _sb.AppendLine($"Move {_moveNumber}: {(player == CellState.Own ? "X" : "O")} -> ({row}, {col})   [line={lineLen}, myPotential={myPotential:F2}, oppPotential={oppPotential:F2}]");
             _sb.AppendLine(board.ToAsciiString());
             _sb.AppendLine();
         }
 
         public void LogResult(CellState winner, int moves)
         {
-            string w = winner == CellState.Empty ? "Draw" : winner.ToString();
+            string w = winner switch
+            {
+                CellState.Own => "X",
+                CellState.Enemy => "O",
+                _ => "Draw"
+            };
             _sb.AppendLine($"=== Result: {w} wins, moves: {moves} ===");
         }
 

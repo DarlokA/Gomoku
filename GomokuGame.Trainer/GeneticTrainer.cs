@@ -18,7 +18,8 @@ namespace GomokuGame.Trainer
         private readonly int _eliteCount;
         private readonly double _mutationSigma;
         private readonly int _gamesPerPair;
-        private readonly int _boardSize;
+        private readonly int _boardWidth;
+        private readonly int _boardHeight;
         private readonly int _winLength;
         private readonly int _chunkGames;
         private readonly string _saveName;
@@ -39,7 +40,7 @@ namespace GomokuGame.Trainer
                 int eliteCount,
                 double mutationSigma,
                 int gamesPerPair,
-                int boardSize,
+                int boardWidth, int boardHeight,
                 int winLength,
                 int chunkGames,
                 AiPlayer.LearningMode trainingMode,
@@ -51,7 +52,8 @@ namespace GomokuGame.Trainer
             _eliteCount = eliteCount;
             _mutationSigma = mutationSigma;
             _gamesPerPair = gamesPerPair;
-            _boardSize = boardSize;
+            _boardWidth = boardWidth;
+            _boardHeight = boardHeight;
             _winLength = winLength;
             _chunkGames = chunkGames;
             _trainingMode = trainingMode;
@@ -132,7 +134,7 @@ namespace GomokuGame.Trainer
 
             var best = _individuals.OrderByDescending(p => p.Score).First();
 
-            var patternValues = PatternProbe.EvaluateAll(best.Ai, _boardSize, _winLength);
+            var patternValues = PatternProbe.EvaluateAll(best.Ai, _boardWidth, _boardHeight, _winLength);
             int gamesFrom = _cycleCounter * _chunkGames;
             int gamesTo = (_cycleCounter + 1) * _chunkGames;
             PatternProbe.LogToConsole(gamesFrom, gamesTo, patternValues);
@@ -171,7 +173,7 @@ namespace GomokuGame.Trainer
                 new ParallelOptions { MaxDegreeOfParallelism = _population },
                 individual =>
                 {
-                    var stats = GameSession.TrainMany(individual.Ai, _chunkGames, _boardSize, _winLength, progressEvery: _chunkGames);
+                    var stats = GameSession.TrainMany(individual.Ai, _chunkGames, _boardWidth, _boardHeight, _winLength, progressEvery: _chunkGames);
                     individual.LastLoss = stats.LastAverageLoss;
                     individual.Epsilon = stats.Epsilon;
                     individual.CriticalBufferSize = stats.CriticalBufferSize;
@@ -209,7 +211,7 @@ namespace GomokuGame.Trainer
                     var aiO = _individuals[task.OIndex].Ai;
 
                     var stats = GameSession.PlayMatchSeriesParallel(
-                        aiX, aiO, _gamesPerPair, _boardSize, _winLength, threadCount: 1);
+                        aiX, aiO, _gamesPerPair, _boardWidth, _boardHeight, _winLength, threadCount: 1);
                     // threadCount: 1 — партии этой пары не плодят собственные потоки,
                     // параллелизм уже обеспечен верхним Parallel.ForEach по задачам
 

@@ -22,10 +22,10 @@ namespace GomokuGame.Tests
         // (0,2)-(1,1)-(2,0) и побеждает ровно на 11-м ходу.
         private static readonly (CellState P, int X, int Y)[] ExpectedGame =
         {
-            (CellState.X, 0, 0), (CellState.O, 1, 0), (CellState.X, 2, 0),
-            (CellState.O, 3, 0), (CellState.X, 4, 0), (CellState.O, 0, 1),
-            (CellState.X, 1, 1), (CellState.O, 2, 1), (CellState.X, 3, 1),
-            (CellState.O, 4, 1), (CellState.X, 0, 2),
+            (CellState.Own, 0, 0), (CellState.Enemy, 1, 0), (CellState.Own, 2, 0),
+            (CellState.Enemy, 3, 0), (CellState.Own, 4, 0), (CellState.Enemy, 0, 1),
+            (CellState.Own, 1, 1), (CellState.Enemy, 2, 1), (CellState.Own, 3, 1),
+            (CellState.Enemy, 4, 1), (CellState.Own, 0, 2),
         };
 
         [TestMethod]
@@ -37,11 +37,11 @@ namespace GomokuGame.Tests
             var result = GameSession.PlayOneGame(
                 new GamePluginParticipant(pluginX),
                 new GamePluginParticipant(pluginO),
-                boardSize: 5,
+                boardWidth: 5, boardHeight: 5,
                 winLength: 3);
 
             // ── исход партии считает игра ──
-            Assert.AreEqual(CellState.X, result.Winner);
+            Assert.AreEqual(CellState.Own, result.Winner);
             Assert.AreEqual(ExpectedGame.Length, result.Moves);
             Assert.AreEqual(0.0, result.AverageLoss,
                 "у табличного плагина нет сетевого loss");
@@ -49,7 +49,7 @@ namespace GomokuGame.Tests
             // ── транскрипт: фактические ходы, НИ ОДНОГО Sample ──
             var transcript = result.Transcript;
             Assert.IsNotNull(transcript, "Движок обязан приложить запись партии");
-            Assert.AreEqual(CellState.X, transcript.Winner);
+            Assert.AreEqual(CellState.Own, transcript.Winner);
             Assert.AreEqual(ExpectedGame.Length, transcript.Moves.Count);
             Assert.IsTrue(transcript.Moves.All(m => m.Sample == null),
                 "путь участника без GradeMain не готовит обучающие семплы");
@@ -69,7 +69,7 @@ namespace GomokuGame.Tests
             {
                 Assert.AreEqual(1, plugin.GamesLearned,
                     "транскрипт без Sample всё равно передан плагину");
-                Assert.AreEqual(CellState.X, plugin.LastWinner);
+                Assert.AreEqual(CellState.Own, plugin.LastWinner);
                 Assert.AreEqual(ExpectedGame.Length, plugin.RecordedMoves.Count);
 
                 for (int i = 0; i < ExpectedGame.Length; i++)
@@ -96,7 +96,7 @@ namespace GomokuGame.Tests
 
             // Победная клетка (2,0) — в таблице, финальная доска движка согласована.
             Assert.AreEqual(1, pluginX.VisitCount(0, 2));
-            Assert.AreEqual(CellState.X, result.FinalBoard![2, 0]);
+            Assert.AreEqual(CellState.Own, result.FinalBoard![2, 0]);
         }
 
         [TestMethod]
@@ -115,9 +115,9 @@ namespace GomokuGame.Tests
                                      false, true, false, false, false });
 
             var result = GameSession.PlayOneGame(
-                participant, participant, boardSize: 5, winLength: 3);
+                participant, participant, boardWidth: 5, boardHeight: 5, winLength: 3);
 
-            Assert.AreEqual(CellState.X, result.Winner);
+            Assert.AreEqual(CellState.Own, result.Winner);
             Assert.AreEqual(11, result.Moves);
 
             var transcript = result.Transcript!;
@@ -139,7 +139,7 @@ namespace GomokuGame.Tests
             Assert.AreEqual(1, participant.LearnCalls);
             Assert.IsNotNull(participant.LastTranscript);
             Assert.AreEqual(11, participant.LastTranscript!.Moves.Count);
-            Assert.AreEqual(CellState.X, participant.LastTranscript.Winner);
+            Assert.AreEqual(CellState.Own, participant.LastTranscript.Winner);
         }
 
         /// <summary>

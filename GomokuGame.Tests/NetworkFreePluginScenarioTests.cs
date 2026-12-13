@@ -27,7 +27,7 @@ namespace GomokuGame.Tests
         public void Plugin_Chooses_First_Free_Cell_Without_Network()
         {
             var plugin = new FirstFreeCellPlugin();
-            var field = Playfield.From(new GameBoard(9, 5), CellState.X);
+            var field = Playfield.From(new GameBoard(9, 5), CellState.Own);
 
             var move = plugin.ChooseMove(field);
 
@@ -44,10 +44,10 @@ namespace GomokuGame.Tests
         public void Plugin_Skips_Occupied_First_Cell_Without_Network()
         {
             var board = new GameBoard(9, 5);
-            board[0, 0] = CellState.X; // строка 0, столбец 0 занята
+            board[0, 0] = CellState.Own; // строка 0, столбец 0 занята
 
             var plugin = new FirstFreeCellPlugin();
-            var move = plugin.ChooseMove(Playfield.From(board, CellState.O));
+            var move = plugin.ChooseMove(Playfield.From(board, CellState.Enemy));
 
             Assert.IsNotNull(move);
             Assert.AreEqual(1, move.Value.X, "Обход построчно: после (X=0,Y=0) идёт (X=1,Y=0)");

@@ -21,7 +21,7 @@ namespace GomokuGame.Trainer
             return GameSession.TrainMany(
                 ai,
                 options.Games,
-                options.Game.BoardSize,
+                options.Game.BoardWidth, options.Game.BoardHeight,
                 options.Game.WinLength,
                 progressEvery: options.Games);
         }
@@ -40,7 +40,7 @@ namespace GomokuGame.Trainer
             return GameSession.TrainManyLeague(
                 ai,
                 options.Games,
-                options.Game.BoardSize,
+                options.Game.BoardWidth, options.Game.BoardHeight,
                 options.Game.WinLength,
                 options.League.WarmupGames,
                 options.League.SnapshotEvery,
@@ -61,7 +61,7 @@ namespace GomokuGame.Trainer
             return GameSession.TrainManyAgainstBot(
                 ai,
                 options.Games,
-                options.Game.BoardSize,
+                options.Game.BoardWidth, options.Game.BoardHeight,
                 options.Game.WinLength,
                 chunkSize: options.Games);
         }

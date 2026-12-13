@@ -45,9 +45,9 @@ namespace GomokuGame.Tests
         private static readonly (CellState Winner, int Moves, double Loss, string Checksum,
             int BufferSize, double Epsilon, int Episodes)[] Expected =
         {
-            (CellState.X, 81, 0.022741031890574186, "756a86ded86c58c6", 36, 0.2985, 1),
-            (CellState.X, 39, 0.10599635091661924, "66dfe9735df6548e", 26, 0.2970075, 2),
-            (CellState.O, 50, 0.038368707655155626, "40b1bd120096f835", 33, 0.29552246249999997, 3),
+            (CellState.Own, 81, 0.022741031890574186, "756a86ded86c58c6", 36, 0.2985, 1),
+            (CellState.Own, 39, 0.10599635091661924, "66dfe9735df6548e", 26, 0.2970075, 2),
+            (CellState.Enemy, 50, 0.038368707655155626, "40b1bd120096f835", 33, 0.29552246249999997, 3),
         };
 
         /// <summary>
@@ -115,7 +115,7 @@ namespace GomokuGame.Tests
 
             for (int game = 0; game < Expected.Length; game++)
             {
-                var result = GameSession.PlayOneGame(ai, BoardSize, WinLength);
+                var result = GameSession.PlayOneGame(ai, BoardSize, BoardSize, WinLength);
                 AssertGame(game, result, ai);
             }
         }
@@ -137,7 +137,7 @@ namespace GomokuGame.Tests
 
             for (int game = 0; game < Expected.Length; game++)
             {
-                var result = GameSession.PlayOneGame(reference, BoardSize, WinLength);
+                var result = GameSession.PlayOneGame(reference, BoardSize, BoardSize, WinLength);
                 transcripts.Add(result.Transcript);
             }
 
@@ -178,7 +178,7 @@ namespace GomokuGame.Tests
             ai.MovePlugin = new GradeMainNetworkPlugin(
                 ai.Network, criticalBuffer: ai.CriticalBuffer);
 
-            var result = GameSession.PlayOneGame(ai, BoardSize, WinLength);
+            var result = GameSession.PlayOneGame(ai, BoardSize, BoardSize, WinLength);
 
             Assert.IsTrue(result.Transcript.Moves.Count > 0,
                 "Запись партии заполнена");
@@ -197,11 +197,11 @@ namespace GomokuGame.Tests
 
             for (int game = 0; game < Expected.Length; game++)
             {
-                var result = GameSession.PlayOneGame(ai, BoardSize, WinLength);
+                var result = GameSession.PlayOneGame(ai, BoardSize, BoardSize, WinLength);
 
                 var actual = new List<string>();
                 foreach (var move in result.Transcript.Moves)
-                    actual.Add($"{move.Player}:{move.Y},{move.X}"); // эталон — «строка,столбец»
+                    actual.Add($"{(move.Player == CellState.Own ? "X" : "O")}:{move.Y},{move.X}"); // эталон — строка, поэтому X/O
 
                 CollectionAssert.AreEqual(
                     ExpectedPlayed[game].Split(' '), actual,

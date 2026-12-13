@@ -98,8 +98,8 @@
                   VerticalAlignment="Center">
 			<ItemsControl.ItemsPanel>
 				<ItemsPanelTemplate>
-					<UniformGrid Columns="{Binding DataContext.BoardSize, RelativeSource={RelativeSource AncestorType=Window}}"
-                                 Rows="{Binding DataContext.BoardSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
+					                                      <UniformGrid Columns="{Binding DataContext.BoardWidth, RelativeSource={RelativeSource AncestorType=Window}}"
+                                 Rows="{Binding DataContext.BoardHeight, RelativeSource={RelativeSource AncestorType=Window}}"/>
 				</ItemsPanelTemplate>
 			</ItemsControl.ItemsPanel>
 

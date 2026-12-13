@@ -32,8 +32,8 @@ namespace GomokuGame.Tests
             (int r, int c)[] os)
         {
             var board = new GameBoard(9, 5);
-            foreach (var (r, c) in xs) board[r, c] = CellState.X;
-            foreach (var (r, c) in os) board[r, c] = CellState.O;
+            foreach (var (r, c) in xs) board[r, c] = CellState.Own;
+            foreach (var (r, c) in os) board[r, c] = CellState.Enemy;
             return board;
         }
 
@@ -43,7 +43,7 @@ namespace GomokuGame.Tests
             var ai = CreateRefPlayer();
             var board = CreateBoard(new (int, int)[0], new (int, int)[0]);
 
-            var move = ai.ChooseMove(board, CellState.X);
+            var move = ai.ChooseMove(board, CellState.Own);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(3, move.Value.Row);
@@ -67,7 +67,7 @@ namespace GomokuGame.Tests
                 new[] { (4, 4), (4, 5), (4, 6) },   // открытая тройка X
                 new[] { (3, 4), (3, 5) });          // двойка O
 
-            var move = ai.ChooseMove(board, CellState.X);
+            var move = ai.ChooseMove(board, CellState.Own);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(2, move.Value.Row);
@@ -92,7 +92,7 @@ namespace GomokuGame.Tests
                 new[] { (4, 2), (4, 3), (4, 4), (4, 5) },   // четвёрка X, есть победные клетки
                 new[] { (2, 2), (6, 6), (5, 3) });
 
-            var move = ai.ChooseMove(board, CellState.X);
+            var move = ai.ChooseMove(board, CellState.Own);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(3, move.Value.Row);
@@ -116,7 +116,7 @@ namespace GomokuGame.Tests
                 new[] { (4, 4), (4, 5), (4, 6) },
                 new[] { (3, 4), (3, 5) });
 
-            var move = ai.ChooseMove(board, CellState.O);
+            var move = ai.ChooseMove(board, CellState.Enemy);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(3, move.Value.Row);
@@ -141,7 +141,7 @@ namespace GomokuGame.Tests
                 new[] { (4, 4), (4, 5), (4, 6) },
                 new[] { (3, 4), (3, 5) });
 
-            var move = ai.ChooseMove(board, CellState.X);
+            var move = ai.ChooseMove(board, CellState.Own);
 
             Assert.IsNotNull(move);
             Assert.AreEqual(6, move.Value.Row);
@@ -191,31 +191,31 @@ namespace GomokuGame.Tests
             var x = CreateRefPlayer();
             var o = CreateRefPlayer();
             var board = new GameBoard(9, 5);
-            var current = CellState.X;
+            var current = CellState.Own;
 
             var sequence = new List<string>();
             result = "draw (full)";
 
             while (true)
             {
-                var ai = current == CellState.X ? x : o;
+                var ai = current == CellState.Own ? x : o;
                 var move = ai.ChooseMove(board, current);
                 if (move == null) break;
 
                 var (row, col) = move.Value;
                 board[row, col] = current;
-                sequence.Add($"{current}:{row},{col}");
+                sequence.Add($"{(current == CellState.Own ? "X" : "O")}:{row},{col}");
 
                 var winLine = board.GetWinningLine(row, col, current);
                 if (winLine != null)
                 {
-                    result = $"winner {current}";
+                    result = $"winner {(current == CellState.Own ? "X" : "O")}";
                     break;
                 }
 
                 if (board.IsFull()) break;
 
-                current = current == CellState.X ? CellState.O : CellState.X;
+                current = current == CellState.Own ? CellState.Enemy : CellState.Own;
             }
 
             return sequence;

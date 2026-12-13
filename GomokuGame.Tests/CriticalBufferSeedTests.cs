@@ -43,8 +43,8 @@ namespace GomokuGame.Tests
 
             for (int game = 0; game < 4; game++)
             {
-                var r1 = GameSession.PlayOneGame(first, 9, 5);
-                var r2 = GameSession.PlayOneGame(second, 9, 5);
+                var r1 = GameSession.PlayOneGame(first, 9, 9, 5);
+                var r2 = GameSession.PlayOneGame(second, 9, 9, 5);
 
                 Assert.AreEqual(r1.Winner, r2.Winner);
                 Assert.AreEqual(r1.Moves, r2.Moves);
@@ -147,8 +147,8 @@ namespace GomokuGame.Tests
 
             for (int game = 0; game < 3; game++)
             {
-                GameSession.PlayOneGame(first, 9, 5);
-                GameSession.PlayOneGame(second, 9, 5);
+                GameSession.PlayOneGame(first, 9, 9, 5);
+                GameSession.PlayOneGame(second, 9, 9, 5);
             }
 
             AssertSameWeights(first, second);

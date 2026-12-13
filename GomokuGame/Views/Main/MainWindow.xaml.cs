@@ -70,7 +70,7 @@ namespace GomokuGame
         {
             if (_vm == null) return;
 
-            Cursor = _vm.CurrentPlayer == CellState.X ? _cursorX : _cursorO;
+            Cursor = _vm.CurrentPlayer == CellState.Own ? _cursorX : _cursorO;
         }
 
         protected override void OnClosed(EventArgs e)

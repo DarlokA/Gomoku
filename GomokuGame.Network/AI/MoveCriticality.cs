@@ -24,8 +24,8 @@ namespace GomokuGame.AI
         /// </summary>
         public static bool CouldWinNow(GameBoard board, CellState me, int winLength)
         {
-            for (int r = 0; r < board.Size; r++)
-                for (int c = 0; c < board.Size; c++)
+            for (int r = 0; r < board.Height; r++)
+                for (int c = 0; c < board.Width; c++)
                     if (board[r, c] == CellState.Empty && IsWinningMove(board, r, c, me, winLength))
                         return true;
             return false;
@@ -60,7 +60,7 @@ namespace GomokuGame.AI
                 for (int dc = -half; dc <= half; dc++)
                 {
                     int r = centerRow + dr, c = centerCol + dc;
-                    if (r < 0 || r >= board.Size || c < 0 || c >= board.Size) continue;
+                    if (r < 0 || r >= board.Height || c < 0 || c >= board.Width) continue;
                     if (board[r, c] != opponent) continue;
 
                     var line = BestOpponentLineAt(board, r, c, opponent);
@@ -104,7 +104,7 @@ namespace GomokuGame.AI
         {
             if (board[row, col] != CellState.Empty) return 0.0;
 
-            var opponent = me == CellState.X ? CellState.O : CellState.X;
+            var opponent = me == CellState.Own ? CellState.Enemy : CellState.Own;
 
             // 1. Это и есть клетка последнего камня — максимальная критичность.
             if (IsWinningMove(board, row, col, me, winLength))

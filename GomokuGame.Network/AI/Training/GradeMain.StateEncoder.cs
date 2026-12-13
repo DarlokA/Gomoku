@@ -106,7 +106,7 @@ namespace GomokuGame.AI.Training
                     int r = centerRow + rdr;
                     int c = centerCol + rdc;
 
-                    if (r < 0 || r >= board.Size || c < 0 || c >= board.Size)
+                    if (r < 0 || r >= board.Height || c < 0 || c >= board.Width)
                     {
                         result[3 * channelStride + i] = 1.0;   // канал стены (новый, был не отделён от "пусто")
                         continue;
