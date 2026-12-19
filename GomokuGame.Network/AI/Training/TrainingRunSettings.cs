@@ -8,6 +8,13 @@ namespace GomokuGame.AI.Training
     /// </summary>
     public sealed class TrainingRunSettings
     {
+        /// <summary>
+        /// Цель обучения, заданная плагином-режимом. Если задана — имеет
+        /// приоритет над <see cref="Mode"/>: режим плагина фиксирован и
+        /// не переключается настройками игрока/JSON.
+        /// </summary>
+        public ITrainingTarget? Target { get; set; }
+
         public AiPlayer.LearningMode Mode { get; set; } = AiPlayer.LearningMode.DiscountedWithShaping;
 
         public AiPlayer.CorrectionMode Correction { get; set; } = AiPlayer.CorrectionMode.Full;

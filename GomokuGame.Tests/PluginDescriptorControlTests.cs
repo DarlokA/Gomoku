@@ -56,22 +56,45 @@ namespace GomokuGame.Tests
         [STATestMethod]
         public void NetworkPlugin_SupportsTraining_And_Has_Both_SettingsControls()
         {
-            var net = LoadDescriptors().Single(d => d.Name == "GradeMainNetwork");
+            var descriptors = LoadDescriptors();
 
-            Assert.IsTrue(net.SupportsTraining);
-            Assert.IsFalse(string.IsNullOrWhiteSpace(net.TrainingSettingsPath));
+            foreach (string name in new[]
+                     {
+                         "LineLengthOnly",
+                         "DiscountedOutcome",
+                         "DiscountedWithShaping",
+                         "AttackDefenseShaping",
+                         "LocalTactical"
+                     })
+            {
+                var net = descriptors.Single(d => d.Name == name);
 
-            var gameControl = net.CreateGameSettingsControl();
-            Assert.IsNotNull(gameControl, "У сетевого плагина есть контрол игровых настроек");
-            Assert.IsFalse(string.IsNullOrWhiteSpace(gameControl!.SettingsPath));
+                Assert.IsTrue(net.SupportsTraining, $"{name}: поддерживает обучение");
+                Assert.IsTrue(net.HasNetworks, $"{name}: работает с сетями");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(net.TrainingSettingsPath),
+                    $"{name}: путь JSON-настроек обучения задан");
 
-            var trainingControl = net.CreateTrainingSettingsControl();
-            Assert.IsNotNull(trainingControl, "У сетевого плагина есть контрол настроек обучения");
-            Assert.AreEqual(net.TrainingSettingsPath, trainingControl!.SettingsPath);
+                var gameControl = net.CreateGameSettingsControl();
+                Assert.IsNotNull(gameControl, $"{name}: контрол игровых настроек есть");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(gameControl!.SettingsPath),
+                    $"{name}: путь settings.json задан");
 
-            // Дефолтные настройки контрола валидны.
-            Assert.AreEqual(0, trainingControl.Validate().Count,
-                string.Join(" | ", trainingControl.Validate()));
+                var trainingControl = net.CreateTrainingSettingsControl();
+                Assert.IsNotNull(trainingControl, $"{name}: контрол настроек обучения есть");
+                Assert.AreEqual(net.TrainingSettingsPath, trainingControl!.SettingsPath,
+                    $"{name}: training.json совпадает с TrainingSettingsPath");
+
+                // Дефолтные настройки контрола валидны для любого алгоритма:
+                // контрол показывает/проверяет только секцию выбранного алгоритма.
+                Assert.AreEqual(0, trainingControl.Validate().Count,
+                    $"{name}: " + string.Join(" | ", trainingControl.Validate()));
+                foreach (string algorithm in new[] { "standard", "bot", "league", "genetic" })
+                {
+                    trainingControl.ApplyAlgorithm(algorithm);
+                    Assert.AreEqual(0, trainingControl.Validate().Count,
+                        $"{name}/{algorithm}: " + string.Join(" | ", trainingControl.Validate()));
+                }
+            }
         }
 
         [STATestMethod]

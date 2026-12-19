@@ -17,19 +17,35 @@ namespace GomokuGame.Services
     /// может быть загружено два — за X и за O — это два экземпляра, выбранных
     /// из одного и того же списка).
     ///
-    /// Зависимости плагинов (например, <c>GomokuGame.Network.dll</c>)
-    /// разрешаются из папки приложения через <c>AssemblyResolve</c>: плагин
-    /// ссылается на контракт, который уже загружен вместе с приложением.
+    /// Зависимости плагинов (например, <c>GomokuGame.Network.dll</c> и
+    /// <c>GomokuGame.GradeMainCore.dll</c>) разрешаются через
+    /// <c>AssemblyResolve</c>: сначала уже загруженные сборки, затем файл
+    /// рядом с приложением (<c>AppContext.BaseDirectory</c>), в родительской
+    /// папке плагинов (Deploy) и в самой папке плагинов.
+    ///
+    /// Живёт в <c>GomokuGame.Network</c>, чтобы загрузчик был доступен и
+    /// WPF-приложению, и консольному CLI-тренеру без ссылки на приложение.
     /// </summary>
     public static class PluginLoader
     {
+        private static string _pluginsDirectory =
+            Path.Combine(AppContext.BaseDirectory, "Plugins");
+        private static bool _pluginsDirectoryExplicit;
+
         /// <summary>
         /// Папка плагинов. По умолчанию — <c>Plugins</c> рядом с исполняемым
         /// файлом (в конфигурации Deploy это <c>Deploy\Plugins</c>).
         /// Задаётся до первого <see cref="LoadPlugins"/> (например, в тестах).
         /// </summary>
-        public static string PluginsDirectory { get; set; } =
-            Path.Combine(AppContext.BaseDirectory, "Plugins");
+        public static string PluginsDirectory
+        {
+            get => _pluginsDirectory;
+            set
+            {
+                _pluginsDirectory = value;
+                _pluginsDirectoryExplicit = true;
+            }
+        }
 
         private static List<IGamePluginDescriptor>? _cache;
         private static bool _resolveHooked;
@@ -55,7 +71,7 @@ namespace GomokuGame.Services
 
             var result = new List<IGamePluginDescriptor>();
             var errors = new List<string>();
-            var dir = PluginsDirectory;
+            var dir = ResolvePluginsDirectory();
 
             if (Directory.Exists(dir))
             {
@@ -110,9 +126,36 @@ namespace GomokuGame.Services
                 string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
+        /// Фактическая папка плагинов. Если папка по умолчанию не задана явно
+        /// и не существует (CLI-тренер запущен из своего bin), ищем
+        /// <c>Deploy\Plugins</c> вверх от каталога приложения.
+        /// </summary>
+        private static string ResolvePluginsDirectory()
+        {
+            if (Directory.Exists(_pluginsDirectory) || _pluginsDirectoryExplicit)
+                return _pluginsDirectory;
+
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            for (int i = 0; i < 10 && dir != null; i++, dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "Deploy", "Plugins");
+                if (Directory.Exists(candidate))
+                {
+                    // Запоминаем фактическую папку: от её родителя (Deploy)
+                    // AssemblyResolve ищет общие библиотеки (GradeMain.Core).
+                    _pluginsDirectory = candidate;
+                    return candidate;
+                }
+            }
+
+            return _pluginsDirectory;
+        }
+
+        /// <summary>
         /// Разрешение зависимостей плагинов: если сборка не найдена автоматически,
-        /// ищем её в папке приложения (рядом с exe). Так плагин, ссылающийся на
-        /// GomokuGame.Network, получает уже загруженную из приложения копию.
+        /// ищем её рядом с приложением и в папке плагинов. Так плагин, ссылающийся
+        /// на GomokuGame.Network и GomokuGame.GradeMainCore, получает уже
+        /// загруженную или выложенную копию.
         /// </summary>
         private static void EnsureResolveHook()
         {
@@ -133,12 +176,23 @@ namespace GomokuGame.Services
                     string.Equals(a.GetName().Name, simpleName, StringComparison.OrdinalIgnoreCase));
             if (loaded != null) return loaded;
 
-            // 2. Файл рядом с приложением.
-            var candidate = Path.Combine(AppContext.BaseDirectory, simpleName + ".dll");
-            if (File.Exists(candidate))
+            // 2. Файл рядом с приложением / в родителе папки плагинов / в самой папке плагинов.
+            var directories = new List<string> { AppContext.BaseDirectory };
+            if (!string.IsNullOrEmpty(_pluginsDirectory))
             {
+                var parent = Path.GetDirectoryName(_pluginsDirectory);
+                if (!string.IsNullOrEmpty(parent))
+                    directories.Add(parent);
+                directories.Add(_pluginsDirectory);
+            }
+
+            foreach (var directory in directories.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var candidate = Path.Combine(directory, simpleName + ".dll");
+                if (!File.Exists(candidate)) continue;
+
                 try { return Assembly.LoadFrom(candidate); }
-                catch { /* не удаётся — вернём null */ }
+                catch { /* не удаётся — пробуем следующую папку */ }
             }
 
             return null;

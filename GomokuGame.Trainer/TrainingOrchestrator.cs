@@ -165,19 +165,19 @@ namespace GomokuGame.Trainer
                     $"(X {totalXWins:N0} / O {totalOWins:N0} / Draw {totalDraws:N0}, missed wins {totalMissedWins:N0})");
             }
 
-            ai.Mode = arguments.Mode;
             ai.Correction = options.Correction;
             ai.Discount = options.Discount;
             ai.AttackWeight = options.AttackWeight;
             ai.DefenseWeight = options.DefenseWeight;
 
             // Обучение идёт через плагин (чистый API IGamePlugin): выбор хода,
-            // цели и буфер критичных семплов — внутри плагина; партии обучаются
-            // по записям (GameTranscript), движок состояния не кодирует.
-            // Буфер — собственный буфер игрока (сид из CreateFresh / файл сети),
-            // гиперпараметры скопированы с игрока — результат бит-в-бит
-            // совпадает с прежним прямым путём.
-            var trainingPlugin = TrainingPluginFactory.AttachTo(ai);
+            // цель режима и буфер критичных семплов — внутри плагина; партии
+            // обучаются по записям (GameTranscript), движок состояния не кодирует.
+            // Плагин выбирается ключом plugin:<Имя> и создаётся поверх сети
+            // игрока: буфер — собственный буфер игрока (сид из CreateFresh /
+            // файл сети), гиперпараметры скопированы с игрока — результат
+            // бит-в-бит совпадает с прежним прямым путём.
+            var trainingPlugin = TrainingPluginFactory.AttachTo(ai, arguments.Plugin);
 
             Console.WriteLine("=== GomokuGame Trainer / TRAIN ===");
             Console.WriteLine($"Board:   {boardWidth}x{boardHeight}");
@@ -185,7 +185,6 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"Games:   {(infinite ? "∞ (стоп — закрыть окно / Ctrl+C)" : games.ToString())}");
             Console.WriteLine($"LR:      {lr}");
             Console.WriteLine($"Epsilon: {ai.Epsilon} (min 0.1, decay {decay})");
-            Console.WriteLine($"Mode:    {ai.Mode}");
             Console.WriteLine($"Correction: {ai.Correction}");
             Console.WriteLine($"Chunk:    {chunk}");
             Console.WriteLine($"Algorithm: {algorithm}");
@@ -412,7 +411,7 @@ namespace GomokuGame.Trainer
             }
 
             string saveName = arguments.SaveName;
-            LearningMode trainingMode = arguments.Mode;
+            string pluginName = arguments.Plugin;
 
             int population = options.Population;
             int eliteCount = options.EliteCount;
@@ -431,7 +430,7 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"Population:    {population}");
             Console.WriteLine($"Elite count:   {eliteCount}");
             Console.WriteLine($"Mutation sigma:{mutationSigma}");
-            Console.WriteLine($"Training mode: {trainingMode}");
+            Console.WriteLine($"Training plugin: {pluginName}");
             Console.WriteLine($"Games/pair:    {gamesPerPair}");
             Console.WriteLine($"Cycles:        {(infiniteCycles ? "∞ (стоп — Ctrl+C)" : maxCycles.ToString())}");
             Console.WriteLine($"Seed:          {arguments.Seed}");
@@ -441,7 +440,7 @@ namespace GomokuGame.Trainer
             var trainer = new GeneticTrainer(
                 population, eliteCount, mutationSigma,
                 gamesPerPair, boardWidth, boardHeight, winLength, chunk,
-                trainingMode, saveName,
+                pluginName, saveName,
                 arguments.Topology, arguments.Seed);
 
             trainer.InitializePopulation(existingPath);

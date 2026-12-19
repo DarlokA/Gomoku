@@ -5,24 +5,25 @@ using System.Windows.Controls;
 using GomokuGame.AI.Plugins;
 using GomokuGame.Services;
 
-namespace GomokuGame.Plugins.GradeMainNetwork.Controls
+namespace GomokuGame.GradeMainCore.Controls
 {
     /// <summary>
-    /// Контрол игровых настроек плагина GradeMain: TTA.
+    /// Общий контрол игровых настроек плагина GradeMain-режима: TTA.
     /// Настройки хранятся в JSON-файле плагина
-    /// (<c>...\GomokuGame\GradeMainNetwork\settings.json</c>) и
-    /// сохраняются при каждом изменении поля.
+    /// (<c>...\GomokuGame\[Имя плагина]\settings.json</c>) и сохраняются
+    /// при каждом изменении поля.
     /// </summary>
     public partial class GradeMainGameSettingsControl : UserControl, IPluginSettingsControl
     {
+        private readonly string _settingsPath;
         private GradeMainGameSettings _settings = new();
         private bool _loading;
 
-        public string SettingsPath =>
-            PluginNetworkStore.SettingsPath(GradeMainNetworkDescriptor.PluginName);
+        public string SettingsPath => _settingsPath;
 
-        public GradeMainGameSettingsControl()
+        public GradeMainGameSettingsControl(string pluginName)
         {
+            _settingsPath = PluginNetworkStore.SettingsPath(pluginName);
             InitializeComponent();
 
             _loading = true;

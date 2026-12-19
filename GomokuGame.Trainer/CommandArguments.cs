@@ -13,7 +13,8 @@ namespace GomokuGame.Trainer
 
         public NetworkTopology Topology { get; set; }
 
-        public LearningMode Mode { get; set; }
+        /// <summary>Имя плагина обучения (ключ plugin:), задаёт режим/цель обучения.</summary>
+        public string Plugin { get; set; }
 
         public GradientTrainingArguments Gradient { get; set; }
         public GeneticTrainingArguments Genetic { get; set; }

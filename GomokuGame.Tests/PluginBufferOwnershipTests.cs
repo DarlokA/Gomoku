@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
+using GomokuGame.Plugins.DiscountedWithShaping;
 using GomokuGame.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -31,7 +32,7 @@ namespace GomokuGame.Tests
             // загрузка кладёт его в буфер игрока (формат не менялся),
             // передача новому плагину восстанавливает состояние обучения.
             var ai = AiPlayer.CreateFresh(Seed);
-            var plugin = new GradeMainNetworkPlugin(ai.Network);
+            var plugin = new DiscountedWithShapingPlugin(ai.Network);
             plugin.CriticalBuffer.Reseed(BufferSeed);
             ai.MovePlugin = plugin;
 
@@ -54,7 +55,7 @@ namespace GomokuGame.Tests
                 Assert.AreEqual(plugin.CriticalBuffer.LearnedSamplesCount,
                     loaded.CriticalBuffer.LearnedSamplesCount);
 
-                var plugin2 = new GradeMainNetworkPlugin(loaded.Network);
+                var plugin2 = new DiscountedWithShapingPlugin(loaded.Network);
                 plugin2.CriticalBuffer.RestoreState(
                     loaded.CriticalBuffer.Snapshot(),
                     loaded.CriticalBuffer.LearnedSamplesCount,
@@ -93,7 +94,7 @@ namespace GomokuGame.Tests
             Assert.AreSame(ownBuffer, ai.CriticalBuffer,
                 "Без плагина активный буфер — собственный буфер игрока");
 
-            var plugin = new GradeMainNetworkPlugin(ai.Network);
+            var plugin = new DiscountedWithShapingPlugin(ai.Network);
             ai.MovePlugin = plugin;
 
             Assert.AreSame(plugin.CriticalBuffer, ai.CriticalBuffer,

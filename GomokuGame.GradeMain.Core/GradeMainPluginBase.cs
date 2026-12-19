@@ -1,39 +1,33 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using GomokuGame.AI;
+using GomokuGame.AI.Plugins;
 using GomokuGame.AI.Training;
 using GomokuGame.Models;
+using GradeMainEncoder = GomokuGame.AI.Training.GradeMain.StateEncoder;
 
-namespace GomokuGame.AI.Plugins
+namespace GomokuGame.GradeMainCore
 {
     /// <summary>
-    /// Первый плагин поверх существующей сети GradeMain {324,128,64,1}.
+    /// Базовый класс плагинов-режимов GradeMain.
     ///
-    /// Внутри — прежняя механика выбора хода, без переобучения и без
-    /// изменения порядка вычислений:
-    /// - конвертер универсального поля во внутреннюю доску (свои=X, чужие=O);
-    /// - обход пустых клеток в прежнем порядке (снаружи строки, внутри столбцы);
-    /// - четыре плоскости 9×9 вокруг кандидата (StateEncoder GradeMain);
-    /// - один числовой выход сети на кандидата (ForwardStateless);
-    /// - ротация (TTA) — усреднение по 4 ориентациям, если включена;
-    /// - выбор — строгий аргмакс, при равенстве выигрывает первая клетка
-    ///   в порядке обхода (как в AiPlayer.ChooseMove).
+    /// Общая часть (выбор хода, TTA, кодировка x4, восстановление истории из
+    /// записи партии, цикл обучения через GameLearningRunner) — здесь.
+    /// Режим-наследник задаёт только свою цель обучения (<see cref="ITrainingTarget"/>)
+    /// и соответствующий <see cref="AiPlayer.LearningMode"/>; свои настройки
+    /// режима (Discount, веса) плагин читает из training.json/CLI.
     ///
     /// ε-greedy и обучающая обвязка (критичность, LastBestCandidate)
-    /// остаются у AiPlayer — плагин отвечает только на «поле → ход».
+    /// остаются у AiPlayer — плагин отвечает только на «поле → ход» и
+    /// обучение по записи партии.
     /// </summary>
-    // Чистый контракт — IGamePlugin: ход (ChooseMove) + обучение по записи
-    // партии (LearnFromGame) + сохраняемое состояние (CriticalBuffer).
-    // Методы EncodeState/EvaluateMove/TrainOnState остались как обычные
-    // публичные методы класса: ими пользуется обвязка LastBestCandidate
-    // и тесты эквивалентности кодировок с прямым путём.
-    public sealed class GradeMainNetworkPlugin : IGamePlugin, ITrainingPlugin
+    public abstract class GradeMainPluginBase : IGamePlugin, ITrainingPlugin
     {
         private readonly NeuralNetwork _network;
         private readonly bool _useRotatingEvaluation;
 
         /// <summary>
-        /// Параметры и состояние обучения плагина (режим целей, коррекция,
+        /// Параметры и состояние обучения плагина (цель режима, коррекция,
         /// lr, буфер критичных семплов, счётчик эпизодов).
         /// По умолчанию совпадают с дефолтами AiPlayer, чтобы путь плагина
         /// совпадал с прежним прямым путём бит-в-бит.
@@ -49,6 +43,8 @@ namespace GomokuGame.AI.Plugins
         public TrainingRunSettings TrainingSettings => _training;
 
         /// <param name="network">Сеть с входом 324 (окно 9×9 × 4 канала) и одним выходом.</param>
+        /// <param name="mode">Режим обучения, реализуемый плагином (для имён/логов).</param>
+        /// <param name="target">Цель обучения этого режима.</param>
         /// <param name="useRotatingEvaluation">
         /// Ротация (TTA): усреднение оценки по 4 ориентациям, как
         /// AiPlayer.UseRotatingEvaluation в прежнем пути.
@@ -56,21 +52,25 @@ namespace GomokuGame.AI.Plugins
         /// <param name="criticalBuffer">
         /// Буфер критичных семплов для обучения. По умолчанию — собственный
         /// новый буфер плагина; внешний передаётся, чтобы плагин учился
-        /// в тот же буфер, что и прежний прямой путь (эквивалентность).
+        /// в тот же буфер, что и игрок/прежний прямой путь (эквивалентность).
         /// </param>
-        public GradeMainNetworkPlugin(
+        protected GradeMainPluginBase(
             NeuralNetwork network,
+            AiPlayer.LearningMode mode,
+            ITrainingTarget target,
             bool useRotatingEvaluation = false,
             CriticalSampleBuffer? criticalBuffer = null)
         {
             if (network == null)
                 throw new ArgumentNullException(nameof(network));
+            if (target == null)
+                throw new ArgumentNullException(nameof(target));
 
-            if (network.InputSize != GradeMain.StateEncoder.InputSize)
+            if (network.InputSize != GradeMainEncoder.InputSize)
                 throw new ArgumentException(
-                    $"Плагин ожидает сеть с входом {GradeMain.StateEncoder.InputSize} " +
-                    $"(окно {GradeMain.StateEncoder.WindowSize}×{GradeMain.StateEncoder.WindowSize} " +
-                    $"x {GradeMain.StateEncoder.Channels} канала), " +
+                    $"Плагин ожидает сеть с входом {GradeMainEncoder.InputSize} " +
+                    $"(окно {GradeMainEncoder.WindowSize}×{GradeMainEncoder.WindowSize} " +
+                    $"x {GradeMainEncoder.Channels} канала), " +
                     $"получена сеть с входом {network.InputSize}.",
                     nameof(network));
 
@@ -85,85 +85,18 @@ namespace GomokuGame.AI.Plugins
 
             _training = new TrainingRunSettings
             {
+                Mode = mode,
+                Target = target,
                 Buffer = criticalBuffer ?? new CriticalSampleBuffer()
             };
 
             Name = useRotatingEvaluation
-                ? "GradeMain 9x9x4 + TTA"
-                : "GradeMain 9x9x4";
+                ? $"{mode} 9x9x4 + TTA"
+                : $"{mode} 9x9x4";
         }
 
-        public PluginMove? ChooseMove(Playfield field)
-        {
-            if (field == null)
-                throw new ArgumentNullException(nameof(field));
-
-            // Конвертер входа: универсальное поле -> внутренняя доска.
-            var board = ToGameBoard(field);
-
-            // Плагин видит поле как «свои/чужие»: внутренне свои = X.
-            const CellState me = CellState.Own;
-
-            // Обход поля в прежнем порядке: сначала строки (Y), затем столбцы (X).
-            var empties = new List<(int Row, int Col)>();
-            for (int y = 0; y < field.Height; y++)
-                for (int x = 0; x < field.Width; x++)
-                    if (board[y, x] == CellState.Empty)
-                        empties.Add((y, x));
-
-            if (empties.Count == 0) return null;
-
-            // Оценка кандидатов: кодирование читает доску, запись — по индексу,
-            // состояние сети не меняется (ForwardStateless). Результат
-            // не зависит от расписания потоков — как в прежнем Parallel.For.
-            var values = new double[empties.Count];
-
-            Parallel.For(0, empties.Count, idx =>
-            {
-                var (r, c) = empties[idx];
-                values[idx] = EvaluateStateless(board, r, c, me);
-            });
-
-            // Прежний алгоритм выбора: строгий аргмакс, первый максимум
-            // в порядке обхода выигрывает ничью.
-            int bestIdx = 0;
-            double bestValue = values[0];
-
-            for (int i = 1; i < values.Length; i++)
-            {
-                if (values[i] > bestValue)
-                {
-                    bestValue = values[i];
-                    bestIdx = i;
-                }
-            }
-
-            var (bestRow, bestCol) = empties[bestIdx];
-
-            // Конвертер выхода: строка/столбец -> X (столбец), Y (строка).
-            return new PluginMove(bestCol, bestRow);
-        }
-
-        /// <summary>
-        /// Оценка кандидата — копия прежней AiPlayer.EvaluateMoveStateless:
-        /// TTA = среднее по ориентациям 0..3, иначе одиночный проход.
-        /// </summary>
-        private double EvaluateStateless(GameBoard board, int row, int col, CellState me)
-        {
-            if (_useRotatingEvaluation)
-            {
-                double sum = 0;
-                for (int orient = 0; orient < 4; orient++)
-                {
-                    var input = GradeMain.StateEncoder.Encode(board, row, col, me, orient);
-                    sum += _network.ForwardStateless(input)[0];
-                }
-                return sum / 4.0;
-            }
-
-            var single = GradeMain.StateEncoder.Encode(board, row, col, me, 0);
-            return _network.ForwardStateless(single)[0];
-        }
+        public PluginMove? ChooseMove(Playfield field) =>
+            GradeMainBoard.ChooseMove(_network, field, _useRotatingEvaluation);
 
         // ----- Публичные обучающие примитивы (не часть контракта) -----
 
@@ -182,10 +115,10 @@ namespace GomokuGame.AI.Plugins
                 throw new ArgumentOutOfRangeException(nameof(orientation),
                     $"Ориентация должна быть 0..{TrainingStateCount - 1}.");
 
-            var board = ToGameBoard(field);
+            var board = GradeMainBoard.ToGameBoard(field);
 
             // Плагин видит поле как «свои/чужие»: внутренне свои = X.
-            return GradeMain.StateEncoder.Encode(board, y, x, CellState.Own, orientation);
+            return GradeMainEncoder.Encode(board, y, x, CellState.Own, orientation);
         }
 
         /// <summary>
@@ -197,8 +130,9 @@ namespace GomokuGame.AI.Plugins
             if (field == null)
                 throw new ArgumentNullException(nameof(field));
 
-            var board = ToGameBoard(field);
-            return EvaluateStateless(board, y, x, CellState.Own);
+            var board = GradeMainBoard.ToGameBoard(field);
+            return GradeMainBoard.EvaluateStateless(
+                _network, board, y, x, CellState.Own, _useRotatingEvaluation);
         }
 
         /// <summary>
@@ -217,7 +151,7 @@ namespace GomokuGame.AI.Plugins
         /// Обучение по нейтральной записи партии. Плагин восстанавливает
         /// историю обучающих примеров из транскрипта (позиция + клетка семпла
         /// + подсказки движка) и прогоняет общий цикл <see cref="GameLearningRunner"/>
-        /// со своими параметрами и своим буфером.
+        /// со своими параметрами, своей целью и своим буфером.
         ///
         /// Эквивалентность прежнему пути: кодировка клетки семпла на позиции
         /// ДО фактического хода, метрики (длина линии, потенциалы) считаются на
@@ -255,7 +189,7 @@ namespace GomokuGame.AI.Plugins
 
                 // Позиция ДО фактического хода, со стороны ходящего
                 // (внутренне свои = X) — та же, на которой кодировал движок.
-                var board = ToGameBoard(move.Field);
+                var board = GradeMainBoard.ToGameBoard(move.Field);
 
                 int sr = sample.Y;
                 int sc = sample.X;
@@ -272,7 +206,7 @@ namespace GomokuGame.AI.Plugins
                 var allOrientationStates = new double[TrainingStateCount][];
                 for (int o = 0; o < TrainingStateCount; o++)
                     allOrientationStates[o] =
-                        GradeMain.StateEncoder.Encode(board, sr, sc, CellState.Own, o);
+                        GradeMainEncoder.Encode(board, sr, sc, CellState.Own, o);
 
                 history.Add(new MoveRecord(allOrientationStates[0], sr, sc, move.Player)
                 {
@@ -288,28 +222,6 @@ namespace GomokuGame.AI.Plugins
             }
 
             return history;
-        }
-
-        /// <summary>
-        /// Конвертер универсального поля во внутреннюю доску GradeMain.
-        /// Поддерживает произвольные размеры: GameBoard сам проверяет допустимые
-        /// размеры (5..30 по каждой оси) и winLength.
-        /// </summary>
-        private static GameBoard ToGameBoard(Playfield field)
-        {
-            // GameBoard сам проверяет допустимые размеры (5..30) и winLength.
-            var board = new GameBoard(field.Width, field.Height, field.WinLength);
-
-            for (int y = 0; y < field.Height; y++)
-                for (int x = 0; x < field.Width; x++)
-                    board[y, x] = field.CellAt(x, y) switch
-                    {
-                        PlayfieldCell.Own => CellState.Own,
-                        PlayfieldCell.Enemy => CellState.Enemy,
-                        _ => CellState.Empty
-                    };
-
-            return board;
         }
     }
 }

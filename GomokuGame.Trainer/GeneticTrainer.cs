@@ -33,7 +33,7 @@ namespace GomokuGame.Trainer
 
         private Individual[] _individuals = null!;
 
-        private readonly AiPlayer.LearningMode _trainingMode;
+        private readonly string _pluginName;
 
         public GeneticTrainer(
                 int population,
@@ -43,7 +43,7 @@ namespace GomokuGame.Trainer
                 int boardWidth, int boardHeight,
                 int winLength,
                 int chunkGames,
-                AiPlayer.LearningMode trainingMode,
+                string pluginName,
                 string saveName,
                 NetworkTopology topology,
                 int seed = 0)
@@ -56,7 +56,7 @@ namespace GomokuGame.Trainer
             _boardHeight = boardHeight;
             _winLength = winLength;
             _chunkGames = chunkGames;
-            _trainingMode = trainingMode;
+            _pluginName = pluginName;
             _saveName = saveName;
             _topology = topology;
             _seed = seed;
@@ -70,7 +70,6 @@ namespace GomokuGame.Trainer
             AiPlayer seedAi = existingNetworkPath != null && File.Exists(existingNetworkPath)
                 ? AiPlayer.LoadOrCreate(existingNetworkPath, _seed, _topology)
                 : AiPlayer.CreateFresh(_seed, _topology);
-            seedAi.Mode = _trainingMode;
 
             // При продолжении обучения сохраняем статистику и путь: базой служит
             // загруженная сеть, а не пустая.
@@ -79,12 +78,12 @@ namespace GomokuGame.Trainer
             for (int i = 0; i < _population; i++)
             {
                 // Элита — чистый клон (sigma 0), остальные — мутанты.
-                // Каждая особь получает свой обучающий плагин.
+                // Каждая особь получает свой обучающий плагин выбранного режима.
                 AiPlayer ai = CreateTrainableOffspring(
                     seedAi,
                     i < _eliteCount ? 0.0 : _mutationSigma,
                     cloneSeed: 1000 + i,
-                    _trainingMode);
+                    _pluginName);
                 _individuals[i] = new Individual { Id = i, Ai = ai };
             }
         }
@@ -94,9 +93,9 @@ namespace GomokuGame.Trainer
         /// MoveRecord удалён): каждой особи нужен свой обучающий плагин
         /// над её сетью и её буфером критичных семплов.
         /// </summary>
-        private static void AttachPlugin(AiPlayer ai)
+        private static void AttachPlugin(AiPlayer ai, string pluginName)
         {
-            TrainingPluginFactory.AttachTo(ai);
+            TrainingPluginFactory.AttachTo(ai, pluginName);
         }
 
         /// <summary>
@@ -111,13 +110,12 @@ namespace GomokuGame.Trainer
                 AiPlayer parent,
                 double sigma,
                 int cloneSeed,
-                AiPlayer.LearningMode mode)
+                string pluginName)
         {
             var ai = sigma > 0.0
                 ? MutateFrom(parent, sigma, cloneSeed)
                 : parent.Clone(cloneSeed);
-            ai.Mode = mode;
-            AttachPlugin(ai);
+            AttachPlugin(ai, pluginName);
             return ai;
         }
 
@@ -142,7 +140,7 @@ namespace GomokuGame.Trainer
                 saveName: _saveName,
                 cycle: _cycleCounter,
                 mutationSigma: _mutationSigma,
-                trainingMode: _trainingMode.ToString(),
+                trainingMode: _pluginName,
                 gamesFrom: gamesFrom,
                 gamesTo: gamesTo,
                 bestScore: best.Score,
@@ -253,7 +251,7 @@ namespace GomokuGame.Trainer
                     parent.Ai,
                     _mutationSigma,
                     cloneSeed: 2000 + i + _generationCounter * 100,
-                    _trainingMode);
+                    _pluginName);
                 rest[i].ResetTournamentStats();
             }
 

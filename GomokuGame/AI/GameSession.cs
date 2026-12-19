@@ -263,7 +263,7 @@ namespace GomokuGame.AI
                 throw new InvalidOperationException(
                     "Обучение требует подключённого обучающего плагина " +
                     "(ITrainingPlugin): прямой путь по истории MoveRecord удалён. " +
-                    "Подключите плагин (например, GradeMainNetworkPlugin) до обучения.");
+                    "Подключите обучающий плагин (например, DiscountedWithShaping) до обучения.");
         }
 
         // ─────────────────────────────────────────────────────────

@@ -1,6 +1,10 @@
 ﻿namespace GomokuGame.AI.Training
 {
-    internal interface ITrainingTarget
+    /// <summary>
+    /// Цель обучения для одного хода истории (режим A–E).
+    /// Плагин-режим сам задаёт свою цель в <see cref="TrainingRunSettings.Target"/>.
+    /// </summary>
+    public interface ITrainingTarget
     {
         double Compute(
             MoveRecord move,

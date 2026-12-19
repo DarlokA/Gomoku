@@ -5,7 +5,7 @@ namespace GomokuGame.AI.Training.Targets
     /// <summary>
     /// Reward только за длину линии. Победа / поражение — не учитываются.
     /// </summary>
-    internal sealed class LineLengthTarget : ITrainingTarget
+    public sealed class LineLengthTarget : ITrainingTarget
     {
         public double Compute(
             MoveRecord move,

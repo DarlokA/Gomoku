@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GomokuGame.AI;
 
 namespace GomokuGame.AI.Plugins
 {
@@ -60,6 +61,17 @@ namespace GomokuGame.AI.Plugins
         /// <see cref="HasNetworks"/> = true; для плагина без сетей игнорируется.
         /// </param>
         IGamePlugin CreatePlugin(string? networkName);
+
+        /// <summary>
+        /// Создать обучающий плагин ПОВЕРХ готовой сети (CLI-тренер: сеть
+        /// загружена по ключу <c>save:</c> и сохраняется в общем файле).
+        /// Null — плагин не поддерживает такой способ создания (например,
+        /// бот или плагин, не работающий с сетями).
+        /// </summary>
+        IGamePlugin? CreateTrainingPlugin(
+            NeuralNetwork network,
+            bool useRotatingEvaluation,
+            CriticalSampleBuffer criticalBuffer) => null;
 
         /// <summary>
         /// Сохранить состояние плагина (например, обученную сеть) в его

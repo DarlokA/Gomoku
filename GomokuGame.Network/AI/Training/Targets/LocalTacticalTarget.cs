@@ -20,7 +20,7 @@ namespace GomokuGame.AI.Training.Targets
     /// Анализируются только полностью видимые отрезки.
     /// Неизвестное продолжение за границей окна не достраивается.
     /// </summary>
-    internal sealed class LocalTacticalTarget : ITrainingTarget
+    public sealed class LocalTacticalTarget : ITrainingTarget
     {
         private const double WinningTarget = 1.0;
         private const double ImmediateDefenseTarget = 0.95;

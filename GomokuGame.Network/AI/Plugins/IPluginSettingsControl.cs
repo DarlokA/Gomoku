@@ -28,5 +28,13 @@ namespace GomokuGame.AI.Plugins
         /// Пустой список — ошибок нет. Текст ошибки показывается оператору.
         /// </summary>
         IReadOnlyList<string> Validate() => System.Array.Empty<string>();
+
+        /// <summary>
+        /// Сообщить контролу выбранный в тренере алгоритм обучения
+        /// (standard / bot / league / genetic). Контрол может показывать и
+        /// проверять только настройки этого алгоритма; по умолчанию — не
+        /// реагирует.
+        /// </summary>
+        void ApplyAlgorithm(string algorithm) { }
     }
 }

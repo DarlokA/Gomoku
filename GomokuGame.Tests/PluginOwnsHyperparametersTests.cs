@@ -1,5 +1,6 @@
 using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
+using GomokuGame.Plugins.DiscountedWithShaping;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GomokuGame.Tests
@@ -14,10 +15,10 @@ namespace GomokuGame.Tests
     [TestClass]
     public class PluginOwnsHyperparametersTests
     {
-        private static AiPlayer CreateWithPlugin(out GradeMainNetworkPlugin plugin)
+        private static AiPlayer CreateWithPlugin(out DiscountedWithShapingPlugin plugin)
         {
             var ai = AiPlayer.CreateFresh(42);
-            plugin = new GradeMainNetworkPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
+            plugin = new DiscountedWithShapingPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
             ai.MovePlugin = plugin;
             return ai;
         }
@@ -73,7 +74,7 @@ namespace GomokuGame.Tests
             ai.Mode = AiPlayer.LearningMode.LineLengthOnly;
             ai.LearningRate = 0.03;
 
-            var plugin = new GradeMainNetworkPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
+            var plugin = new DiscountedWithShapingPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
             ai.MovePlugin = plugin;
 
             Assert.AreEqual(AiPlayer.CorrectionMode.Off, plugin.TrainingSettings.Correction);

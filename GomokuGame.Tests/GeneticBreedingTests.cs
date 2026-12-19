@@ -18,13 +18,12 @@ namespace GomokuGame.Tests
         public void Bred_Offspring_Has_Training_Plugin()
         {
             var parent = TrainingPlayerFactory.CreateWithPlugin(42);
-            parent.Mode = AiPlayer.LearningMode.DiscountedWithShaping;
 
             // Элита (чистый клон) и мутант — оба обязаны получить плагин.
             var eliteClone = GeneticTrainer.CreateTrainableOffspring(
-                parent, sigma: 0.0, cloneSeed: 1001, parent.Mode);
+                parent, sigma: 0.0, cloneSeed: 1001, "DiscountedWithShaping");
             var mutant = GeneticTrainer.CreateTrainableOffspring(
-                parent, sigma: 0.05, cloneSeed: 1002, parent.Mode);
+                parent, sigma: 0.05, cloneSeed: 1002, "DiscountedWithShaping");
 
             Assert.IsInstanceOfType(eliteClone.MovePlugin, typeof(IGamePlugin),
                 "Элита-клон создана без обучающего плагина — TrainPhase следующего цикла упадёт");
@@ -38,7 +37,7 @@ namespace GomokuGame.Tests
             var parent = TrainingPlayerFactory.CreateWithPlugin(42);
 
             var mutant = GeneticTrainer.CreateTrainableOffspring(
-                parent, sigma: 0.05, cloneSeed: 1001, AiPlayer.LearningMode.DiscountedWithShaping);
+                parent, sigma: 0.05, cloneSeed: 1001, "DiscountedWithShaping");
 
             // Та же последовательность, что в TrainPhase генетики:
             // обучение особи должно пройти без InvalidOperationException.

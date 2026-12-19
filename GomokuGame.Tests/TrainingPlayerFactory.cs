@@ -1,5 +1,6 @@
 using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
+using GomokuGame.Plugins.DiscountedWithShaping;
 
 namespace GomokuGame.Tests
 {
@@ -11,13 +12,14 @@ namespace GomokuGame.Tests
     ///
     /// Прямой путь обучения без плагина удалён: обучение идёт только
     /// через <see cref="IGamePlugin"/>, поэтому все обучающиеся прогоны
-    /// тестов обязаны подключать плагин.
+    /// тестов обязаны подключать плагин. Режим по умолчанию — прежний C
+    /// (DiscountedWithShaping): эталонные константы сняты на нём.
     /// </summary>
     internal static class TrainingPlayerFactory
     {
         public static AiPlayer WithPlugin(AiPlayer ai)
         {
-            ai.MovePlugin = new GradeMainNetworkPlugin(
+            ai.MovePlugin = new DiscountedWithShapingPlugin(
                 ai.Network, criticalBuffer: ai.CriticalBuffer);
             return ai;
         }

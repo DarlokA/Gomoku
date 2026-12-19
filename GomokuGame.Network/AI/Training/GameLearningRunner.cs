@@ -57,7 +57,7 @@ namespace GomokuGame.AI.Training
                     settings.DefenseWeight);
 
                 double target = TrainingTargetCalculator.ComputeTarget(
-                    settings.Mode, move, i, context);
+                    settings, move, i, context);
 
                 double effectiveLr =
                     settings.LearningRate * move.CriticalityWeight;

@@ -73,9 +73,11 @@ namespace GomokuGame.Tests
             public string SettingsPath { get; init; } = "training.json";
             public IReadOnlyList<string> Errors { get; set; } = Array.Empty<string>();
             public int SaveCalls { get; private set; }
+            public List<string> AppliedAlgorithms { get; } = new();
 
             public void Save() => SaveCalls++;
             public IReadOnlyList<string> Validate() => Errors;
+            public void ApplyAlgorithm(string algorithm) => AppliedAlgorithms.Add(algorithm);
         }
 
         /// <summary>VM с фейковым обучаемым плагином и пустой сохранённой командой.</summary>
@@ -196,6 +198,7 @@ namespace GomokuGame.Tests
 
             Assert.IsTrue(vm.CommandPreview.Contains("train"), vm.CommandPreview);
             Assert.IsTrue(vm.CommandPreview.Contains("settings:training.json"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("plugin:"), vm.CommandPreview);
             Assert.IsTrue(vm.CommandPreview.Contains("width:9"), vm.CommandPreview);
             Assert.IsTrue(vm.CommandPreview.Contains("height:9"), vm.CommandPreview);
             Assert.IsTrue(vm.CommandPreview.Contains("win:5"), vm.CommandPreview);
@@ -235,6 +238,23 @@ namespace GomokuGame.Tests
             Assert.AreEqual("OFF", vm.Correction);
             Assert.IsTrue(vm.CommandPreview.Contains("algorithm:league"), vm.CommandPreview);
             Assert.IsTrue(vm.CommandPreview.Contains("correction:OFF"), vm.CommandPreview);
+        }
+
+        [TestMethod]
+        public void Algorithm_IsAppliedToSettingsControl_OnCreateAndChange()
+        {
+            var settings = new GameSettings { TrainerCommand = "", TrainerAlgorithm = "league" };
+            var control = new FakeControl();
+            var descriptor = new FakeDescriptor { ControlFactory = () => control };
+            var vm = new TrainerViewModel(settings, new[] { descriptor });
+
+            // При создании VM контрол получает текущий алгоритм.
+            Assert.AreEqual("league", control.AppliedAlgorithms[0],
+                "контрол настроек получает алгоритм при создании");
+
+            vm.Algorithm = "genetic";
+            Assert.AreEqual("genetic", control.AppliedAlgorithms[^1],
+                "смена алгоритма сообщается контролу настроек");
         }
 
         [TestMethod]
@@ -282,6 +302,8 @@ namespace GomokuGame.Tests
             Assert.AreSame(controlB, vm.TrainingSettingsControl);
             Assert.IsTrue(vm.CommandPreview.Contains("settings:b.json"), vm.CommandPreview);
             Assert.AreEqual("PluginB", settings.TrainerPluginName);
+            Assert.AreEqual("standard", controlB.AppliedAlgorithms[0],
+                "новый контрол получает текущий алгоритм");
         }
 
         [TestMethod]

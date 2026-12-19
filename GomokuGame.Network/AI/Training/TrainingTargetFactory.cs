@@ -2,7 +2,7 @@
 
 namespace GomokuGame.AI.Training
 {
-    internal static class TrainingTargetFactory
+    public static class TrainingTargetFactory
     {
         private static readonly ITrainingTarget _lineLength =
             new LineLengthTarget();

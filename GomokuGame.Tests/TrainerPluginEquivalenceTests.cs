@@ -1,13 +1,14 @@
 using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
+using GomokuGame.Plugins.DiscountedWithShaping;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GomokuGame.Tests
 {
     /// <summary>
     /// Проверки «против замороженного» пути с подключённым
-    /// GradeMainNetworkPlugin: обучение идёт только по записи партии.
+    /// DiscountedWithShapingPlugin: обучение идёт только по записи партии.
     ///
     /// Конфигурация подключения повторяет CLI-тренер
     /// (TrainingPluginFactory.AttachTo): плагин берёт сеть и буфер игрока
@@ -25,11 +26,11 @@ namespace GomokuGame.Tests
         /// Игрок того же сида с подключённым обучающим плагином —
         /// копия того, что делает CLI-тренер перед обучением.
         /// </summary>
-        private static AiPlayer CreatePluginLearner(out GradeMainNetworkPlugin plugin)
+        private static AiPlayer CreatePluginLearner(out DiscountedWithShapingPlugin plugin)
         {
             var ai = AiPlayer.CreateFresh(Seed);
 
-            plugin = new GradeMainNetworkPlugin(
+            plugin = new DiscountedWithShapingPlugin(
                 ai.Network,
                 criticalBuffer: ai.CriticalBuffer);
             plugin.TrainingSettings.SyncFrom(ai);

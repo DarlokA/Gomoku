@@ -29,8 +29,21 @@
   <ItemGroup>
     <ProjectReference Include="..\GomokuGame.Plugins.ThreatBlockBot\GomokuGame.Plugins.ThreatBlockBot.csproj"
                       ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\GomokuGame.Plugins.GradeMainNetwork\GomokuGame.Plugins.GradeMainNetwork.csproj"
+    <ProjectReference Include="..\GomokuGame.Plugins.LineLengthOnly\GomokuGame.Plugins.LineLengthOnly.csproj"
                       ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GomokuGame.Plugins.DiscountedOutcome\GomokuGame.Plugins.DiscountedOutcome.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GomokuGame.Plugins.DiscountedWithShaping\GomokuGame.Plugins.DiscountedWithShaping.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GomokuGame.Plugins.AttackDefenseShaping\GomokuGame.Plugins.AttackDefenseShaping.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- Общая библиотека GradeMain-плагинов: выкладывается рядом с exe (Deploy). -->
+  <ItemGroup>
+    <CoreProject Include="..\GomokuGame.GradeMain.Core\GomokuGame.GradeMain.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,7 +55,11 @@
   <!-- Явный список проектов-плагинов: для получения путей их DLL. -->
   <ItemGroup>
     <PluginProjects Include="..\GomokuGame.Plugins.ThreatBlockBot\GomokuGame.Plugins.ThreatBlockBot.csproj" />
-    <PluginProjects Include="..\GomokuGame.Plugins.GradeMainNetwork\GomokuGame.Plugins.GradeMainNetwork.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.LineLengthOnly\GomokuGame.Plugins.LineLengthOnly.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.DiscountedOutcome\GomokuGame.Plugins.DiscountedOutcome.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.DiscountedWithShaping\GomokuGame.Plugins.DiscountedWithShaping.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.AttackDefenseShaping\GomokuGame.Plugins.AttackDefenseShaping.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj" />
   </ItemGroup>
 
   <!--
@@ -55,6 +72,11 @@
           DestinationFolder="$(OutDir)Plugins"
           SkipUnchangedFiles="true"
           Condition="'@(PluginDeployFile)' != ''" />
+    <!-- Общая библиотека GradeMain — рядом с exe (AssemblyResolve плагинов). -->
+    <Copy SourceFiles="@(CoreDeployFile)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true"
+          Condition="'@(CoreDeployFile)' != ''" />
   </Target>
 
   <!--
@@ -76,9 +98,14 @@
     <MSBuild Projects="@(PluginProjects)" Targets="GetTargetPath">
       <Output TaskParameter="TargetOutputs" ItemName="_PluginTargetPath" />
     </MSBuild>
+    <MSBuild Projects="@(CoreProject)" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_CoreTargetPath" />
+    </MSBuild>
     <ItemGroup>
       <PluginDeployFile Include="@(_PluginTargetPath)"
                         Condition="'%(Extension)' == '.dll'" />
+      <CoreDeployFile Include="@(_CoreTargetPath)"
+                      Condition="'%(Extension)' == '.dll'" />
     </ItemGroup>
   </Target>
 

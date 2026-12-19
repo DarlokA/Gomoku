@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
+using GomokuGame.Plugins.DiscountedWithShaping;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GomokuGame.Tests
@@ -39,7 +40,7 @@ namespace GomokuGame.Tests
         {
             var ai = CreateRefPlayer();
             ai.UseRotatingEvaluation = rotating;
-            ai.MovePlugin = new GradeMainNetworkPlugin(ai.Network, rotating);
+            ai.MovePlugin = new DiscountedWithShapingPlugin(ai.Network, rotating);
             return ai.ChooseMove(board, me);
         }
 
@@ -132,7 +133,7 @@ namespace GomokuGame.Tests
                 var directMove = direct.ChooseMove(board, me);
 
                 var pluginAi = CreateRefPlayer();
-                pluginAi.MovePlugin = new GradeMainNetworkPlugin(pluginAi.Network);
+                pluginAi.MovePlugin = new DiscountedWithShapingPlugin(pluginAi.Network);
                 var pluginMove = pluginAi.ChooseMove(board, me);
 
                 Assert.IsNotNull(directMove);
@@ -158,8 +159,8 @@ namespace GomokuGame.Tests
         {
             var x = CreateRefPlayer();
             var o = CreateRefPlayer();
-            x.MovePlugin = new GradeMainNetworkPlugin(x.Network);
-            o.MovePlugin = new GradeMainNetworkPlugin(o.Network);
+            x.MovePlugin = new DiscountedWithShapingPlugin(x.Network);
+            o.MovePlugin = new DiscountedWithShapingPlugin(o.Network);
 
             var board = new GameBoard(9, 5);
             var current = CellState.Own;
@@ -232,7 +233,7 @@ namespace GomokuGame.Tests
             board[3, 0] = CellState.Empty;
 
             var field = Playfield.From(board, CellState.Own);
-            var plugin = new GradeMainNetworkPlugin(
+            var plugin = new DiscountedWithShapingPlugin(
                 AiPlayer.CreateFresh(42).Network);
 
             var move = plugin.ChooseMove(field);
@@ -250,7 +251,7 @@ namespace GomokuGame.Tests
                 for (int c = 0; c < 5; c++)
                     board[r, c] = (r + c) % 2 == 0 ? CellState.Own : CellState.Enemy;
 
-            var plugin = new GradeMainNetworkPlugin(
+            var plugin = new DiscountedWithShapingPlugin(
                 AiPlayer.CreateFresh(42).Network);
 
             Assert.IsNull(plugin.ChooseMove(Playfield.From(board, CellState.Own)));
@@ -262,7 +263,7 @@ namespace GomokuGame.Tests
             // Произвольный размер поля (9×7) теперь поддерживается:
             // плагин возвращает легальный ход внутри границ.
             var field = Playfield.Create(9, 7, 5, (x, y) => PlayfieldCell.Empty);
-            var plugin = new GradeMainNetworkPlugin(
+            var plugin = new DiscountedWithShapingPlugin(
                 AiPlayer.CreateFresh(42).Network);
 
             var move = plugin.ChooseMove(field);
@@ -279,7 +280,7 @@ namespace GomokuGame.Tests
                 new Layer(10, 2, ActivationType.ReLU, new Random(1)));
 
             Assert.ThrowsException<ArgumentException>(
-                () => new GradeMainNetworkPlugin(wrong));
+                () => new DiscountedWithShapingPlugin(wrong));
         }
 
         // === Обучение через плагин ===
@@ -310,7 +311,7 @@ namespace GomokuGame.Tests
                 var pluginAi = CreateRefPlayer();
                 pluginAi.UseRotatingEvaluation = rotating;
                 pluginAi.MovePlugin =
-                    new GradeMainNetworkPlugin(pluginAi.Network, rotating);
+                    new DiscountedWithShapingPlugin(pluginAi.Network, rotating);
                 pluginAi.ChooseMove(board, me);
 
                 Assert.IsNotNull(direct.LastBestCandidate);
@@ -329,7 +330,7 @@ namespace GomokuGame.Tests
         public void TrainingPlugin_Exposes_Evaluate_And_Encode()
         {
             var ai = CreateRefPlayer();
-            var plugin = new GradeMainNetworkPlugin(ai.Network);
+            var plugin = new DiscountedWithShapingPlugin(ai.Network);
             Assert.IsInstanceOfType(plugin, typeof(IGamePlugin));
 
             var board = CreateBoard(
@@ -371,7 +372,7 @@ namespace GomokuGame.Tests
             var ai = CreateRefPlayer();
 
             var pluginNetwork = AiPlayer.CreateFresh(42).Network; // те же веса
-            var plugin = new GradeMainNetworkPlugin(pluginNetwork);
+            var plugin = new DiscountedWithShapingPlugin(pluginNetwork);
             ai.MovePlugin = plugin;
 
             var board = CreateBoard(

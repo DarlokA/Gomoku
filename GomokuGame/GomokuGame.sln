@@ -17,7 +17,17 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.CriticalSamplesB
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.ThreatBlockBot", "..\GomokuGame.Plugins.ThreatBlockBot\GomokuGame.Plugins.ThreatBlockBot.csproj", "{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.GradeMainNetwork", "..\GomokuGame.Plugins.GradeMainNetwork\GomokuGame.Plugins.GradeMainNetwork.csproj", "{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.GradeMain.Core", "..\GomokuGame.GradeMain.Core\GomokuGame.GradeMain.Core.csproj", "{B4E1A7C2-5D3F-4A8E-9C61-2F7D0B8E4A11}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.LineLengthOnly", "..\GomokuGame.Plugins.LineLengthOnly\GomokuGame.Plugins.LineLengthOnly.csproj", "{C5F2B8D3-6E4A-4B9F-AD72-3A8E1C9F5B22}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.DiscountedOutcome", "..\GomokuGame.Plugins.DiscountedOutcome\GomokuGame.Plugins.DiscountedOutcome.csproj", "{D6A3C9E4-7F5B-4C0A-BE83-4B9F2D0A6C33}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.DiscountedWithShaping", "..\GomokuGame.Plugins.DiscountedWithShaping\GomokuGame.Plugins.DiscountedWithShaping.csproj", "{E7B4D0F5-8A6C-4D1B-CF94-5C0A3E1B7D44}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.AttackDefenseShaping", "..\GomokuGame.Plugins.AttackDefenseShaping\GomokuGame.Plugins.AttackDefenseShaping.csproj", "{F8C5E1A6-9B7D-4E2C-D0A5-6D1B4F2C8E55}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.LocalTactical", "..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj", "{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -52,10 +62,30 @@ Global
 		{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}.Debug|x64.Build.0 = Debug|x64
 		{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}.Release|x64.ActiveCfg = Release|x64
 		{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}.Release|x64.Build.0 = Release|x64
-		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Debug|x64.ActiveCfg = Debug|x64
-		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Debug|x64.Build.0 = Debug|x64
-		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Release|x64.ActiveCfg = Release|x64
-		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Release|x64.Build.0 = Release|x64
+		{B4E1A7C2-5D3F-4A8E-9C61-2F7D0B8E4A11}.Debug|x64.ActiveCfg = Debug|x64
+		{B4E1A7C2-5D3F-4A8E-9C61-2F7D0B8E4A11}.Debug|x64.Build.0 = Debug|x64
+		{B4E1A7C2-5D3F-4A8E-9C61-2F7D0B8E4A11}.Release|x64.ActiveCfg = Release|x64
+		{B4E1A7C2-5D3F-4A8E-9C61-2F7D0B8E4A11}.Release|x64.Build.0 = Release|x64
+		{C5F2B8D3-6E4A-4B9F-AD72-3A8E1C9F5B22}.Debug|x64.ActiveCfg = Debug|x64
+		{C5F2B8D3-6E4A-4B9F-AD72-3A8E1C9F5B22}.Debug|x64.Build.0 = Debug|x64
+		{C5F2B8D3-6E4A-4B9F-AD72-3A8E1C9F5B22}.Release|x64.ActiveCfg = Release|x64
+		{C5F2B8D3-6E4A-4B9F-AD72-3A8E1C9F5B22}.Release|x64.Build.0 = Release|x64
+		{D6A3C9E4-7F5B-4C0A-BE83-4B9F2D0A6C33}.Debug|x64.ActiveCfg = Debug|x64
+		{D6A3C9E4-7F5B-4C0A-BE83-4B9F2D0A6C33}.Debug|x64.Build.0 = Debug|x64
+		{D6A3C9E4-7F5B-4C0A-BE83-4B9F2D0A6C33}.Release|x64.ActiveCfg = Release|x64
+		{D6A3C9E4-7F5B-4C0A-BE83-4B9F2D0A6C33}.Release|x64.Build.0 = Release|x64
+		{E7B4D0F5-8A6C-4D1B-CF94-5C0A3E1B7D44}.Debug|x64.ActiveCfg = Debug|x64
+		{E7B4D0F5-8A6C-4D1B-CF94-5C0A3E1B7D44}.Debug|x64.Build.0 = Debug|x64
+		{E7B4D0F5-8A6C-4D1B-CF94-5C0A3E1B7D44}.Release|x64.ActiveCfg = Release|x64
+		{E7B4D0F5-8A6C-4D1B-CF94-5C0A3E1B7D44}.Release|x64.Build.0 = Release|x64
+		{F8C5E1A6-9B7D-4E2C-D0A5-6D1B4F2C8E55}.Debug|x64.ActiveCfg = Debug|x64
+		{F8C5E1A6-9B7D-4E2C-D0A5-6D1B4F2C8E55}.Debug|x64.Build.0 = Debug|x64
+		{F8C5E1A6-9B7D-4E2C-D0A5-6D1B4F2C8E55}.Release|x64.ActiveCfg = Release|x64
+		{F8C5E1A6-9B7D-4E2C-D0A5-6D1B4F2C8E55}.Release|x64.Build.0 = Release|x64
+		{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}.Debug|x64.ActiveCfg = Debug|x64
+		{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}.Debug|x64.Build.0 = Debug|x64
+		{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}.Release|x64.ActiveCfg = Release|x64
+		{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,8 +1,8 @@
-namespace GomokuGame.Plugins.GradeMainNetwork
+namespace GomokuGame.GradeMainCore
 {
     /// <summary>
-    /// Игровые настройки сетевого плагина GradeMain (файл
-    /// <c>Документы\My Games\GomokuGame\GradeMainNetwork\settings.json</c>).
+    /// Игровые настройки плагина GradeMain-режима (файл
+    /// <c>Документы\My Games\GomokuGame\[Имя плагина]\settings.json</c>).
     /// Редактируются контролом <c>GradeMainGameSettingsControl</c>.
     /// </summary>
     public sealed class GradeMainGameSettings

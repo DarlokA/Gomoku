@@ -20,7 +20,7 @@ namespace GomokuGame.Tests
             var source = new GameSettings();
             source.XBot.PluginName = "ThreatBlockBot";
             source.XBot.NetworkName = "";
-            source.OBot.PluginName = "GradeMainNetwork";
+            source.OBot.PluginName = "DiscountedWithShaping";
             source.OBot.NetworkName = "default";
             source.XIsComputer = true;
             source.OIsComputer = true;
@@ -32,7 +32,7 @@ namespace GomokuGame.Tests
             Assert.AreEqual("ThreatBlockBot", loaded.XBot.PluginName,
                 "Плагин X должен переживать сериализацию");
             Assert.AreEqual("", loaded.XBot.NetworkName);
-            Assert.AreEqual("GradeMainNetwork", loaded.OBot.PluginName,
+            Assert.AreEqual("DiscountedWithShaping", loaded.OBot.PluginName,
                 "Плагин O должен переживать сериализацию");
             Assert.AreEqual("default", loaded.OBot.NetworkName);
         }

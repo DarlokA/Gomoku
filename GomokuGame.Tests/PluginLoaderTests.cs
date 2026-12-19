@@ -17,7 +17,16 @@ namespace GomokuGame.Tests
     public class PluginLoaderTests
     {
         private const string BotPluginName = "ThreatBlockBot";
-        private const string NetworkPluginName = "GradeMainNetwork";
+
+        /// <summary>Пять плагинов-режимов GradeMain (имя = режим обучения).</summary>
+        private static readonly string[] TrainingPluginNames =
+        {
+            "LineLengthOnly",
+            "DiscountedOutcome",
+            "DiscountedWithShaping",
+            "AttackDefenseShaping",
+            "LocalTactical"
+        };
 
         [TestMethod]
         public void Loader_Finds_Both_Plugins_And_Creates_Them()
@@ -35,9 +44,13 @@ namespace GomokuGame.Tests
             Assert.IsTrue(
                 plugins.Any(p => p.Name == BotPluginName),
                 $"Бот-плагин не загружен. Найдено: {string.Join(", ", plugins.Select(p => p.Name))}");
-            Assert.IsTrue(
-                plugins.Any(p => p.Name == NetworkPluginName),
-                $"Сетевой плагин не загружен. Найдено: {string.Join(", ", plugins.Select(p => p.Name))}");
+
+            foreach (string trainingName in TrainingPluginNames)
+            {
+                Assert.IsTrue(
+                    plugins.Any(p => p.Name == trainingName),
+                    $"Плагин «{trainingName}» не загружен. Найдено: {string.Join(", ", plugins.Select(p => p.Name))}");
+            }
 
             // Бот: без сетей, не обучается, создаётся.
             var bot = PluginLoader.FindPlugin(BotPluginName);
@@ -48,14 +61,17 @@ namespace GomokuGame.Tests
             Assert.AreEqual(0, bot.GetAvailableNetworks().Count);
             Assert.IsNotNull(bot.CreatePlugin(null), "Бот должен создаваться");
 
-            // Сеть: с сетями, обучается, создаётся (load or create в папке плагина).
-            var net = PluginLoader.FindPlugin(NetworkPluginName);
-            Assert.IsNotNull(net);
-            Assert.IsTrue(net!.HasNetworks, "Сетевой плагин работает с сетями");
-            Assert.IsTrue(net.SupportsTraining, "Сетевой плагин поддерживает обучение");
-            Assert.IsFalse(string.IsNullOrWhiteSpace(net.TrainingSettingsPath),
-                "Сетевой плагин указывает JSON-файл настроек обучения");
-            Assert.IsNotNull(net.CreatePlugin(null), "Сетевой плагин должен создаваться");
+            // Плагины-режимы: с сетями, обучаются, создаются (load or create в папке плагина).
+            foreach (string trainingName in TrainingPluginNames)
+            {
+                var net = PluginLoader.FindPlugin(trainingName);
+                Assert.IsNotNull(net, $"Дескриптор «{trainingName}» не найден");
+                Assert.IsTrue(net!.HasNetworks, $"{trainingName}: работает с сетями");
+                Assert.IsTrue(net.SupportsTraining, $"{trainingName}: поддерживает обучение");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(net.TrainingSettingsPath),
+                    $"{trainingName}: указывает JSON-файл настроек обучения");
+                Assert.IsNotNull(net.CreatePlugin(null), $"{trainingName}: должен создаваться");
+            }
         }
 
         [TestMethod]

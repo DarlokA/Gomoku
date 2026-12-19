@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
+using GomokuGame.Plugins.DiscountedWithShaping;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace GomokuGame.Tests
@@ -107,7 +108,7 @@ namespace GomokuGame.Tests
             // Буфер — тот же, что у игрока (сид seed ^ 0x5EED), иначе порядок
             // подмеси TrainMix не совпадёт с эталоном.
             var ai = CreateRefPlayer();
-            ai.MovePlugin = new GradeMainNetworkPlugin(
+            ai.MovePlugin = new DiscountedWithShapingPlugin(
                 ai.Network, criticalBuffer: ai.CriticalBuffer);
 
             Assert.AreEqual(InitialChecksum, ReferenceHash.WeightsChecksum(ai.Network),
@@ -131,7 +132,7 @@ namespace GomokuGame.Tests
             // идёт только по записи партии), у каждой партии остаётся
             // нейтральная запись.
             var reference = CreateRefPlayer();
-            reference.MovePlugin = new GradeMainNetworkPlugin(
+            reference.MovePlugin = new DiscountedWithShapingPlugin(
                 reference.Network, criticalBuffer: reference.CriticalBuffer);
             var transcripts = new List<GameTranscript>();
 
@@ -145,7 +146,7 @@ namespace GomokuGame.Tests
             // Буфер — тот, что сидирован в CreateFresh (seed ^ 0x5EED), чтобы
             // порядок подмеси совпал с эталоном.
             var learner = CreateRefPlayer();
-            var plugin = new GradeMainNetworkPlugin(
+            var plugin = new DiscountedWithShapingPlugin(
                 learner.Network, criticalBuffer: learner.CriticalBuffer);
 
             Assert.AreEqual(InitialChecksum, ReferenceHash.WeightsChecksum(learner.Network),
@@ -175,7 +176,7 @@ namespace GomokuGame.Tests
             // всё обучение идёт по нейтральной записи партии: она заполнена,
             // сеть реально обучилась, а кодировок «x4» движок не готовит.
             var ai = CreateRefPlayer();
-            ai.MovePlugin = new GradeMainNetworkPlugin(
+            ai.MovePlugin = new DiscountedWithShapingPlugin(
                 ai.Network, criticalBuffer: ai.CriticalBuffer);
 
             var result = GameSession.PlayOneGame(ai, BoardSize, BoardSize, WinLength);
@@ -192,7 +193,7 @@ namespace GomokuGame.Tests
         public void Golden_ThreeGames_Transcript_Reproduces_Played_Moves()
         {
             var ai = CreateRefPlayer();
-            ai.MovePlugin = new GradeMainNetworkPlugin(
+            ai.MovePlugin = new DiscountedWithShapingPlugin(
                 ai.Network, criticalBuffer: ai.CriticalBuffer);
 
             for (int game = 0; game < Expected.Length; game++)

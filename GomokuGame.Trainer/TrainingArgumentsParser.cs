@@ -49,34 +49,46 @@ namespace GomokuGame.Trainer
             void Put(string key, string value) => merged[key] = value;
 
             // algorithm и correction — настройки тренера (ключи CLI), не плагина.
-            Put("mode", settings.Mode);
-            Put("lr", settings.LearningRate.ToString(ci));
-            Put("discount", settings.Discount.ToString(ci));
-            Put("attackweight", settings.AttackWeight.ToString(ci));
-            Put("defenseweight", settings.DefenseWeight.ToString(ci));
-            Put("epsilon", settings.Epsilon.ToString(ci));
+            // Режим обучения задаёт плагин (ключ plugin:), а не JSON.
+            var common = settings.Common;
+            var gradient = settings.Gradient;
+            var league = settings.League;
+            var genetic = settings.Genetic;
+
+            // Общие настройки (все алгоритмы).
+            Put("seed", common.Seed.ToString(ci));
+            Put("chunk", common.Chunk.ToString(ci));
+            if (!string.IsNullOrWhiteSpace(common.Topology))
+                Put("topology", common.Topology);
+            if (!string.IsNullOrWhiteSpace(common.SaveName))
+                Put("save", common.SaveName);
+
+            // Градиентные алгоритмы (standard, bot, league).
+            Put("lr", gradient.LearningRate.ToString(ci));
+            Put("discount", gradient.Discount.ToString(ci));
+            Put("attackweight", gradient.AttackWeight.ToString(ci));
+            Put("defenseweight", gradient.DefenseWeight.ToString(ci));
+            Put("epsilon", gradient.Epsilon.ToString(ci));
 
             // Затухание epsilon: явное decay ИЛИ авто по decayTarget (как в UI).
-            if (settings.DecayExplicit)
-                Put("decay", settings.Decay.ToString(ci));
+            if (gradient.DecayExplicit)
+                Put("decay", gradient.Decay.ToString(ci));
             else
-                Put("decaytarget", settings.DecayTargetFraction.ToString(ci));
+                Put("decaytarget", gradient.DecayTargetFraction.ToString(ci));
 
-            Put("seed", settings.Seed.ToString(ci));
-            Put("games", settings.Games.ToString(ci));
-            Put("chunk", settings.Chunk.ToString(ci));
-            if (!string.IsNullOrWhiteSpace(settings.Topology))
-                Put("topology", settings.Topology);
-            if (!string.IsNullOrWhiteSpace(settings.SaveName))
-                Put("save", settings.SaveName);
-            Put("demo", settings.ShowDemo ? "1" : "0");
-            Put("warmup", settings.Warmup.ToString(ci));
-            Put("snapshotevery", settings.SnapshotEvery.ToString(ci));
-            Put("population", settings.Population.ToString(ci));
-            Put("elitecount", settings.EliteCount.ToString(ci));
-            Put("mutationsigma", settings.MutationSigma.ToString(ci));
-            Put("gamesperpair", settings.GamesPerPair.ToString(ci));
-            Put("cycles", settings.Cycles.ToString(ci));
+            Put("games", gradient.Games.ToString(ci));
+            Put("demo", gradient.ShowDemo ? "1" : "0");
+
+            // Лига (league).
+            Put("warmup", league.Warmup.ToString(ci));
+            Put("snapshotevery", league.SnapshotEvery.ToString(ci));
+
+            // Генетика (genetic).
+            Put("population", genetic.Population.ToString(ci));
+            Put("elitecount", genetic.EliteCount.ToString(ci));
+            Put("mutationsigma", genetic.MutationSigma.ToString(ci));
+            Put("gamesperpair", genetic.GamesPerPair.ToString(ci));
+            Put("cycles", genetic.Cycles.ToString(ci));
 
             // Явные ключи командной строки — поверх JSON.
             foreach (var kv in args)
@@ -103,22 +115,6 @@ namespace GomokuGame.Trainer
         private static double GetArgDouble(Dictionary<string, string> a, string key, double def)
             => a.TryGetValue(key, out var s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)
                 ? v : def;
-
-        /// <summary>
-        /// Парсит режим обучения по буквенному значению (A-E).
-        /// </summary>
-        internal static LearningMode ParseLearningMode(string value)
-        {
-            return value.ToUpperInvariant() switch
-            {
-                "A" => LearningMode.LineLengthOnly,
-                "B" => LearningMode.DiscountedOutcome,
-                "C" => LearningMode.DiscountedWithShaping,
-                "D" => LearningMode.AttackDefenseShaping,
-                "E" => LearningMode.LocalTactical,
-                _ => LearningMode.DiscountedWithShaping  // по умолчанию режим C
-            };
-        }
 
         /// <summary>
         /// Парсит режим коррекции весов по строковому значению.
@@ -170,8 +166,7 @@ namespace GomokuGame.Trainer
 
                 Topology = topology,                 // топология нейросети
 
-                Mode = ParseLearningMode(
-                    GetArgString(args, "mode", "C")) // режим обучения (A-E)
+                Plugin = GetArgString(args, "plugin", "DiscountedWithShaping") // плагин обучения (имя = режим)
             };
 
             // В зависимости от алгоритма заполняем соответствующие поля

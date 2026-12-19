@@ -26,21 +26,29 @@ namespace GomokuGame.Tests
         {
             var settings = new TrainingPluginSettings
             {
-                Mode = "D",
-                LearningRate = 0.01,
-                Discount = 0.95,
-                AttackWeight = 0.3,
-                DefenseWeight = 0.7,
-                Epsilon = 0.25,
-                DecayExplicit = false,
-                DecayTargetFraction = 0.5,
-                Seed = 7,
-                Games = 123,
-                Chunk = 17,
-                SaveName = "from_json",
-                ShowDemo = false,
-                Warmup = 11,
-                SnapshotEvery = 13
+                Common =
+                {
+                    Seed = 7,
+                    Chunk = 17,
+                    SaveName = "from_json"
+                },
+                Gradient =
+                {
+                    LearningRate = 0.01,
+                    Discount = 0.95,
+                    AttackWeight = 0.3,
+                    DefenseWeight = 0.7,
+                    Epsilon = 0.25,
+                    DecayExplicit = false,
+                    DecayTargetFraction = 0.5,
+                    Games = 123,
+                    ShowDemo = false
+                },
+                League =
+                {
+                    Warmup = 11,
+                    SnapshotEvery = 13
+                }
             };
             string path = WriteTempJson(JsonSerializer.Serialize(settings));
             try
@@ -50,13 +58,14 @@ namespace GomokuGame.Tests
                     ["settings"] = path,
                     ["algorithm"] = "standard",   // алгоритм и коррекция — настройки тренера (CLI)
                     ["correction"] = "ONCE",
+                    ["plugin"] = "AttackDefenseShaping", // режим обучения задаёт плагин
                     ["games"] = "999"   // явный CLI-аргумент перекрывает JSON
                 };
 
                 var parsed = TrainingArgumentsParser.ParseTrainingArguments(args);
 
                 Assert.AreEqual("standard", parsed.Algorithm);
-                Assert.AreEqual(LearningMode.AttackDefenseShaping, parsed.Mode);
+                Assert.AreEqual("AttackDefenseShaping", parsed.Plugin);
                 Assert.AreEqual(17, parsed.Chunk);
                 Assert.AreEqual(7, parsed.Seed);
                 Assert.AreEqual("from_json", parsed.SaveName);
@@ -89,12 +98,14 @@ namespace GomokuGame.Tests
         {
             var settings = new TrainingPluginSettings
             {
-                Topology = "",
-                Population = 6,
-                EliteCount = 2,
-                MutationSigma = 0.1,
-                GamesPerPair = 25,
-                Cycles = 4
+                Genetic =
+                {
+                    Population = 6,
+                    EliteCount = 2,
+                    MutationSigma = 0.1,
+                    GamesPerPair = 25,
+                    Cycles = 4
+                }
             };
             string path = WriteTempJson(JsonSerializer.Serialize(settings));
             try

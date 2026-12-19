@@ -72,6 +72,8 @@ namespace GomokuGame.ViewModels
                 if (string.IsNullOrWhiteSpace(value) || _settings.TrainerAlgorithm == value) return;
                 _settings.TrainerAlgorithm = value;
                 OnPropertyChanged();
+                // Контрол плагина показывает/проверяет настройки выбранного алгоритма.
+                _trainingSettingsControl?.ApplyAlgorithm(value);
                 UpdatePreview();
                 SettingsService.Save(_settings);
             }
@@ -108,6 +110,7 @@ namespace GomokuGame.ViewModels
                 SettingsService.Save(_settings);
 
                 TrainingSettingsControl = value?.Descriptor.CreateTrainingSettingsControl();
+                _trainingSettingsControl?.ApplyAlgorithm(Algorithm);
                 OnPropertyChanged(nameof(TrainingSettingsControl));
                 OnPropertyChanged(nameof(TrainingSettingsPath));
                 OnPropertyChanged(nameof(HasTrainingSettingsControl));
@@ -207,6 +210,7 @@ namespace GomokuGame.ViewModels
                 ?? TrainingPlugins.FirstOrDefault();
 
             _trainingSettingsControl = _selectedPlugin?.Descriptor.CreateTrainingSettingsControl();
+            _trainingSettingsControl?.ApplyAlgorithm(Algorithm);
 
             UpdatePreview();
         }
@@ -272,6 +276,10 @@ namespace GomokuGame.ViewModels
                 $"algorithm:{Algorithm}",
                 $"correction:{Correction}"
             };
+
+            // Плагин обучения задаёт режим (цель обучения) и читает свой JSON.
+            if (!string.IsNullOrWhiteSpace(SelectedPlugin?.Name))
+                args.Add($"plugin:{SelectedPlugin!.Name}");
 
             // Настройки плагина обучения — JSON-файлом (его пишет контрол).
             if (!string.IsNullOrWhiteSpace(TrainingSettingsPath))

@@ -28,6 +28,12 @@
     <ProjectReference Include="..\GomokuGame\GomokuGame.csproj" />
     <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
     <ProjectReference Include="..\GomokuGame.Trainer\GomokuGame.Trainer.csproj" />
+    <ProjectReference Include="..\GomokuGame.GradeMain.Core\GomokuGame.GradeMain.Core.csproj" />
+    <ProjectReference Include="..\GomokuGame.Plugins.LineLengthOnly\GomokuGame.Plugins.LineLengthOnly.csproj" />
+    <ProjectReference Include="..\GomokuGame.Plugins.DiscountedOutcome\GomokuGame.Plugins.DiscountedOutcome.csproj" />
+    <ProjectReference Include="..\GomokuGame.Plugins.DiscountedWithShaping\GomokuGame.Plugins.DiscountedWithShaping.csproj" />
+    <ProjectReference Include="..\GomokuGame.Plugins.AttackDefenseShaping\GomokuGame.Plugins.AttackDefenseShaping.csproj" />
+    <ProjectReference Include="..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj" />
   </ItemGroup>
 
   <ItemGroup>

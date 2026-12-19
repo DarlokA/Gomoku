@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
+    <ProjectReference Include="..\GomokuGame.GradeMain.Core\GomokuGame.GradeMain.Core.csproj" />
   </ItemGroup>
 
   <!-- Выкладка плагина в папку установки: Deploy\Plugins -->

@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Platforms>x64</Platforms>
+    <!-- Общие контролы настроек плагинов GradeMain (WPF UserControl) -->
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
+  </ItemGroup>
+
+  <!--
+    Общая библиотека выкладывается рядом с exe (Deploy), чтобы
+    PluginLoader (AssemblyResolve) нашёл её для всех плагинов-режимов
+    и приложение/тренер могли её загрузить.
+  -->
+  <Target Name="DeployCore" AfterTargets="Build">
+    <MakeDir Directories="$(DeployDir)" Condition="'$(DeployDir)' != ''" />
+    <Copy SourceFiles="$(TargetPath)"
+          DestinationFolder="$(DeployDir)"
+          Condition="'$(DeployDir)' != '' And Exists('$(TargetPath)')" />
+  </Target>
+
+</Project>

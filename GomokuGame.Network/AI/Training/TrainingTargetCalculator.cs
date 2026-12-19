@@ -9,9 +9,8 @@ namespace GomokuGame.AI.Training
     /// Расчёт целевых значений обучения — чистая игровая логика,
     /// не зависит от кодировки и внутренней сети. Используется и тренером
     /// GradeMain (прямой путь), и AiPlayer при обучении через плагин.
-    /// internal: параметр TrainingContext тоже internal (виден только в сборке).
     /// </summary>
-    internal static class TrainingTargetCalculator
+    public static class TrainingTargetCalculator
     {
         /// <summary>
         /// Индекс последнего хода победителя в истории (-1, если победителя нет
@@ -28,6 +27,29 @@ namespace GomokuGame.AI.Training
             }
 
             return -1;
+        }
+
+        /// <summary>
+        /// Целевое значение для одного хода истории. Приоритет — цель,
+        /// заданная плагином в <see cref="TrainingRunSettings.Target"/>;
+        /// иначе (прямой путь и старые тесты) — цель по режиму
+        /// <see cref="TrainingRunSettings.Mode"/>.
+        /// </summary>
+        public static double ComputeTarget(
+            TrainingRunSettings settings,
+            MoveRecord move,
+            int index,
+            TrainingContext context)
+        {
+            // Форсированная коррекция не зависит ни от режима, ни от цели:
+            // это показанный сети правильный ответ на прямую угрозу.
+            if (move.IsForcedCorrection)
+                return Math.Clamp(move.Criticality, 0.0, 1.0);
+
+            if (settings.Target != null)
+                return settings.Target.Compute(move, index, context);
+
+            return ComputeTarget(settings.Mode, move, index, context);
         }
 
         /// <summary>

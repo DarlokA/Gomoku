@@ -1,4 +1,4 @@
-<UserControl x:Class="GomokuGame.Plugins.GradeMainNetwork.Controls.GradeMainGameSettingsControl"
+<UserControl x:Class="GomokuGame.GradeMainCore.Controls.GradeMainGameSettingsControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Margin="0,4,0,0">

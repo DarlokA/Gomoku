@@ -2,7 +2,7 @@
 
 namespace GomokuGame.AI.Training
 {
-    internal readonly struct TrainingContext
+    public readonly struct TrainingContext
     {
         public CellState Winner { get; }
         public int LastWinnerIndex { get; }

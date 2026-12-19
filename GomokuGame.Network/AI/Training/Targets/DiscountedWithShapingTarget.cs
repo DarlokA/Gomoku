@@ -2,7 +2,7 @@
 
 namespace GomokuGame.AI.Training.Targets
 {
-    internal sealed class DiscountedWithShapingTarget : ITrainingTarget
+    public sealed class DiscountedWithShapingTarget : ITrainingTarget
     {
         private readonly DiscountedOutcomeTarget _outcome = new();
 
