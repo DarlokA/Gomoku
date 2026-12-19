@@ -12,7 +12,9 @@ namespace GomokuGame.AI.Plugins
     /// - ход выбирает плагин (<see cref="IMovePlugin.ChooseMove"/>);
     /// - случайных ходов у адаптера нет (ε-greedy живёт в AiPlayer);
     /// - завершённая партия передаётся плагину безусловно
-    ///   (<see cref="IGamePlugin.LearnFromGame"/>), даже без единого Sample;
+    ///   (<see cref="ITrainingPlugin.LearnFromGame"/>), даже без единого
+    ///   Sample — если плагин умеет учиться; правиловый бот (только
+    ///   <see cref="IGamePlugin"/>) обучение не поддерживает — loss 0;
     /// - сброс перед партией — на совести плагина (по умолчанию ничего).
     /// </summary>
     public sealed class GamePluginParticipant : IGameParticipant
@@ -39,7 +41,9 @@ namespace GomokuGame.AI.Plugins
         }
 
         public double LearnFromTranscript(GameTranscript game) =>
-            _plugin.LearnFromGame(game);
+            _plugin is ITrainingPlugin trainingPlugin
+                ? trainingPlugin.LearnFromGame(game)
+                : 0.0;
 
         public void ResetForNewGame()
         {

@@ -1,0 +1,12 @@
+<UserControl x:Class="GomokuGame.Plugins.ThreatBlockBot.Controls.BotGameSettingsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="0,4,0,0">
+        <TextBlock Text="Настройки плагина (игра):" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Вес обороны (0..):" VerticalAlignment="Center" Width="140"/>
+            <TextBox x:Name="DefenseWeightBox" Width="80"
+                     ToolTip="1.0 — атака и оборона равнозначны; меньше 1 — бот атакует активнее"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

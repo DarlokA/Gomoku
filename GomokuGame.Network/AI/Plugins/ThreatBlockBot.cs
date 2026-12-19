@@ -1,5 +1,4 @@
 using System;
-using GomokuGame.AI.Training;
 
 namespace GomokuGame.AI.Plugins
 {
@@ -37,12 +36,6 @@ namespace GomokuGame.AI.Plugins
         /// <inheritdoc />
         public string Name => "ThreatBlockBot";
 
-        /// <summary>Пустой буфер критичных семплов: бот не обучается.</summary>
-        public CriticalSampleBuffer CriticalBuffer { get; } = new();
-
-        /// <summary>Настройки обучения: у бота обучения нет (буфер пуст).</summary>
-        public TrainingRunSettings TrainingSettings { get; }
-
         /// <summary>
         /// Вес обороны (блокировки угроз противника) относительно атаки.
         /// 1.0 — атака и оборона равнозначны; значение больше 1 смещает
@@ -57,7 +50,6 @@ namespace GomokuGame.AI.Plugins
                     "Вес обороны должен быть неотрицательным числом.");
 
             DefenseWeight = defenseWeight;
-            TrainingSettings = new TrainingRunSettings { Buffer = CriticalBuffer };
         }
 
         public PluginMove? ChooseMove(Playfield field)
@@ -107,9 +99,6 @@ namespace GomokuGame.AI.Plugins
 
             return best;
         }
-
-        /// <summary>Бот не обучается: loss 0, запись партии игнорируется.</summary>
-        public double LearnFromGame(GameTranscript game) => 0.0;
 
         /// <summary>
         /// Поставит ли камень стороны (x, y) линию длиной не менее WinLength

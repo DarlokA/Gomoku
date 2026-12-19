@@ -19,7 +19,7 @@ namespace GomokuGame.Tests
     /// ходы обеих сторон в порядке их игры + итог партии. Плагин НЕ трогает
     /// кодировку, оценки сети и обучающие семплы/target/lr GradeMain.
     /// </summary>
-    public sealed class FirstFreeCellPlugin : IGamePlugin
+    public sealed class FirstFreeCellPlugin : IGamePlugin, ITrainingPlugin
     {
         // Собственная таблица обучения: сколько раз клетка реально сыграна.
         private readonly Dictionary<(int X, int Y), int> _cellVisitCounts = new();

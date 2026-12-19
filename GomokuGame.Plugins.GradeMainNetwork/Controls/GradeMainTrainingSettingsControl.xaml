@@ -1,0 +1,103 @@
+﻿<UserControl x:Class="GomokuGame.Plugins.GradeMainNetwork.Controls.GradeMainTrainingSettingsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="0,4,0,0">
+        <TextBlock Text="Настройки плагина (обучение):" FontWeight="SemiBold" Margin="0,0,0,6"/>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Строка 0: режим / epsilon -->
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Режим (A-E):" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="ModeBox" Margin="0,0,16,6" Width="80">
+                <ComboBoxItem Content="A"/>
+                <ComboBoxItem Content="B"/>
+                <ComboBoxItem Content="C"/>
+                <ComboBoxItem Content="D"/>
+                <ComboBoxItem Content="E"/>
+            </ComboBox>
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="Epsilon:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="0" Grid.Column="3" x:Name="EpsilonBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 1: LR / discount -->
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="LR:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="LrBox" Margin="0,0,16,6" Width="100"/>
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="Discount:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="1" Grid.Column="3" x:Name="DiscountBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 2: attack / defense weight -->
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Вес атаки (α):" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="2" Grid.Column="1" x:Name="AttackWeightBox" Margin="0,0,16,6" Width="100"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="Вес защиты (β):" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="2" Grid.Column="3" x:Name="DefenseWeightBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 3: decay -->
+            <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AutoDecayCheck"
+                      Content="Авто-затухание (по доле партий)" Margin="0,0,0,6"/>
+            <TextBlock Grid.Row="3" Grid.Column="2" Text="Decay:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="3" Grid.Column="3" x:Name="DecayBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 4: доля партий / seed -->
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Доля партий:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="4" Grid.Column="1" x:Name="DecayTargetBox" Margin="0,0,16,6" Width="100"/>
+            <TextBlock Grid.Row="4" Grid.Column="2" Text="Seed:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="4" Grid.Column="3" x:Name="SeedBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 5: партии / chunk -->
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="Партий (0=∞):" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="5" Grid.Column="1" x:Name="GamesBox" Margin="0,0,16,6" Width="100"/>
+            <TextBlock Grid.Row="5" Grid.Column="2" Text="Chunk:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="5" Grid.Column="3" x:Name="ChunkBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 6: имя сети / demo -->
+            <TextBlock Grid.Row="6" Grid.Column="0" Text="Имя сети:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="6" Grid.Column="1" x:Name="SaveNameBox" Margin="0,0,16,6" Width="140"/>
+            <CheckBox Grid.Row="6" Grid.Column="3" x:Name="ShowDemoCheck"
+                      Content="Показывать демо-партию" Margin="0,0,0,6"/>
+
+            <!-- Строка 7: топология -->
+            <TextBlock Grid.Row="7" Grid.Column="0" Text="Топология:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="3" x:Name="TopologyBox" Margin="0,0,0,6"
+                     ToolTip="Формат: {324,128,64,1}[Grade](Оценка позиции). Пусто — значение по умолчанию тренера."/>
+
+            <!-- Строка 8: league -->
+            <TextBlock Grid.Row="8" Grid.Column="0" Text="WarmUp (лига):" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="8" Grid.Column="1" x:Name="WarmupBox" Margin="0,0,16,6" Width="100"/>
+            <TextBlock Grid.Row="8" Grid.Column="2" Text="Snapshot:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="8" Grid.Column="3" x:Name="SnapshotBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 9: genetic -->
+            <TextBlock Grid.Row="9" Grid.Column="0" Text="Популяция:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="9" Grid.Column="1" x:Name="PopulationBox" Margin="0,0,16,6" Width="100"/>
+            <TextBlock Grid.Row="9" Grid.Column="2" Text="Элита:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="9" Grid.Column="3" x:Name="EliteBox" Margin="0,0,0,6" Width="100"/>
+
+            <!-- Строка 10: genetic -->
+            <TextBlock Grid.Row="10" Grid.Column="0" Text="Мутация σ:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBox Grid.Row="10" Grid.Column="1" x:Name="MutationSigmaBox" Margin="0,0,16,6" Width="100"/>
+            <TextBlock Grid.Row="10" Grid.Column="2" Text="Пар на пару / Циклов:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <StackPanel Grid.Row="10" Grid.Column="3" Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBox x:Name="GamesPerPairBox" Width="70"/>
+                <TextBox x:Name="CyclesBox" Width="70" Margin="8,0,0,0"/>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

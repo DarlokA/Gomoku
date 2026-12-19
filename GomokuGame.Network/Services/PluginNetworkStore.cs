@@ -20,6 +20,12 @@ namespace GomokuGame.Services
     /// </summary>
     public static class PluginNetworkStore
     {
+        /// <summary>Имя файла игровых настроек плагина (не сеть!).</summary>
+        public const string SettingsFileName = "settings.json";
+
+        /// <summary>Имя файла настроек обучения плагина (не сеть!).</summary>
+        public const string TrainingSettingsFileName = "training.json";
+
         /// <summary>Корень пользовательских данных игры.</summary>
         public static string RootDirectory =>
             Path.Combine(
@@ -41,8 +47,33 @@ namespace GomokuGame.Services
             Path.Combine(PluginDirectory(pluginName), networkName + ".json");
 
         /// <summary>
+        /// Путь к JSON-файлу игровых настроек плагина:
+        /// <c>...\GomokuGame\[Имя плагина]\settings.json</c>.
+        /// </summary>
+        public static string SettingsPath(string pluginName) =>
+            Path.Combine(PluginDirectory(pluginName), SettingsFileName);
+
+        /// <summary>
+        /// Путь к JSON-файлу настроек ОБУЧЕНИЯ плагина:
+        /// <c>...\GomokuGame\[Имя плагина]\training.json</c>. Его читает
+        /// CLI-тренер по ключу <c>settings:&lt;путь&gt;</c>.
+        /// </summary>
+        public static string TrainingSettingsPath(string pluginName) =>
+            Path.Combine(PluginDirectory(pluginName), TrainingSettingsFileName);
+
+        /// <summary>
+        /// Служебное ли имя файла (настройки плагина, а не сеть). Сравнение
+        /// без учёта регистра — файловая система Windows регистронезависима.
+        /// </summary>
+        public static bool IsReservedFileName(string fileNameWithoutExtension) =>
+            string.Equals(fileNameWithoutExtension, "settings", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fileNameWithoutExtension, "training", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
         /// Имена сетей плагина (без .json), отсортированные. Пустой список,
         /// если папка плагина отсутствует или пуста.
+        /// Служебные файлы настроек плагина (<c>settings.json</c>,
+        /// <c>training.json</c>) в список сетей НЕ попадают.
         /// </summary>
         public static IReadOnlyList<string> GetNetworkNames(string pluginName)
         {
@@ -52,7 +83,7 @@ namespace GomokuGame.Services
 
             return Directory.GetFiles(dir, "*.json")
                 .Select(Path.GetFileNameWithoutExtension)
-                .Where(n => !string.IsNullOrEmpty(n))
+                .Where(n => !string.IsNullOrEmpty(n) && !IsReservedFileName(n!))
                 .Cast<string>()
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
                 .ToList();

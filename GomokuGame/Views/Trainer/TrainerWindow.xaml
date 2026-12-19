@@ -4,23 +4,24 @@
         xmlns:converters="clr-namespace:GomokuGame.Converters"
         Title="Обучение / Трейнер"
         Icon="/GomokuGame;component/Assets/window-icon.png"
-        Width="680" Height="660"
-        MinWidth="600" MinHeight="540"
+        Width="680" Height="700"
+        MinWidth="600" MinHeight="560"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False">
 	<Window.Resources>
 		<BooleanToVisibilityConverter x:Key="BoolToVis"/>
-		<converters:InverseBooleanConverter x:Key="InverseBool"/>
 	</Window.Resources>
 	<Grid Margin="16">
 		<Grid.RowDefinitions>
-			<RowDefinition Height="Auto"/>
-			<RowDefinition Height="Auto"/>
-			<RowDefinition Height="Auto"/>
-			<RowDefinition Height="Auto"/>
-			<RowDefinition Height="Auto"/>
-			<RowDefinition Height="Auto"/>
-			<RowDefinition Height="*"/>
+			<RowDefinition Height="Auto"/><!-- путь к exe -->
+			<RowDefinition Height="Auto"/><!-- параметры поля -->
+			<RowDefinition Height="Auto"/><!-- алгоритм и коррекция (настройки тренера) -->
+			<RowDefinition Height="Auto"/><!-- выбор плагина -->
+			<RowDefinition Height="Auto"/><!-- настройки плагина (контрол) -->
+			<RowDefinition Height="Auto"/><!-- лог консоли -->
+			<RowDefinition Height="Auto"/><!-- командная строка -->
+			<RowDefinition Height="Auto"/><!-- кнопки -->
+			<RowDefinition Height="*"/><!-- лог -->
 		</Grid.RowDefinitions>
 
 		<!-- Путь к exe -->
@@ -30,226 +31,73 @@
 			<Button Content="Обзор..." Margin="8,0,0,0" Padding="10,2" Command="{Binding BrowseExeCommand}"/>
 		</StackPanel>
 
-		<!-- Режим -->
+		<!-- Общие параметры игры (единственное, что не принадлежит плагину) -->
 		<StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-			<TextBlock Text="Режим:" VerticalAlignment="Center" Width="100"/>
-			<RadioButton Content="Обучение (train)" GroupName="TrainerMode"
-                         IsChecked="{Binding IsTrainMode}" Margin="0,0,16,0" VerticalAlignment="Center"/>
-			<RadioButton Content="Матч сетей (match)" GroupName="TrainerMode"
-                         IsChecked="{Binding IsMatchMode}" VerticalAlignment="Center"/>
+			<TextBlock Text="Ширина поля:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+			<TextBox Width="60" Text="{Binding BoardWidth, UpdateSourceTrigger=PropertyChanged}"/>
+			<TextBlock Text="Высота поля:" VerticalAlignment="Center" Margin="16,0,6,0"/>
+			<TextBox Width="60" Text="{Binding BoardHeight, UpdateSourceTrigger=PropertyChanged}"/>
+			<TextBlock Text="Длина линии:" VerticalAlignment="Center" Margin="16,0,6,0"/>
+			<TextBox Width="60" Text="{Binding WinLength, UpdateSourceTrigger=PropertyChanged}"/>
 		</StackPanel>
 
-		<!-- Параметры -->
-		<Grid Grid.Row="2" Margin="0,0,0,12">
-			<Grid.ColumnDefinitions>
-				<ColumnDefinition Width="*"/>
-				<ColumnDefinition Width="*"/>
-			</Grid.ColumnDefinitions>
+		<!-- Алгоритм и коррекция — настройки тренера (не плагина) -->
+		<StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12">
+			<TextBlock Text="Алгоритм:" VerticalAlignment="Center" Width="100"/>
+			<ComboBox Width="160" ItemsSource="{Binding Algorithms}" SelectedItem="{Binding Algorithm}"/>
+			<TextBlock Text="Коррекция:" VerticalAlignment="Center" Margin="24,0,6,0"/>
+			<ComboBox Width="120" ItemsSource="{Binding Corrections}" SelectedItem="{Binding Correction}"/>
+		</StackPanel>
 
-			<StackPanel Grid.Column="0">
-				<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="Ширина поля:" Width="120" VerticalAlignment="Center"/>
-                                        <TextBox Width="80" Text="{Binding BoardWidth, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="Высота поля:" Width="120" VerticalAlignment="Center"/>
-                                        <TextBox Width="80" Text="{Binding BoardHeight, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-				<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-					<TextBlock Text="Длина линии:" Width="120" VerticalAlignment="Center"/>
-					<TextBox Width="80" Text="{Binding WinLength, UpdateSourceTrigger=PropertyChanged}"/>
-				</StackPanel>
-				<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-					<TextBlock Text="Партий:" Width="120" VerticalAlignment="Center"/>
-					<TextBox Width="80" Text="{Binding Games, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsGamesEditable}"/>
-				</StackPanel>
-				<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-					<CheckBox Content="Бесконечное обучение (до Ctrl+C)" IsChecked="{Binding IsInfinite}"
-                              IsEnabled="{Binding IsTrainMode}"
-                              ToolTip="Только для train: match всегда играет заданное число партий"/>
-				</StackPanel>
+		<!-- Выбор плагина обучения (только поддерживающие обучение) -->
+		<StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,12">
+			<TextBlock Text="Плагин обучения:" VerticalAlignment="Center" Width="140"/>
+			<ComboBox Width="240"
+                      ItemsSource="{Binding TrainingPlugins}"
+                      SelectedItem="{Binding SelectedPlugin}"/>
+		</StackPanel>
 
-				<StackPanel Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}">
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="LR:" Width="120" VerticalAlignment="Center"/>
-						<TextBox Width="80" Text="{Binding LearningRate, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Epsilon:" Width="120" VerticalAlignment="Center"/>
-						<TextBox Width="80" Text="{Binding Epsilon, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Decay:" Width="120" VerticalAlignment="Center"/>
-						<TextBox Width="80" Text="{Binding Decay, UpdateSourceTrigger=PropertyChanged}"
-                                 IsEnabled="{Binding UseAutoDecay, Converter={StaticResource InverseBool}}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<CheckBox Content="Авто-затухание" IsChecked="{Binding UseAutoDecay}" VerticalAlignment="Center"
-                                  ToolTip="decay: не отправляется — тренер подберёт затухание так, чтобы epsilon дошёл до 0.1 за долю партий ниже"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8" IsEnabled="{Binding UseAutoDecay}">
-						<TextBlock Text="Доля партий:" Width="120" VerticalAlignment="Center"/>
-						<TextBox Width="80" Text="{Binding DecayTarget, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="decayTarget: доля партий (0..1), за которую epsilon дойдёт до 0.1 (по умолчанию 0.85)"/>
-					</StackPanel>
-				</StackPanel>
-			</StackPanel>
+		<!-- Настройки выбранного плагина (контрол из DLL плагина) -->
+		<Border Grid.Row="4" BorderBrush="#BBB" BorderThickness="1" CornerRadius="3"
+				Padding="10" Margin="0,0,0,12"
+				Visibility="{Binding HasTrainingSettingsControl, Converter={StaticResource BoolToVis}}">
+			<ContentControl Content="{Binding TrainingSettingsControl}"/>
+		</Border>
 
-			<StackPanel Grid.Column="1">
-				<StackPanel Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}">
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Seed:" Width="110" VerticalAlignment="Center"/>
-						<TextBox Width="100" Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Режим (A-E):" Width="110" VerticalAlignment="Center"/>
-						<ComboBox Width="100" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Chunk:" Width="110" VerticalAlignment="Center"/>
-						<TextBox Width="100" Text="{Binding Chunk, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8"
-								Visibility="{Binding IsLeagueMode, Converter={StaticResource BoolToVis}}">
-						<TextBlock Text="WarmUp:" Width="110" VerticalAlignment="Center"/>
-						<TextBox Width="100" Text="{Binding WarmupGames, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8"
-								Visibility="{Binding IsLeagueMode, Converter={StaticResource BoolToVis}}">
-						<TextBlock Text="Snapshot:" Width="110" VerticalAlignment="Center"/>
-						<TextBox Width="100" Text="{Binding SnapshotEvery, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Visibility="{Binding IsGeneticMode, Converter={StaticResource BoolToVis}}">
-						<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-							<TextBlock Text="Популяция:" Width="110" VerticalAlignment="Center"/>
-							<TextBox Width="100" Text="{Binding Population, UpdateSourceTrigger=PropertyChanged}"/>
-						</StackPanel>
-						<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-							<TextBlock Text="Элита:" Width="110" VerticalAlignment="Center"/>
-							<TextBox Width="100" Text="{Binding EliteCount, UpdateSourceTrigger=PropertyChanged}"/>
-						</StackPanel>
-						<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-							<TextBlock Text="Мутация σ:" Width="110" VerticalAlignment="Center"/>
-							<TextBox Width="100" Text="{Binding MutationSigma, UpdateSourceTrigger=PropertyChanged}"/>
-						</StackPanel>
-						<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-							<TextBlock Text="Пар на пару:" Width="110" VerticalAlignment="Center"/>
-							<TextBox Width="100" Text="{Binding GamesPerPair, UpdateSourceTrigger=PropertyChanged}"/>
-						</StackPanel>
-						<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-							<TextBlock Text="Циклов:" Width="110" VerticalAlignment="Center"/>
-							<TextBox Width="100" Text="{Binding Cycles, UpdateSourceTrigger=PropertyChanged}"/>
-						</StackPanel>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Алгоритм:" Width="110" VerticalAlignment="Center"/>
-						<ComboBox Width="140" ItemsSource="{Binding Algorithms}" SelectedItem="{Binding Algorithm}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Коррекция:" Width="110" VerticalAlignment="Center"/>
-						<ComboBox Width="140" ItemsSource="{Binding CorrectionModes}" SelectedItem="{Binding CorrectionMode}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Имя сети:" Width="110" VerticalAlignment="Center"/>
-						<TextBox Width="160" Text="{Binding SaveName, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<CheckBox Content="Показывать демо-партию" IsChecked="{Binding ShowDemo}" Margin="0,0,0,8"/>
-				</StackPanel>
-
-				<StackPanel Visibility="{Binding IsMatchMode, Converter={StaticResource BoolToVis}}">
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Сеть X:" Width="110" VerticalAlignment="Center"/>
-						<ComboBox Width="160" IsEditable="True" ItemsSource="{Binding AvailableNetworks}"
-                                  Text="{Binding FileA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-						<TextBlock Text="Сеть O:" Width="110" VerticalAlignment="Center"/>
-						<ComboBox Width="160" IsEditable="True" ItemsSource="{Binding AvailableNetworks}"
-                                  Text="{Binding FileB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<CheckBox Content="Одна партия с логом ходов (matchlog)"
-                              IsChecked="{Binding IsMatchLogMode}" Margin="0,0,0,8"/>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8"
-                              IsEnabled="{Binding IsMatchLogMode}">
-						<TextBlock Text="Epsilon матча:" Width="110" VerticalAlignment="Center"/>
-						<TextBox Width="80" Text="{Binding MatchEpsilon, UpdateSourceTrigger=PropertyChanged}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Margin="0,0,0,8"
-                              IsEnabled="{Binding IsMatchLogMode}">
-						<TextBlock Text="Лог партии:" Width="110" VerticalAlignment="Center"/>
-						<TextBox Width="220" Text="{Binding GameLogPath, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="Файл для записи каждого хода партии (ключ log:). Пусто — лог пойдёт в консоль"/>
-						<Button Content="Обзор..." Padding="10,2" Command="{Binding BrowseGameLogCommand}"/>
-					</StackPanel>
-				</StackPanel>
-			</StackPanel>
-		</Grid>
-
-		<!-- Дополнительно: топология сети и лог консоли -->
-		<Grid Grid.Row="3" Margin="0,0,0,12">
+		<!-- Лог консоли -->
+		<Grid Grid.Row="5" Margin="0,0,0,12">
 			<Grid.ColumnDefinitions>
 				<ColumnDefinition Width="Auto"/>
 				<ColumnDefinition Width="*"/>
 				<ColumnDefinition Width="Auto"/>
 			</Grid.ColumnDefinitions>
-			<Grid.RowDefinitions>
-				<RowDefinition Height="Auto"/>
-				<RowDefinition Height="Auto"/>
-			</Grid.RowDefinitions>
-
-			<!-- Топология: только для train -->
-			<TextBlock Grid.Row="0" Grid.Column="0" Text="Топология:" Width="100"
-					   VerticalAlignment="Center"
-					   Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}"/>
-			<TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,8,0"
-					 Text="{Binding Topology, UpdateSourceTrigger=PropertyChanged}"
-					 ToolTip="Формат: {324,128,64,1}[Grade](Оценка позиции). Пусто — значение по умолчанию тренера."
-					 Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}"/>
-			<Button Grid.Row="0" Grid.Column="2" Content="По умолчанию" Padding="10,2"
-					Command="{Binding ResetTopologyCommand}"
-					IsEnabled="{Binding IsTopologyDefault, Converter={StaticResource InverseBool}}"
-					ToolTip="Очистить поле — тренер применит топологию по умолчанию"
-					Visibility="{Binding IsTrainMode, Converter={StaticResource BoolToVis}}"/>
-
-			<!-- Лог консоли: для всех команд -->
-			<TextBlock Grid.Row="1" Grid.Column="0" Text="Лог консоли:" Width="100" Margin="0,8,0,0"
+			<TextBlock Grid.Column="0" Text="Лог консоли:" Width="100"
 					   VerticalAlignment="Center"/>
-			<TextBox Grid.Row="1" Grid.Column="1" Margin="0,8,8,0"
+			<TextBox Grid.Column="1" Margin="0,0,8,0"
 					 Text="{Binding ConsoleLogPath, UpdateSourceTrigger=PropertyChanged}"
 					 ToolTip="Необязательно: файл, в который дублируется весь вывод тренера"/>
-			<Button Grid.Row="1" Grid.Column="2" Content="Обзор..." Margin="0,8,0,0" Padding="10,2"
+			<Button Grid.Column="2" Content="Обзор..." Padding="10,2"
 					Command="{Binding BrowseConsoleLogCommand}"/>
 		</Grid>
 
-		<!-- Командная строка (читаемая + редактируемая) -->
-		<StackPanel Grid.Row="4" Margin="0,0,0,12">
-			<Grid>
-				<Grid.ColumnDefinitions>
-					<ColumnDefinition Width="Auto"/>
-					<ColumnDefinition Width="*"/>
-					<ColumnDefinition Width="Auto"/>
-				</Grid.ColumnDefinitions>
-				<TextBlock Grid.Column="0" Text="Командная строка:" FontWeight="SemiBold" VerticalAlignment="Center"/>
-				<TextBox Grid.Column="1" Margin="8,0,8,0"
-						 Text="{Binding CommandLineText, UpdateSourceTrigger=LostFocus, Mode=TwoWay}"
-						 TextWrapping="Wrap" Background="#F2F2F2"
-						 KeyDown="CommandLineTextBox_KeyDown"
-						 ToolTip="Введите команду вручную и нажмите Enter или кнопку «Применить»"/>
-				<Button Grid.Column="2" Content="Применить" Padding="8,2"
-						Command="{Binding ApplyCommandLineCommand}"
-						ToolTip="Применить командную строку к полям"/>
-			</Grid>
+		<!-- Командная строка (предпросмотр) -->
+		<StackPanel Grid.Row="6" Margin="0,0,0,12">
+			<TextBlock Text="Командная строка:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+			<TextBox Margin="0,4,0,0"
+					 Text="{Binding CommandPreview, Mode=OneWay}"
+					 IsReadOnly="True"
+					 TextWrapping="Wrap" Background="#F2F2F2"/>
 		</StackPanel>
 
 		<!-- Кнопки -->
-		<StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,12">
+		<StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,12">
 			<Button Content="Очистить лог" Width="110" Margin="0,0,8,0" Padding="0,4" Command="{Binding ClearLogCommand}"/>
 			<Button Content="Остановить" Width="100" Margin="0,0,8,0" Padding="0,4" Command="{Binding StopCommand}"/>
 			<Button Content="Запустить" Width="100" Padding="0,4" IsDefault="True" Command="{Binding StartCommand}"/>
 		</StackPanel>
 
 		<!-- Лог -->
-		<Border Grid.Row="6" BorderBrush="#999" BorderThickness="1">
+		<Border Grid.Row="8" BorderBrush="#999" BorderThickness="1">
 			<ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
 				<TextBox x:Name="LogTextBox" Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True"
                          FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"

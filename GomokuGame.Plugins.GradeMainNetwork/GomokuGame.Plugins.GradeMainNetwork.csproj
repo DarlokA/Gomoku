@@ -7,6 +7,8 @@
     <Platforms>x64</Platforms>
     <!-- Плагин — отдельная DLL, грузимая в рантайме из Deploy\Plugins -->
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- Контролы настроек плагина (WPF UserControl) живут в DLL плагина -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,14 +1,89 @@
 using GomokuGame.AI.Configuration;
+using GomokuGame.AI.Training;
 using System.Globalization;
+using System.IO;
+using System.Text.Json;
 
 using static GomokuGame.AI.AiPlayer;
 namespace GomokuGame.Trainer
 {
     /// <summary>
     /// Парсер аргументов обучения для команды "train".
+    ///
+    /// Настройки плагина обучения передаются JSON-файлом по ключу
+    /// <c>settings:&lt;путь&gt;</c> (формат <see cref="TrainingPluginSettings"/>):
+    /// JSON — база, явные ключи командной строки имеют приоритет.
     /// </summary>
     public static class TrainingArgumentsParser
     {
+        /// <summary>
+        /// Подмешать JSON-настройки обучения плагина (ключ settings:) как
+        /// базовые значения аргументов. Явные аргументы командной строки
+        /// перекрывают значения из файла. Битый/отсутствующий файл —
+        /// FormatException (ловят RunGuarded в Program).
+        /// </summary>
+        private static Dictionary<string, string> ApplySettingsFile(Dictionary<string, string> args)
+        {
+            if (!args.TryGetValue("settings", out var path) || string.IsNullOrWhiteSpace(path))
+                return args;
+
+            if (!File.Exists(path))
+                throw new FormatException($"Файл настроек обучения не найден: {path}");
+
+            TrainingPluginSettings settings;
+            try
+            {
+                settings = JsonSerializer.Deserialize<TrainingPluginSettings>(
+                               File.ReadAllText(path))
+                           ?? throw new FormatException("Пустой файл настроек обучения: " + path);
+            }
+            catch (JsonException ex)
+            {
+                throw new FormatException(
+                    $"Не удалось прочитать настройки обучения ({path}): {ex.Message}");
+            }
+
+            var ci = CultureInfo.InvariantCulture;
+            var merged = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+
+            void Put(string key, string value) => merged[key] = value;
+
+            // algorithm и correction — настройки тренера (ключи CLI), не плагина.
+            Put("mode", settings.Mode);
+            Put("lr", settings.LearningRate.ToString(ci));
+            Put("discount", settings.Discount.ToString(ci));
+            Put("attackweight", settings.AttackWeight.ToString(ci));
+            Put("defenseweight", settings.DefenseWeight.ToString(ci));
+            Put("epsilon", settings.Epsilon.ToString(ci));
+
+            // Затухание epsilon: явное decay ИЛИ авто по decayTarget (как в UI).
+            if (settings.DecayExplicit)
+                Put("decay", settings.Decay.ToString(ci));
+            else
+                Put("decaytarget", settings.DecayTargetFraction.ToString(ci));
+
+            Put("seed", settings.Seed.ToString(ci));
+            Put("games", settings.Games.ToString(ci));
+            Put("chunk", settings.Chunk.ToString(ci));
+            if (!string.IsNullOrWhiteSpace(settings.Topology))
+                Put("topology", settings.Topology);
+            if (!string.IsNullOrWhiteSpace(settings.SaveName))
+                Put("save", settings.SaveName);
+            Put("demo", settings.ShowDemo ? "1" : "0");
+            Put("warmup", settings.Warmup.ToString(ci));
+            Put("snapshotevery", settings.SnapshotEvery.ToString(ci));
+            Put("population", settings.Population.ToString(ci));
+            Put("elitecount", settings.EliteCount.ToString(ci));
+            Put("mutationsigma", settings.MutationSigma.ToString(ci));
+            Put("gamesperpair", settings.GamesPerPair.ToString(ci));
+            Put("cycles", settings.Cycles.ToString(ci));
+
+            // Явные ключи командной строки — поверх JSON.
+            foreach (var kv in args)
+                merged[kv.Key] = kv.Value;
+
+            return merged;
+        }
         /// <summary>
         /// Помогает получить строковое значение из аргументов или возвращает дефолтное.
         /// </summary>
@@ -68,6 +143,10 @@ namespace GomokuGame.Trainer
         /// <returns>Объект TrainingArguments с заполненными полями.</returns>
         internal static TrainingArguments ParseTrainingArguments(Dictionary<string, string> args)
         {
+            // JSON-настройки плагина (settings:<путь>) — база, явные
+            // аргументы командной строки перекрывают значения из файла.
+            args = ApplySettingsFile(args);
+
             // Парсим алгоритм обучения (по умолчанию "standard")
             string algorithm = GetArgString(args, "algorithm", "standard");
 
@@ -130,6 +209,10 @@ namespace GomokuGame.Trainer
 
                 Correction = ParseCorrectionMode(
                     GetArgString(args, "correction", "Full")),// режим коррекции весов (FULL/ONCE/OFF/ALL)
+
+                Discount = GetArgDouble(args, "discount", 0.9),       // дисконт награды
+                AttackWeight = GetArgDouble(args, "attackweight", 0.4),   // α
+                DefenseWeight = GetArgDouble(args, "defenseweight", 0.6), // β
 
                 League = new LeagueTrainingSettings(
                     GetArg(args, "warmup", 500),              // количество партий warmup в лиге

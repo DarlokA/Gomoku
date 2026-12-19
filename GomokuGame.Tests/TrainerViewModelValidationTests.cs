@@ -1,3 +1,4 @@
+using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
 using GomokuGame.Services;
 using GomokuGame.ViewModels;
@@ -5,10 +6,14 @@ using GomokuGame.ViewModels;
 namespace GomokuGame.Tests
 {
     /// <summary>
-    /// Валидация входных данных TrainerViewModel: Validate() отклоняет значения,
-    /// которые сломали бы запуск (диапазоны, NaN, битая топология, несогласованная
-    /// генетика), и принимает дефолты UI.
-    /// Класс не параллелится: создание VM один раз пишет settings.json
+    /// Валидация входных данных TrainerViewModel: движок проверяет только
+    /// общие параметры игры (поле, линия, пути) и выбор плагина обучения;
+    /// настройки самого плагина проверяет контрол плагина
+    /// (<see cref="IPluginSettingsControl.Validate"/>).
+    ///
+    /// Плагины подставляются фейковым дескриптором — тесты не зависят от
+    /// Deploy\Plugins и не создают WPF-контролы.
+    /// Класс не параллелится: создание VM пишет settings.json
     /// (побочка UpdatePreview → SaveCommandToSettings) — файл бэкапится
     /// в TestInitialize и восстанавливается в TestCleanup.
     /// </summary>
@@ -42,12 +47,45 @@ namespace GomokuGame.Tests
             }
         }
 
-        /// <summary>
-        /// VM с дефолтами UI (train standard, 9×9) и пустой сохранённой командой,
-        /// чтобы реальный settings.json не повлиял на поля VM.
-        /// </summary>
-        private static TrainerViewModel CreateViewModel()
-            => new(new GameSettings { TrainerCommand = "" });
+        // --- Фейковые дескриптор и контрол настроек плагина ---
+
+        private sealed class FakeDescriptor : IGamePluginDescriptor
+        {
+            public string Name { get; init; } = "FakeTrainer";
+            public bool HasNetworks => false;
+            public bool SupportsTraining { get; init; } = true;
+            public string? TrainingSettingsPath { get; init; } = "training.json";
+            public Func<IPluginSettingsControl?>? ControlFactory { get; init; }
+            public int ControlCreations { get; private set; }
+
+            public IReadOnlyList<string> GetAvailableNetworks() => Array.Empty<string>();
+            public IGamePlugin CreatePlugin(string? networkName)
+                => throw new NotSupportedException("Тестовому дескриптору не нужен плагин.");
+            public IPluginSettingsControl? CreateTrainingSettingsControl()
+            {
+                ControlCreations++;
+                return ControlFactory?.Invoke();
+            }
+        }
+
+        private sealed class FakeControl : IPluginSettingsControl
+        {
+            public string SettingsPath { get; init; } = "training.json";
+            public IReadOnlyList<string> Errors { get; set; } = Array.Empty<string>();
+            public int SaveCalls { get; private set; }
+
+            public void Save() => SaveCalls++;
+            public IReadOnlyList<string> Validate() => Errors;
+        }
+
+        /// <summary>VM с фейковым обучаемым плагином и пустой сохранённой командой.</summary>
+        private static (TrainerViewModel Vm, FakeDescriptor Descriptor, FakeControl Control) CreateViewModel()
+        {
+            var control = new FakeControl();
+            var descriptor = new FakeDescriptor { ControlFactory = () => control };
+            var vm = new TrainerViewModel(new GameSettings { TrainerCommand = "" }, new[] { descriptor });
+            return (vm, descriptor, control);
+        }
 
         private static void AssertNoErrors(IReadOnlyList<string> errors)
             => Assert.AreEqual(0, errors.Count, string.Join(" | ", errors));
@@ -60,14 +98,14 @@ namespace GomokuGame.Tests
         [TestMethod]
         public void DefaultUiValues_ProduceNoErrors()
         {
-            var vm = CreateViewModel();
+            var (vm, _, _) = CreateViewModel();
             AssertNoErrors(vm.Validate());
         }
 
         [TestMethod]
         public void BoardSize_OutOfRange_ProducesErrors()
         {
-            var vm = CreateViewModel();
+            var (vm, _, _) = CreateViewModel();
             vm.BoardWidth = 4;
             vm.BoardHeight = 31;
 
@@ -79,7 +117,7 @@ namespace GomokuGame.Tests
         [TestMethod]
         public void WinLength_OutOfRange_ProducesError()
         {
-            var vm = CreateViewModel(); // поле 9×9
+            var (vm, _, _) = CreateViewModel(); // поле 9×9
 
             vm.WinLength = 2; // меньше 3
             AssertHasError(vm.Validate(), "Длина линии");
@@ -92,185 +130,171 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void Match_RequiresPositiveGames()
+        public void NoTrainingPlugin_ProducesError()
         {
-            var vm = CreateViewModel();
-            vm.IsMatchMode = true;
+            var vm = new TrainerViewModel(
+                new GameSettings { TrainerCommand = "" },
+                Array.Empty<IGamePluginDescriptor>());
 
-            vm.Games = 0;
-            AssertHasError(vm.Validate(), "Партий");
-
-            vm.Games = 10;
-            AssertNoErrors(vm.Validate());
+            Assert.IsNull(vm.SelectedPlugin);
+            AssertHasError(vm.Validate(), "Плагин обучения не выбран");
         }
 
         [TestMethod]
-        public void Train_NonInfinite_RequiresPositiveGames()
+        public void NonTrainingPlugin_IsExcludedFromList()
         {
-            var vm = CreateViewModel(); // train, «Бесконечное» выключено
+            var bot = new FakeDescriptor { Name = "Bot", SupportsTraining = false };
+            var trainer = new FakeDescriptor { Name = "Trainer", SupportsTraining = true };
 
-            vm.Games = 0;
-            AssertHasError(vm.Validate(), "Партий");
+            var vm = new TrainerViewModel(
+                new GameSettings { TrainerCommand = "" },
+                new[] { bot, trainer });
 
-            vm.IsInfinite = true; // games:0 шлётся намеренно
-            vm.Games = 0;
-            AssertNoErrors(vm.Validate());
+            Assert.AreEqual(1, vm.TrainingPlugins.Count);
+            Assert.AreEqual("Trainer", vm.SelectedPlugin?.Name);
         }
 
         [TestMethod]
-        public void Epsilon_MustBeFiniteUnitInterval()
+        public void PluginControlErrors_AreIncludedInValidate()
         {
-            var vm = CreateViewModel();
+            var (vm, _, control) = CreateViewModel();
 
-            vm.Epsilon = 1.5;
+            control.Errors = new[] { "Epsilon: 2 — допустимо от 0 до 1." };
             AssertHasError(vm.Validate(), "Epsilon");
 
-            vm.Epsilon = double.NaN;
-            AssertHasError(vm.Validate(), "Epsilon");
-
-            vm.Epsilon = 0.5;
+            control.Errors = Array.Empty<string>();
             AssertNoErrors(vm.Validate());
         }
 
         [TestMethod]
-        public void LearningRate_MustBePositiveAndFinite()
+        public void MissingTrainingSettingsPath_ProducesError()
         {
-            var vm = CreateViewModel();
+            var descriptor = new FakeDescriptor { TrainingSettingsPath = null };
+            var vm = new TrainerViewModel(
+                new GameSettings { TrainerCommand = "" },
+                new[] { descriptor });
 
-            vm.LearningRate = 0;
-            AssertHasError(vm.Validate(), "LR");
-
-            vm.LearningRate = -0.1;
-            AssertHasError(vm.Validate(), "LR");
-
-            vm.LearningRate = 0.001;
-            AssertNoErrors(vm.Validate());
-        }
-
-        [TestMethod]
-        public void Decay_ManualAndAuto_TriggersValidation()
-        {
-            var vm = CreateViewModel();
-
-            // Ручной режим (авто выключен по умолчанию).
-            vm.Decay = 0;
-            AssertHasError(vm.Validate(), "Decay");
-            vm.Decay = 0.9995;
-            AssertNoErrors(vm.Validate());
-
-            // Авто-режим: decay не отправляется, важен decayTarget.
-            vm.UseAutoDecay = true;
-            vm.DecayTarget = 0;
-            AssertHasError(vm.Validate(), "decayTarget");
-            vm.DecayTarget = 0.85;
-            AssertNoErrors(vm.Validate());
-        }
-
-        [TestMethod]
-        public void Genetic_RequiresCoherentParameters()
-        {
-            var vm = CreateViewModel();
-            vm.Algorithm = "genetic";
-
-            vm.Population = 1;      // турниру нужно минимум 2 особи
-            vm.EliteCount = 4;      // больше популяции
-            vm.GamesPerPair = 0;
-
-            var errors = vm.Validate();
-            AssertHasError(errors, "Популяция");
-            AssertHasError(errors, "Элита");
-            AssertHasError(errors, "Пар на пару");
-
-            vm.Population = 8;
-            vm.EliteCount = 4;
-            vm.GamesPerPair = 100;
-            vm.Cycles = 0; // 0 = бесконечно
-            AssertNoErrors(vm.Validate());
-        }
-
-        [TestMethod]
-        public void Genetic_IgnoresGradientOnlyFields()
-        {
-            // lr/epsilon/games для genetic не отправляются — их значения
-            // не должны блокировать запуск.
-            var vm = CreateViewModel();
-            vm.Algorithm = "genetic";
-            vm.LearningRate = -5;
-            vm.Epsilon = 9;
-            vm.Games = 0;
-
-            AssertNoErrors(vm.Validate());
-        }
-
-        [TestMethod]
-        public void Topology_IsParsedBeforeLaunch()
-        {
-            var vm = CreateViewModel();
-
-            vm.Topology = "{324,64,1}"; // нет [подписей](обработчика)
-            AssertHasError(vm.Validate(), "Топология");
-
-            vm.Topology = "{324,64,1}[Grade](Оценка позиции)";
-            AssertNoErrors(vm.Validate());
-
-            vm.Topology = ""; // пустая = дефолт тренера
-            AssertNoErrors(vm.Validate());
-        }
-
-        [TestMethod]
-        public void League_RequiresPositiveWarmupAndSnapshot()
-        {
-            var vm = CreateViewModel();
-            vm.Algorithm = "league";
-
-            vm.WarmupGames = -1;
-            vm.SnapshotEvery = 0;
-
-            var errors = vm.Validate();
-            AssertHasError(errors, "WarmUp");
-            AssertHasError(errors, "Snapshot");
-
-            vm.WarmupGames = 500;
-            vm.SnapshotEvery = 100;
-            AssertNoErrors(vm.Validate());
-        }
-
-        [TestMethod]
-        public void MatchLog_RequiresValidEpsilon()
-        {
-            var vm = CreateViewModel();
-            vm.IsMatchMode = true;
-            vm.IsMatchLogMode = true;
-
-            vm.MatchEpsilon = 2;
-            AssertHasError(vm.Validate(), "Epsilon матча");
-
-            vm.MatchEpsilon = 0.4;
-            AssertNoErrors(vm.Validate());
-        }
-
-        [TestMethod]
-        public void SaveName_WithInvalidFileNameChars_ProducesError()
-        {
-            var vm = CreateViewModel();
-
-            vm.SaveName = "net*work";
-            AssertHasError(vm.Validate(), "Имя сети");
-
-            vm.SaveName = "network_genetic";
-            AssertNoErrors(vm.Validate());
+            AssertHasError(vm.Validate(), "не указал файл настроек обучения");
         }
 
         [TestMethod]
         public void InvalidConsoleLogPath_ProducesError()
         {
-            var vm = CreateViewModel();
+            var (vm, _, _) = CreateViewModel();
 
             vm.ConsoleLogPath = "log\0.txt"; // NUL в пути — ArgumentException
             AssertHasError(vm.Validate(), "Лог консоли");
 
             vm.ConsoleLogPath = "";
             AssertNoErrors(vm.Validate());
+        }
+
+        [TestMethod]
+        public void CommandPreview_UsesSettingsJsonPath()
+        {
+            var (vm, _, _) = CreateViewModel();
+
+            Assert.IsTrue(vm.CommandPreview.Contains("train"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("settings:training.json"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("width:9"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("height:9"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("win:5"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("algorithm:standard"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("correction:FULL"), vm.CommandPreview);
+        }
+
+        [TestMethod]
+        public void AlgorithmAndCorrection_AreTrainerSettings_InCommand()
+        {
+            var settings = new GameSettings { TrainerCommand = "" };
+            var descriptor = new FakeDescriptor();
+            var vm = new TrainerViewModel(settings, new[] { descriptor });
+
+            vm.Algorithm = "genetic";
+            vm.Correction = "ONCE";
+
+            Assert.IsTrue(vm.CommandPreview.Contains("algorithm:genetic"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("correction:ONCE"), vm.CommandPreview);
+            Assert.AreEqual("genetic", settings.TrainerAlgorithm);
+            Assert.AreEqual("ONCE", settings.TrainerCorrection);
+            AssertNoErrors(vm.Validate());
+        }
+
+        [TestMethod]
+        public void AlgorithmAndCorrection_AreRestoredFromSettings()
+        {
+            var settings = new GameSettings
+            {
+                TrainerCommand = "",
+                TrainerAlgorithm = "league",
+                TrainerCorrection = "OFF"
+            };
+            var vm = new TrainerViewModel(settings, new[] { new FakeDescriptor() });
+
+            Assert.AreEqual("league", vm.Algorithm);
+            Assert.AreEqual("OFF", vm.Correction);
+            Assert.IsTrue(vm.CommandPreview.Contains("algorithm:league"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("correction:OFF"), vm.CommandPreview);
+        }
+
+        [TestMethod]
+        public void UnknownAlgorithmOrCorrection_ProducesError()
+        {
+            var settings = new GameSettings
+            {
+                TrainerCommand = "",
+                TrainerAlgorithm = "nonsense",
+                TrainerCorrection = "BROKEN"
+            };
+            var vm = new TrainerViewModel(settings, new[] { new FakeDescriptor() });
+
+            var errors = vm.Validate();
+            AssertHasError(errors, "Алгоритм");
+            AssertHasError(errors, "Коррекция");
+        }
+
+        [TestMethod]
+        public void PluginChange_CreatesNewControl_AndPersistsSelection()
+        {
+            var controlA = new FakeControl();
+            var controlB = new FakeControl();
+            var descriptorA = new FakeDescriptor
+            {
+                Name = "PluginA",
+                TrainingSettingsPath = "a.json",
+                ControlFactory = () => controlA
+            };
+            var descriptorB = new FakeDescriptor
+            {
+                Name = "PluginB",
+                TrainingSettingsPath = "b.json",
+                ControlFactory = () => controlB
+            };
+
+            var settings = new GameSettings { TrainerCommand = "" };
+            var vm = new TrainerViewModel(settings, new[] { descriptorA, descriptorB });
+
+            Assert.AreSame(controlA, vm.TrainingSettingsControl);
+            Assert.IsTrue(vm.CommandPreview.Contains("settings:a.json"), vm.CommandPreview);
+
+            vm.SelectedPlugin = vm.TrainingPlugins[1];
+
+            Assert.AreSame(controlB, vm.TrainingSettingsControl);
+            Assert.IsTrue(vm.CommandPreview.Contains("settings:b.json"), vm.CommandPreview);
+            Assert.AreEqual("PluginB", settings.TrainerPluginName);
+        }
+
+        [TestMethod]
+        public void SavedPluginSelection_IsRestored()
+        {
+            var descriptorA = new FakeDescriptor { Name = "PluginA", TrainingSettingsPath = "a.json" };
+            var descriptorB = new FakeDescriptor { Name = "PluginB", TrainingSettingsPath = "b.json" };
+
+            var vm = new TrainerViewModel(
+                new GameSettings { TrainerCommand = "", TrainerPluginName = "PluginB" },
+                new[] { descriptorA, descriptorB });
+
+            Assert.AreEqual("PluginB", vm.SelectedPlugin?.Name);
         }
     }
 }

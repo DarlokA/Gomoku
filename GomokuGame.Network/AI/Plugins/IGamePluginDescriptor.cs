@@ -11,23 +11,26 @@ namespace GomokuGame.AI.Plugins
     /// (<c>PluginLoader</c>) сканирует папку, находит все типы, реализующие
     /// этот интерфейс, и показывает их в UI.
     ///
-    /// Разделение ролей:
-    /// - <see cref="IGamePluginDescriptor"/> — ВНЕШНИЙ контракт (что UI и
-    ///   загрузчик знают о плагине): имя, сети, создание экземпляра;
-    /// - <see cref="IGamePlugin"/> — ВНУТРЕННИЙ контракт (как плагин играет:
-    ///   <see cref="IMovePlugin.ChooseMove"/> + <see cref="IGamePlugin.LearnFromGame"/>).
+    /// API плагина состоит из ДВУХ интерфейсов:
+    /// - <see cref="IGamePlugin"/> — игра (выбор хода), обязателен для всех;
+    /// - <see cref="ITrainingPlugin"/> — обучение; поддерживает ли плагин
+    ///   обучение, сообщает признак <see cref="SupportsTraining"/>.
+    ///
+    /// Настройки плагина — его собственные: движок про них ничего не знает
+    /// и получает готовый контрол (<see cref="IPluginSettingsControl"/>)
+    /// отдельно для игры (<see cref="CreateGameSettingsControl"/>) и для
+    /// обучения (<see cref="CreateTrainingSettingsControl"/>). Пользователь
+    /// выбрал плагин в UI — показывается его панель настроек.
     ///
     /// Плагин может работать с сетями (<see cref="HasNetworks"/> = true):
     /// тогда UI выбирает конкретную сеть внутри плагина, а плагин хранит
     /// свои сети в <c>Документы\My Games\GomokuGame\[Имя плагина]\</c>.
-    /// Плагин без сетей (правиловый бот) <see cref="HasNetworks"/> = false —
-    /// в UI сеть для него не выбирается.
     /// </summary>
     public interface IGamePluginDescriptor
     {
         /// <summary>
         /// Имя плагина. Одновременно совпадает с именем папки, где плагин
-        /// хранит свои сети (<c>...\GomokuGame\[Имя]\</c>).
+        /// хранит свои сети и настройки (<c>...\GomokuGame\[Имя]\</c>).
         /// </summary>
         string Name { get; }
 
@@ -36,6 +39,12 @@ namespace GomokuGame.AI.Plugins
         /// внутри плагина. У правилового бота — false.
         /// </summary>
         bool HasNetworks { get; }
+
+        /// <summary>
+        /// Плагин поддерживает обучение (реализует <see cref="ITrainingPlugin"/>).
+        /// У правилового бота — false: в окне обучения такой плагин не выбирается.
+        /// </summary>
+        bool SupportsTraining { get; }
 
         /// <summary>
         /// Имена сетей, доступных этому плагину (без расширения). Пустой
@@ -60,5 +69,25 @@ namespace GomokuGame.AI.Plugins
         /// <param name="plugin">Экземпляр, созданный этим дескриптором.</param>
         /// <param name="networkName">Сеть, с которой создан плагин (если есть).</param>
         void SavePlugin(IGamePlugin plugin, string? networkName) { }
+
+        /// <summary>
+        /// Контрол с настройками плагина ДЛЯ ИГРЫ (WPF-элемент). Null —
+        /// у плагина нет игровых настроек. Новый экземпляр на каждый вызов:
+        /// окно настроек показывает контрол выбранного плагина.
+        /// </summary>
+        IPluginSettingsControl? CreateGameSettingsControl() => null;
+
+        /// <summary>
+        /// Контрол с настройками плагина ДЛЯ ОБУЧЕНИЯ (WPF-элемент). Null —
+        /// плагин не поддерживает обучение (<see cref="SupportsTraining"/> = false).
+        /// </summary>
+        IPluginSettingsControl? CreateTrainingSettingsControl() => null;
+
+        /// <summary>
+        /// Путь к JSON-файлу настроек обучения плагина (его читает
+        /// CLI-тренер по ключу <c>settings:&lt;путь&gt;</c>). Null — плагин
+        /// не поддерживает обучение.
+        /// </summary>
+        string? TrainingSettingsPath => null;
     }
 }

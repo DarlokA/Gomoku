@@ -31,10 +31,11 @@
 			<RowDefinition Height="Auto"/><!-- X: игрок/комп -->
 			<RowDefinition Height="Auto"/><!-- X: плагин -->
 			<RowDefinition Height="Auto"/><!-- X: сеть -->
+			<RowDefinition Height="Auto"/><!-- X: настройки плагина -->
 			<RowDefinition Height="Auto"/><!-- O: игрок/комп -->
 			<RowDefinition Height="Auto"/><!-- O: плагин -->
 			<RowDefinition Height="Auto"/><!-- O: сеть -->
-			<RowDefinition Height="Auto"/><!-- имя ai -->
+			<RowDefinition Height="Auto"/><!-- O: настройки плагина -->
 			<RowDefinition Height="Auto"/><!-- вкл/выкл лог -->
 			<RowDefinition Height="Auto"/><!-- кнопки -->
 		</Grid.RowDefinitions>
@@ -116,7 +117,7 @@
 		</StackPanel>
 
 		<!-- Крестики: сеть внутри плагина -->
-		<StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,0,0,20">
+		<StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,0,0,8">
 			<TextBlock Text="Сеть X:" VerticalAlignment="Center" Width="140"/>
 			<ComboBox Width="220"
                       ItemsSource="{Binding XNetworkOptions}"
@@ -124,8 +125,11 @@
                       IsEnabled="{Binding XHasNetworks}"/>
 		</StackPanel>
 
+		<!-- Крестики: панель настроек выбранного плагина (контрол из DLL плагина) -->
+		<ContentControl Grid.Row="7" Content="{Binding XSettingsControl}" Margin="0,0,0,16"/>
+
 		<!-- Нолики -->
-		<StackPanel Grid.Row="7" Margin="0,0,0,12">
+		<StackPanel Grid.Row="8" Margin="0,0,0,12">
 			<TextBlock Text="Нолики:" FontWeight="SemiBold"/>
 			<StackPanel Orientation="Horizontal" Margin="0,4,0,0">
 				<RadioButton Content="Человек" GroupName="OPlayer"
@@ -138,7 +142,7 @@
 		</StackPanel>
 
 		<!-- Нолики: плагин -->
-		<StackPanel Grid.Row="8" Orientation="Horizontal" Margin="0,0,0,8">
+		<StackPanel Grid.Row="9" Orientation="Horizontal" Margin="0,0,0,8">
 			<TextBlock Text="Плагин O:" VerticalAlignment="Center" Width="140"/>
 			<ComboBox Width="220"
                       ItemsSource="{Binding OPluginOptions}"
@@ -147,7 +151,7 @@
 		</StackPanel>
 
 		<!-- Нолики: сеть внутри плагина -->
-		<StackPanel Grid.Row="9" Orientation="Horizontal" Margin="0,0,0,20">
+		<StackPanel Grid.Row="10" Orientation="Horizontal" Margin="0,0,0,8">
 			<TextBlock Text="Сеть O:" VerticalAlignment="Center" Width="140"/>
 			<ComboBox Width="220"
                       ItemsSource="{Binding ONetworkOptions}"
@@ -155,17 +159,11 @@
                       IsEnabled="{Binding OHasNetworks}"/>
 		</StackPanel>
 
-		<!-- Выбор сети (легаси, прямой путь AiPlayer) -->
-		<StackPanel Grid.Row="10" Orientation="Horizontal" Margin="0,0,0,20">
-			<TextBlock Text="Сеть:" VerticalAlignment="Center" Width="140"/>
-			<ComboBox Width="220"
-              ItemsSource="{Binding AvailableNetworks}"
-              SelectedItem="{Binding SelectedNetwork}"
-              IsEnabled="{Binding AnyComputer}"/>
-		</StackPanel>
+		<!-- Нолики: панель настроек выбранного плагина (контрол из DLL плагина) -->
+		<ContentControl Grid.Row="11" Content="{Binding OSettingsControl}" Margin="0,0,0,16"/>
 
 		<!-- Лог партий -->
-		<StackPanel Grid.Row="11" Orientation="Horizontal" Margin="0,0,0,20">
+		<StackPanel Grid.Row="12" Orientation="Horizontal" Margin="0,0,0,20">
 			<TextBlock Text="Лог партий:" VerticalAlignment="Center" Width="140"/>
 			<CheckBox Content="Вести лог в текстовый файл"
               IsChecked="{Binding EnableGameLog}"
@@ -173,7 +171,7 @@
 		</StackPanel>
 
 		<!-- Кнопки -->
-		<StackPanel Grid.Row="12" Orientation="Horizontal" HorizontalAlignment="Right">
+		<StackPanel Grid.Row="13" Orientation="Horizontal" HorizontalAlignment="Right">
 			<Button Content="Сохранить" Width="90" Margin="0,0,8,0"
                     IsDefault="True"
                     Command="{Binding SaveCommand}"/>

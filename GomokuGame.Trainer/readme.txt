@@ -46,6 +46,16 @@ GomokuGame Trainer
 
 ОБЩИЕ АРГУМЕНТЫ ОБУЧЕНИЯ (train, все алгоритмы, кроме указанных исключений)
 ---------------------------------------------------------------------------
+    settings:<путь>     JSON-файл настроек обучения плагина (формат TrainingPluginSettings:
+                        mode, lr, discount, attackWeight, defenseWeight, epsilon,
+                        decayExplicit, decay, decayTargetFraction, seed, games, chunk,
+                        topology, saveName, showDemo, warmup, snapshotEvery, population,
+                        eliteCount, mutationSigma, gamesPerPair, cycles).
+                        Значения из файла — базовые; явные ключи командной строки
+                        имеют приоритет. Настройки тренера (не плагина) — algorithm:,
+                        correction:, width/height/win — в JSON не входят; выбор алгоритма
+                        и коррекции в окне обучения задаёт тренер. Отсутствующий или
+                        битый файл — ошибка конфигурации (exit 1).
     width:N / height:N  Размер доски по осям (по умолчанию 9x9; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
     mode:A|B|C|D|E      Режим обучения (по умолчанию C)
@@ -69,6 +79,10 @@ GomokuGame Trainer
                         (по умолчанию 0.85; действует только при авто-расчёте decay)
     correction:Full|Once|Off|All
                         Режим коррекции критического буфера (по умолчанию Full)
+    discount:double     Дисконт будущей награды (по умолчанию 0.9)
+    attackweight:double Вес атаки α в режиме AttackDefenseShaping (по умолчанию 0.4)
+    defenseweight:double
+                        Вес защиты β в режиме AttackDefenseShaping (по умолчанию 0.6)
     demo:1|0            Показывать демо-партию после каждого чанка (по умолчанию 1)
 
 

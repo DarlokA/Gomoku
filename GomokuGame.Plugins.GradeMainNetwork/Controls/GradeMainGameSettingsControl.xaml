@@ -1,0 +1,10 @@
+<UserControl x:Class="GomokuGame.Plugins.GradeMainNetwork.Controls.GradeMainGameSettingsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="0,4,0,0">
+        <TextBlock Text="Настройки плагина (игра):" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <CheckBox x:Name="RotatingCheck"
+                  Content="Ротация оценки (TTA) — усреднение по 4 ориентациям поля"
+                  ToolTip="Точнее оценивает позицию, но медленнее в 4 раза"/>
+    </StackPanel>
+</UserControl>

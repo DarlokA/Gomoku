@@ -39,17 +39,22 @@ namespace GomokuGame.Tests
                 plugins.Any(p => p.Name == NetworkPluginName),
                 $"Сетевой плагин не загружен. Найдено: {string.Join(", ", plugins.Select(p => p.Name))}");
 
-            // Бот: без сетей, создаётся.
+            // Бот: без сетей, не обучается, создаётся.
             var bot = PluginLoader.FindPlugin(BotPluginName);
             Assert.IsNotNull(bot);
             Assert.IsFalse(bot!.HasNetworks, "Бот не работает с сетями");
+            Assert.IsFalse(bot.SupportsTraining, "Бот не поддерживает обучение");
+            Assert.IsNull(bot.TrainingSettingsPath, "У бота нет JSON-настроек обучения");
             Assert.AreEqual(0, bot.GetAvailableNetworks().Count);
             Assert.IsNotNull(bot.CreatePlugin(null), "Бот должен создаваться");
 
-            // Сеть: с сетями, создаётся (load or create в папке плагина).
+            // Сеть: с сетями, обучается, создаётся (load or create в папке плагина).
             var net = PluginLoader.FindPlugin(NetworkPluginName);
             Assert.IsNotNull(net);
             Assert.IsTrue(net!.HasNetworks, "Сетевой плагин работает с сетями");
+            Assert.IsTrue(net.SupportsTraining, "Сетевой плагин поддерживает обучение");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(net.TrainingSettingsPath),
+                "Сетевой плагин указывает JSON-файл настроек обучения");
             Assert.IsNotNull(net.CreatePlugin(null), "Сетевой плагин должен создаваться");
         }
 

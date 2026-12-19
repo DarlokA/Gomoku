@@ -205,6 +205,54 @@ namespace GomokuGame.Models
             }
         }
 
+        private string _trainerPluginName = "";
+        /// <summary>
+        /// Имя плагина обучения, выбранного в окне тренера. Настройки самого
+        /// плагина хранятся в его JSON-файле, здесь — только выбор плагина.
+        /// </summary>
+        public string TrainerPluginName
+        {
+            get => _trainerPluginName;
+            set
+            {
+                if (_trainerPluginName == value) return;
+                _trainerPluginName = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _trainerAlgorithm = "standard";
+        /// <summary>
+        /// Алгоритм обучения, выбранный в окне тренера (standard / bot /
+        /// league / genetic). Настройка тренера (движка), а не плагина.
+        /// </summary>
+        public string TrainerAlgorithm
+        {
+            get => _trainerAlgorithm;
+            set
+            {
+                if (_trainerAlgorithm == value) return;
+                _trainerAlgorithm = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _trainerCorrection = "FULL";
+        /// <summary>
+        /// Режим коррекции весов, выбранный в окне тренера
+        /// (FULL / ONCE / OFF / ALL). Настройка тренера (движка), а не плагина.
+        /// </summary>
+        public string TrainerCorrection
+        {
+            get => _trainerCorrection;
+            set
+            {
+                if (_trainerCorrection == value) return;
+                _trainerCorrection = value;
+                OnPropertyChanged();
+            }
+        }
+
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? name = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

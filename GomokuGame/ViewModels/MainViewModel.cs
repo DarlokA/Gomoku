@@ -339,7 +339,8 @@ namespace GomokuGame.ViewModels
 
                 try
                 {
-                    plugin.LearnFromGame(_transcript);
+                    if (plugin is ITrainingPlugin trainingPlugin)
+                        trainingPlugin.LearnFromGame(_transcript);
                     descriptor.SavePlugin(plugin, network);
                 }
                 catch

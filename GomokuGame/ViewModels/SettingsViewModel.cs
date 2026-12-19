@@ -1,4 +1,5 @@
-﻿using GomokuGame.Models;
+﻿using GomokuGame.AI.Plugins;
+using GomokuGame.Models;
 using GomokuGame.Services;
 using System;
 using System.Collections.Generic;
@@ -148,22 +149,29 @@ namespace GomokuGame.ViewModels
 
         public bool AnyComputer => XIsComputer || OIsComputer;
 
-        public List<string> AvailableNetworks { get; }
-
-        public string SelectedNetwork
-        {
-            get => _selectedNetwork;
-            set => SetProperty(ref _selectedNetwork, value);
-        }
-        private string _selectedNetwork;
-
         // --- Выбор плагинов соперников (по одному на сторону) ---
 
         /// <summary>Все загруженные плагины (Deploy\Plugins).</summary>
         public IReadOnlyList<PluginChoiceItem> XPluginOptions { get; }
         public IReadOnlyList<PluginChoiceItem> OPluginOptions { get; }
 
-        /// <summary>Плагин за X; при смене — пересчёт списка его сетей.</summary>
+        /// <summary>Контрол игровых настроек плагина X (панель настроек).</summary>
+        public IPluginSettingsControl? XSettingsControl
+        {
+            get => _xSettingsControl;
+            private set => SetProperty(ref _xSettingsControl, value);
+        }
+        private IPluginSettingsControl? _xSettingsControl;
+
+        /// <summary>Контрол игровых настроек плагина O (панель настроек).</summary>
+        public IPluginSettingsControl? OSettingsControl
+        {
+            get => _oSettingsControl;
+            private set => SetProperty(ref _oSettingsControl, value);
+        }
+        private IPluginSettingsControl? _oSettingsControl;
+
+        /// <summary>Плагин за X; при смене — пересчёт списка его сетей и панели настроек.</summary>
         public PluginChoiceItem? XPlugin
         {
             get => _xPlugin;
@@ -173,11 +181,12 @@ namespace GomokuGame.ViewModels
                 RefreshXNetworks();
                 OnPropertyChanged(nameof(XHasNetworks));
                 OnPropertyChanged(nameof(XNetworkOptions));
+                XSettingsControl = _xPlugin?.Descriptor.CreateGameSettingsControl();
             }
         }
         private PluginChoiceItem? _xPlugin;
 
-        /// <summary>Плагин за O; при смене — пересчёт списка его сетей.</summary>
+        /// <summary>Плагин за O; при смене — пересчёт списка его сетей и панели настроек.</summary>
         public PluginChoiceItem? OPlugin
         {
             get => _oPlugin;
@@ -187,6 +196,7 @@ namespace GomokuGame.ViewModels
                 RefreshONetworks();
                 OnPropertyChanged(nameof(OHasNetworks));
                 OnPropertyChanged(nameof(ONetworkOptions));
+                OSettingsControl = _oPlugin?.Descriptor.CreateGameSettingsControl();
             }
         }
         private PluginChoiceItem? _oPlugin;
@@ -247,17 +257,6 @@ namespace GomokuGame.ViewModels
 
             _xIsComputer = source.XIsComputer;
             _oIsComputer = source.OIsComputer;
-            _selectedNetwork = string.IsNullOrEmpty(source.SelectedNetwork)
-                ? AiService.DefaultNetwork
-                : source.SelectedNetwork;
-
-            AvailableNetworks = AiService.GetAvailableNetworks();
-
-            // Если выбранной сети нет в списке — добавим
-            if (!((List<string>)AvailableNetworks).Contains(_selectedNetwork))
-            {
-                ((List<string>)AvailableNetworks).Add(_selectedNetwork);
-            }
 
             // Плагины из Deploy\Plugins; сохранённые имена ищем в списке.
             var descriptors = PluginLoader.LoadPlugins();
@@ -280,6 +279,10 @@ namespace GomokuGame.ViewModels
             if (!string.IsNullOrEmpty(source.OBot.NetworkName))
                 _oNetwork = source.OBot.NetworkName;
 
+            // Панели настроек выбранных плагинов (контролы из DLL плагинов).
+            XSettingsControl = _xPlugin?.Descriptor.CreateGameSettingsControl();
+            OSettingsControl = _oPlugin?.Descriptor.CreateGameSettingsControl();
+
             SaveCommand = new RelayCommand(() => RequestClose?.Invoke(true), () => CanSave);
             CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false));
         }
@@ -288,6 +291,11 @@ namespace GomokuGame.ViewModels
 
         public void ApplyTo(GameSettings target)
         {
+            // Настройки плагинов сохраняем в их JSON-файлы (контролы сами
+            // пишут файлы при изменении, Save — страховка перед закрытием).
+            XSettingsControl?.Save();
+            OSettingsControl?.Save();
+
             target.EnableGameLog = EnableGameLog;
             target.BoardWidth = BoardWidth;
             target.BoardHeight = BoardHeight;
@@ -296,7 +304,6 @@ namespace GomokuGame.ViewModels
             target.OColor = OColor.Hex;
             target.XIsComputer = XIsComputer;
             target.OIsComputer = OIsComputer;
-            target.SelectedNetwork = SelectedNetwork;
 
             // Выбор плагинов за стороны (имена — для serialизации в settings.json).
             target.XBot.PluginName = XPlugin?.Name ?? "";

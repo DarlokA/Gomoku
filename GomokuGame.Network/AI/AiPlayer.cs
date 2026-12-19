@@ -84,7 +84,7 @@ namespace GomokuGame.AI
         public NetworkTopology Topology { get; }
 
         // ----- Гиперпараметры и счётчики обучения -----
-        // Когда подключён обучающий плагин (IGamePlugin), владельцем этих
+        // Когда подключён обучающий плагин (ITrainingPlugin), владельцем этих
         // значений становится plugin.TrainingSettings: свойства игрока —
         // фасад, проксирующий на активный плагин. Запись ai.* после
         // подключения доходит до плагина, чтение (движок, сериализация,
@@ -94,7 +94,7 @@ namespace GomokuGame.AI
         // подключения плагина (SyncFrom переносит их в TrainingSettings).
 
         private Training.TrainingRunSettings? ActiveTraining =>
-            MovePlugin is IGamePlugin gamePlugin ? gamePlugin.TrainingSettings : null;
+            MovePlugin is ITrainingPlugin trainingPlugin ? trainingPlugin.TrainingSettings : null;
 
         private double _learningRate = 0.01;
         public double LearningRate
@@ -148,9 +148,9 @@ namespace GomokuGame.AI
         /// (X — столбец, Y — строка, от нуля). ε-greedy и обучающая
         /// обвязка (LastBestCandidate/LastMostCritical) остаются в AiPlayer.
         /// По умолчанию null — игрок умеет играть «в лоб» (без плагина),
-        /// но не учиться: обучение возможно только через IGamePlugin.
+        /// но не учиться: обучение возможно только через ITrainingPlugin.
         ///
-        /// Если подключаемый плагин обучается (IGamePlugin), его настройки
+        /// Если подключаемый плагин обучается (ITrainingPlugin), его настройки
         /// обучения наследуют текущие гиперпараметры и счётчики игрока —
         /// так `ai.Correction/Mode/...`, выставленные ДО подключения,
         /// доходят до цикла плагина, и фасад (свойства выше) остаётся
@@ -164,8 +164,8 @@ namespace GomokuGame.AI
                 // Синхронизируем ДО присваивания: пока _movePlugin ещё null
                 // (или прежний), геттеры-фасад читают приватные поля игрока,
                 // и SyncFrom копирует именно их, а не значения прежнего плагина.
-                if (value is IGamePlugin gamePlugin)
-                    gamePlugin.TrainingSettings.SyncFrom(this);
+                if (value is ITrainingPlugin trainingPlugin)
+                    trainingPlugin.TrainingSettings.SyncFrom(this);
 
                 _movePlugin = value;
             }
@@ -610,7 +610,7 @@ namespace GomokuGame.AI
         /// плагин сам извлекает из записи, ЧЕМУ и КАК учиться; игрок
         /// обновляет только свои счётчики и ε-greedy.
         ///
-        /// Обучение в проекте идёт ТОЛЬКО через <see cref="IGamePlugin"/>
+        /// Обучение в проекте идёт ТОЛЬКО через <see cref="ITrainingPlugin"/>
         /// (прямой путь по старой истории MoveRecord удалён): без
         /// обучающего плагина игрок умеет играть, но не учиться.
         /// </summary>
@@ -619,10 +619,10 @@ namespace GomokuGame.AI
             if (game == null)
                 throw new ArgumentNullException(nameof(game));
 
-            if (MovePlugin is not IGamePlugin gamePlugin)
+            if (MovePlugin is not ITrainingPlugin trainingPlugin)
                 throw new InvalidOperationException(
                     "Обучение требует подключённого обучающего плагина " +
-                    "(IGamePlugin): прямой путь по истории MoveRecord удалён.");
+                    "(ITrainingPlugin): прямой путь по истории MoveRecord удалён.");
 
             // Аналог пустой истории: ни одного обучающего семпла —
             // обучения нет, эпизод не засчитывается.
@@ -633,7 +633,7 @@ namespace GomokuGame.AI
             if (samples == 0)
                 return 0;
 
-            double loss = gamePlugin.LearnFromGame(game);
+            double loss = trainingPlugin.LearnFromGame(game);
 
             // EpisodesTrained/LastAverageLoss больше не трогаем:
             // свойства — фасад на TrainingSettings плагина, а их

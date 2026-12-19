@@ -180,15 +180,9 @@ namespace GomokuGame.Tests
             var bot = new ThreatBlockBot();
 
             Assert.AreEqual("ThreatBlockBot", bot.Name);
-            Assert.IsNotNull(bot.CriticalBuffer, "Буфер обязан существовать (контракт)");
-            Assert.IsNotNull(bot.TrainingSettings);
-            Assert.AreSame(bot.CriticalBuffer, bot.TrainingSettings.Buffer);
-
-            var transcript = new GameTranscript(9, 9, 5);
-            transcript.Complete(CellState.Own);
-
-            Assert.AreEqual(0.0, bot.LearnFromGame(transcript),
-                "Бот не обучается — loss 0");
+            Assert.IsInstanceOfType(bot, typeof(IGamePlugin), "Бот — игровой плагин");
+            Assert.IsNotInstanceOfType(bot, typeof(ITrainingPlugin),
+                "Бот не поддерживает обучение (нет ITrainingPlugin)");
         }
 
         [TestMethod]

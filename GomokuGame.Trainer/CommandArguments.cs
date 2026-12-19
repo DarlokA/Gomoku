@@ -31,6 +31,9 @@ namespace GomokuGame.Trainer
 
         public bool ShowDemo { get; set; }
         public CorrectionMode Correction { get; set; }
+        public double Discount { get; set; }
+        public double AttackWeight { get; set; }
+        public double DefenseWeight { get; set; }
         public LeagueTrainingSettings League { get; set; }
     }
 

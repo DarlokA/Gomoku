@@ -60,6 +60,8 @@ namespace GomokuGame.Models
 
         public bool HasNetworks => Descriptor.HasNetworks;
 
+        public bool SupportsTraining => Descriptor.SupportsTraining;
+
         public override string ToString() => Name;
     }
 }

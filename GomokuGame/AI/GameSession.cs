@@ -251,7 +251,7 @@ namespace GomokuGame.AI
 
         /// <summary>
         /// Проверка конфигурации обучения: прямого пути без плагина больше нет,
-        /// поэтому обучающаяся партия требует подключённого <see cref="IGamePlugin"/>.
+        /// поэтому обучающаяся партия требует подключённого <see cref="ITrainingPlugin"/>.
         /// Ошибка конфигурации называется сразу, до первого хода.
         /// </summary>
         public static void RequireTrainingPlugin(AiPlayer player)
@@ -259,10 +259,10 @@ namespace GomokuGame.AI
             if (player == null)
                 throw new ArgumentNullException(nameof(player));
 
-            if (player.MovePlugin is not IGamePlugin)
+            if (player.MovePlugin is not ITrainingPlugin)
                 throw new InvalidOperationException(
                     "Обучение требует подключённого обучающего плагина " +
-                    "(IGamePlugin): прямой путь по истории MoveRecord удалён. " +
+                    "(ITrainingPlugin): прямой путь по истории MoveRecord удалён. " +
                     "Подключите плагин (например, GradeMainNetworkPlugin) до обучения.");
         }
 

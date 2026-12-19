@@ -27,7 +27,7 @@ namespace GomokuGame.AI.Plugins
     // Методы EncodeState/EvaluateMove/TrainOnState остались как обычные
     // публичные методы класса: ими пользуется обвязка LastBestCandidate
     // и тесты эквивалентности кодировок с прямым путём.
-    public sealed class GradeMainNetworkPlugin : IGamePlugin
+    public sealed class GradeMainNetworkPlugin : IGamePlugin, ITrainingPlugin
     {
         private readonly NeuralNetwork _network;
         private readonly bool _useRotatingEvaluation;
