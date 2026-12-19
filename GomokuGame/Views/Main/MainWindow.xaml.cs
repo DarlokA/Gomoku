@@ -82,9 +82,7 @@ namespace GomokuGame
                 GameSettings? settings = _vm?.Settings;
                 if (settings != null)
                     SettingsService.Save(settings);
-                AiPlayer? palyer = _vm?.Ai;
-                if (palyer != null)
-                    AiService.Save(palyer);
+                _vm?.SavePlugins();      // сохранить обученные сети плагинов
             }
 
             _cursorX?.Dispose();

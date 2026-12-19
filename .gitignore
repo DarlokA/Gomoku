@@ -6,6 +6,9 @@
 **/obj/
 .vs/
 *.user
+
+# Папка конфигурации Deploy (артефакты установки: exe + Deploy\Plugins)
+/Deploy/
 /GomokuGame.Trainer/Сеть_A_2-С.txt
 /GomokuGame.Trainer/Сеть_A_2-С2.txt
 /GomokuGame.Trainer/Сеть_A_2.txt

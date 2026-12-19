@@ -1,0 +1,87 @@
+using GomokuGame.AI.Plugins;
+using GomokuGame.Services;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace GomokuGame.Tests
+{
+    /// <summary>
+    /// Интеграционная проверка загрузчика плагинов: реальные DLL из
+    /// <c>Deploy\Plugins</c> (или bin\...\Plugins) грузятся через
+    /// <see cref="PluginLoader"/>, и их дескрипторы доступны UI.
+    ///
+    /// Папка плагинов ищется поиском вверх от сборки теста до корня
+    /// репозитория; если плагины не выложены — тест становится
+    /// неопределённым (не провальным), чтобы не ломать чистую сборку.
+    /// </summary>
+    [TestClass]
+    public class PluginLoaderTests
+    {
+        private const string BotPluginName = "ThreatBlockBot";
+        private const string NetworkPluginName = "GradeMainNetwork";
+
+        [TestMethod]
+        public void Loader_Finds_Both_Plugins_And_Creates_Them()
+        {
+            var pluginsDir = FindPluginsDirectory();
+            if (pluginsDir == null)
+                Assert.Inconclusive(
+                    "Папка плагинов не найдена — соберите решение (Deploy\\Plugins).");
+
+            PluginLoader.PluginsDirectory = pluginsDir;
+            PluginLoader.Refresh();
+
+            var plugins = PluginLoader.LoadPlugins();
+
+            Assert.IsTrue(
+                plugins.Any(p => p.Name == BotPluginName),
+                $"Бот-плагин не загружен. Найдено: {string.Join(", ", plugins.Select(p => p.Name))}");
+            Assert.IsTrue(
+                plugins.Any(p => p.Name == NetworkPluginName),
+                $"Сетевой плагин не загружен. Найдено: {string.Join(", ", plugins.Select(p => p.Name))}");
+
+            // Бот: без сетей, создаётся.
+            var bot = PluginLoader.FindPlugin(BotPluginName);
+            Assert.IsNotNull(bot);
+            Assert.IsFalse(bot!.HasNetworks, "Бот не работает с сетями");
+            Assert.AreEqual(0, bot.GetAvailableNetworks().Count);
+            Assert.IsNotNull(bot.CreatePlugin(null), "Бот должен создаваться");
+
+            // Сеть: с сетями, создаётся (load or create в папке плагина).
+            var net = PluginLoader.FindPlugin(NetworkPluginName);
+            Assert.IsNotNull(net);
+            Assert.IsTrue(net!.HasNetworks, "Сетевой плагин работает с сетями");
+            Assert.IsNotNull(net.CreatePlugin(null), "Сетевой плагин должен создаваться");
+        }
+
+        [TestMethod]
+        public void Loader_Does_Not_Throw_On_Missing_Directory()
+        {
+            PluginLoader.PluginsDirectory =
+                Path.Combine(Path.GetTempPath(), "no_such_plugins_dir_" + System.Guid.NewGuid());
+            PluginLoader.Refresh();
+
+            var plugins = PluginLoader.LoadPlugins();   // не должен бросить
+
+            Assert.AreEqual(0, plugins.Count, "Нет папки — пустой список");
+        }
+
+        /// <summary>
+        /// Поиск папки плагинов: поднимаемся от сборки теста вверх к корню
+        /// репозитория и берём Deploy\Plugins (fallback — bin\...\Plugins
+        /// главного проекта не рассматриваем, Deploy — канонический путь).
+        /// </summary>
+        private static string? FindPluginsDirectory()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+
+            for (int i = 0; i < 10 && dir != null; i++, dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "Deploy", "Plugins");
+                if (Directory.Exists(candidate))
+                    return candidate;
+            }
+
+            return null;
+        }
+    }
+}

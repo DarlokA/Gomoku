@@ -1,0 +1,16 @@
+<Project>
+
+  <!--
+    Общие свойства сборки для всех проектов репозитория.
+
+    DeployDir / DeployPluginsDir — папки конфигурации Deploy: исполняемые
+    файлы приложения выкладываются в Deploy, плагины — в Deploy\Plugins.
+    Используется post-build targets проектов (см. GomokuGame.csproj и
+    GomokuGame.Plugins.*.csproj).
+  -->
+  <PropertyGroup>
+    <DeployDir>$(MSBuildThisFileDirectory)Deploy\</DeployDir>
+    <DeployPluginsDir>$(DeployDir)Plugins\</DeployPluginsDir>
+  </PropertyGroup>
+
+</Project>

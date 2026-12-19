@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Platforms>x64</Platforms>
+    <!-- Плагин — отдельная DLL, грузимая в рантайме из Deploy\Plugins -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
+  </ItemGroup>
+
+  <!-- Выкладка плагина в папку установки: Deploy\Plugins -->
+  <Target Name="DeployPlugin" AfterTargets="Build">
+    <MakeDir Directories="$(DeployPluginsDir)" Condition="'$(DeployPluginsDir)' != ''" />
+    <Copy SourceFiles="$(TargetPath)"
+          DestinationFolder="$(DeployPluginsDir)"
+          Condition="'$(DeployPluginsDir)' != '' And Exists('$(TargetPath)')" />
+  </Target>
+
+</Project>

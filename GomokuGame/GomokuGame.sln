@@ -15,6 +15,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Visualizer", "..
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.CriticalSamplesBrowser", "..\GomokuGame.CriticalSamplesBrowser\GomokuGame.CriticalSamplesBrowser.csproj", "{F433E6AA-35F9-4416-8C16-4028392DEFB4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.ThreatBlockBot", "..\GomokuGame.Plugins.ThreatBlockBot\GomokuGame.Plugins.ThreatBlockBot.csproj", "{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.GradeMainNetwork", "..\GomokuGame.Plugins.GradeMainNetwork\GomokuGame.Plugins.GradeMainNetwork.csproj", "{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -41,8 +45,17 @@ Global
 		{C2214CDC-02D6-4E56-AB4D-CF2FD78541A0}.Release|x64.ActiveCfg = Release|x64
 		{C2214CDC-02D6-4E56-AB4D-CF2FD78541A0}.Release|x64.Build.0 = Release|x64
 		{F433E6AA-35F9-4416-8C16-4028392DEFB4}.Debug|x64.ActiveCfg = Debug|x64
+		{F433E6AA-35F9-4416-8C16-4028392DEFB4}.Debug|x64.Build.0 = Debug|x64
 		{F433E6AA-35F9-4416-8C16-4028392DEFB4}.Release|x64.ActiveCfg = Release|x64
 		{F433E6AA-35F9-4416-8C16-4028392DEFB4}.Release|x64.Build.0 = Release|x64
+		{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}.Debug|x64.ActiveCfg = Debug|x64
+		{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}.Debug|x64.Build.0 = Debug|x64
+		{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}.Release|x64.ActiveCfg = Release|x64
+		{7C41A2E9-3B58-4F1D-9E62-0A8B1C3D5E74}.Release|x64.Build.0 = Release|x64
+		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Debug|x64.ActiveCfg = Debug|x64
+		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Debug|x64.Build.0 = Debug|x64
+		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Release|x64.ActiveCfg = Release|x64
+		{9D52B3F0-4C69-4A2E-8F73-1B9C2D4E6F85}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

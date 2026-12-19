@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace GomokuGame.Models
@@ -90,6 +91,61 @@ namespace GomokuGame.Models
         private bool _xIsComputer;
         private bool _oIsComputer;
         private string _selectedNetwork = "network_a_15_big";
+
+        private SideBotSettings _xBot = new();
+        private SideBotSettings _oBot = new();
+
+        /// <summary>
+        /// Бот за X: плагин (из Deploy\Plugins) + сеть внутри плагина.
+        /// Заполняется из настроек UI; при старте партии MainViewModel
+        /// создаёт плагин через дескриптор из PluginLoader.
+        ///
+        /// Сеттер нужен System.Text.Json: get-only свойства объектов
+        /// десериализатор пропускает (настройки ботов терялись при загрузке).
+        /// </summary>
+        public SideBotSettings XBot
+        {
+            get => _xBot;
+            set
+            {
+                var next = value ?? new SideBotSettings();
+                if (ReferenceEquals(_xBot, next)) return;
+
+                _xBot.Changed -= OnSideBotChanged;
+                _xBot = next;
+                _xBot.Changed += OnSideBotChanged;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>Бот за O: плагин + сеть внутри плагина.</summary>
+        public SideBotSettings OBot
+        {
+            get => _oBot;
+            set
+            {
+                var next = value ?? new SideBotSettings();
+                if (ReferenceEquals(_oBot, next)) return;
+
+                _oBot.Changed -= OnSideBotChanged;
+                _oBot = next;
+                _oBot.Changed += OnSideBotChanged;
+                OnPropertyChanged();
+            }
+        }
+
+        public GameSettings()
+        {
+            _xBot.Changed += OnSideBotChanged;
+            _oBot.Changed += OnSideBotChanged;
+        }
+
+        private void OnSideBotChanged(object? sender, EventArgs e)
+        {
+            OnPropertyChanged(ReferenceEquals(sender, _xBot)
+                ? nameof(XBot)
+                : nameof(OBot));
+        }
 
         /// <summary>
         /// Крестики играет компьютер.

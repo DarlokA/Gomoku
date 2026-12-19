@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GomokuGame.AI;
+using GomokuGame.AI.Configuration;
+
+namespace GomokuGame.Services
+{
+    /// <summary>
+    /// Хранилище сетей игрового плагина. Сети плагина лежат в подпапке с
+    /// именем плагина: <c>Документы\My Games\GomokuGame\[Имя плагина]\*.json</c>.
+    ///
+    /// Это позволяет плагину с сетями выбирать ТОЛЬКО совместимые с ним сети
+    /// (свою топологию) и не смешивать их с сетями других плагинов и с сетями
+    /// левого хранения (корень <c>...\GomokuGame\</c>).
+    ///
+    /// Хелпер живёт в <c>GomokuGame.Network</c>, чтобы проекты-плагины
+    /// (отдельные DLL) могли им пользоваться без ссылки на приложение.
+    /// </summary>
+    public static class PluginNetworkStore
+    {
+        /// <summary>Корень пользовательских данных игры.</summary>
+        public static string RootDirectory =>
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "My Games",
+                "GomokuGame");
+
+        /// <summary>Папка сетей конкретного плагина.</summary>
+        public static string PluginDirectory(string pluginName)
+        {
+            if (string.IsNullOrWhiteSpace(pluginName))
+                throw new ArgumentException("Имя плагина не задано.", nameof(pluginName));
+
+            return Path.Combine(RootDirectory, pluginName);
+        }
+
+        /// <summary>Полный путь к файлу сети плагина (без создания папки).</summary>
+        public static string NetworkPath(string pluginName, string networkName) =>
+            Path.Combine(PluginDirectory(pluginName), networkName + ".json");
+
+        /// <summary>
+        /// Имена сетей плагина (без .json), отсортированные. Пустой список,
+        /// если папка плагина отсутствует или пуста.
+        /// </summary>
+        public static IReadOnlyList<string> GetNetworkNames(string pluginName)
+        {
+            var dir = PluginDirectory(pluginName);
+            if (!Directory.Exists(dir))
+                return Array.Empty<string>();
+
+            return Directory.GetFiles(dir, "*.json")
+                .Select(Path.GetFileNameWithoutExtension)
+                .Where(n => !string.IsNullOrEmpty(n))
+                .Cast<string>()
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Загрузить сеть плагина; если файла нет — создать новую с заданной
+        /// топологией. Путь к файлу проставляется игроку (Save работает).
+        /// </summary>
+        public static AiPlayer LoadOrCreate(
+            string pluginName,
+            string networkName,
+            int seed = 0,
+            NetworkTopology? topology = null)
+        {
+            var path = NetworkPath(pluginName, networkName);
+            return AiPlayer.LoadOrCreate(path, seed, topology);
+        }
+
+        /// <summary>
+        /// Создать папку сетей плагина (если ещё нет). Вызывается при первом
+        /// сохранении, чтобы не плодить пустые папки у плагинов без сетей.
+        /// </summary>
+        public static void EnsureDirectory(string pluginName)
+        {
+            Directory.CreateDirectory(PluginDirectory(pluginName));
+        }
+    }
+}

@@ -1,21 +1,33 @@
-﻿using GomokuGame.AI;
+using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
 using GomokuGame.Services;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Threading;
 
 namespace GomokuGame.ViewModels
 {
+    /// <summary>
+    /// Главная VM игры. Компьютерная сторона (X или O) — это игровой плагин,
+    /// выбранный в настройках: дескриптор из <see cref="PluginLoader"/>
+    /// (папка Deploy\Plugins) + имя сети внутри плагина с сетями. За X и за O
+    /// могут быть загружены два разных плагина одновременно.
+    /// </summary>
     public class MainViewModel : ViewModelBase
     {
-        private AiPlayer? _ai;
+        // Плагины за стороны: плагин + дескриптор + имя сети (для сохранения).
+        private IGamePlugin? _xPlugin;
+        private IGamePluginDescriptor? _xDescriptor;
+        private string? _xNetworkName;
+        private string? _xPluginError;
 
-        public AiPlayer? Ai => _ai;
+        private IGamePlugin? _oPlugin;
+        private IGamePluginDescriptor? _oDescriptor;
+        private string? _oNetworkName;
+        private string? _oPluginError;
 
         private GameBoard _board;
         private readonly GameSettings _settings;
@@ -24,11 +36,9 @@ namespace GomokuGame.ViewModels
 
         private GameLogger? _logger;
 
-        // Нейтральная запись текущей партии (для обучения плагина по
-        // контракту LearnFromGame) и обучающая обвязка последнего хода
-        // компьютера, которую MakeMove приклеивает к записи.
+        // Нейтральная запись текущей партии: ход записывается ДО изменения
+        // доски; после партии передаётся плагинам через LearnFromGame.
         private GameTranscript? _transcript;
-        private TranscriptMove? _pendingAiTranscript;
 
         public ObservableCollection<CellViewModel> Cells { get; } = new();
 
@@ -68,9 +78,13 @@ namespace GomokuGame.ViewModels
         public string XColor => _settings.XColor;
         public string OColor => _settings.OColor;
 
-        
+
         private bool IsCurrentPlayerComputer() =>
                         CurrentPlayer == CellState.Own ? _settings.XIsComputer : _settings.OIsComputer;
+
+        /// <summary>Плагин текущей компьютерной стороны (null — не выбран).</summary>
+        private IGamePlugin? CurrentPlugin() =>
+            CurrentPlayer == CellState.Own ? _xPlugin : _oPlugin;
 
         private bool _isComputerThinking;
         public bool IsComputerThinking
@@ -90,7 +104,7 @@ namespace GomokuGame.ViewModels
             _settings = SettingsService.Load();
             _settings.PropertyChanged += OnSettingsChanged;
 
-            RebuildAi();   // ← вместо старого LoadOrCreate
+            RebuildPlugins();   // ← плагины за стороны из настроек
 
             _board = new GameBoard(_settings.BoardWidth, _settings.BoardHeight, _settings.WinLength);
 
@@ -108,37 +122,73 @@ namespace GomokuGame.ViewModels
             InitializeBoard();
         }
 
-        private void RebuildAi()
+        /// <summary>
+        /// Пересоздать плагины за стороны по настройкам. Компьютерная сторона
+        /// без выбранного плагина остаётся без плагина — ход она делать не
+        /// будет, диагностика уходит в статус.
+        /// </summary>
+        private void RebuildPlugins()
         {
-            _ai = null;
+            _xPlugin = null;
+            _oPlugin = null;
+            _xDescriptor = null;
+            _oDescriptor = null;
+            _xNetworkName = null;
+            _oNetworkName = null;
+            _xPluginError = null;
+            _oPluginError = null;
 
-            if (_settings.XIsComputer || _settings.OIsComputer)
+            if (_settings.XIsComputer)
+                BuildSidePlugin(_settings.XBot, side: "X",
+                    out _xPlugin, out _xDescriptor, out _xNetworkName, out _xPluginError);
+
+            if (_settings.OIsComputer)
+                BuildSidePlugin(_settings.OBot, side: "O",
+                    out _oPlugin, out _oDescriptor, out _oNetworkName, out _oPluginError);
+        }
+
+        private static void BuildSidePlugin(
+            SideBotSettings bot,
+            string side,
+            out IGamePlugin? plugin,
+            out IGamePluginDescriptor? descriptor,
+            out string? networkName,
+            out string? error)
+        {
+            plugin = null;
+            descriptor = null;
+            networkName = null;
+            error = null;
+
+            if (string.IsNullOrWhiteSpace(bot.PluginName))
             {
-                _ai = AiService.LoadOrCreateNamed(_settings.SelectedNetwork);
-                _ai.Epsilon = 0.0;
-                _ai.UseRotatingEvaluation = false;   // ← TTA при игре в UI
+                error = $"Плагин {side} не выбран — настройте соперника в настройках игры";
+                return;
+            }
 
-                // Игра идёт через плагин (контракт IMovePlugin):
-                // вход — всё поле только для чтения, выход — координаты хода.
-                // Сетевая механика (плоскости 9×9, обход, аргмакс) — внутри плагина.
-                var plugin = new GradeMainNetworkPlugin(
-                    _ai.Network,
-                    useRotatingEvaluation: _ai.UseRotatingEvaluation);
+            var d = PluginLoader.FindPlugin(bot.PluginName);
+            if (d == null)
+            {
+                // Плагин не найден: показываем, что загрузилось и почему.
+                var loaded = string.Join(", ", PluginLoader.LoadPlugins().Select(p => p.Name));
+                var errs = PluginLoader.LastErrors.Count > 0
+                    ? " Ошибки: " + string.Join(" | ", PluginLoader.LastErrors)
+                    : "";
+                error = $"Плагин {side} '{bot.PluginName}' не найден. Загружено: [{loaded}].{errs}";
+                return;
+            }
 
-                // Шаг 3: буфер критичных семплов принадлежит плагину.
-                // Загрузка сети восстановила его снимок в собственный буфер
-                // игрока (плагина ещё нет) — передаём состояние буферу
-                // плагина; после подключения AiPlayer.CriticalBuffer — фасад
-                // на буфер плагина, и сохранение (Save) берёт снимок с него.
-                plugin.CriticalBuffer.RestoreState(
-                    _ai.CriticalBuffer.Snapshot(),
-                    _ai.CriticalBuffer.LearnedSamplesCount,
-                    _ai.CriticalBuffer.TotalAttemptsToLearn);
-
-                // Гиперпараметры обучения принадлежат плагину: при назначении
-                // MovePlugin он унаследует Mode и прочие настройки, которые
-                // загрузка сети восстановила в игроке из файла.
-                _ai.MovePlugin = plugin;
+            try
+            {
+                plugin = d.CreatePlugin(bot.NetworkName);
+                descriptor = d;
+                networkName = bot.NetworkName;
+            }
+            catch (Exception ex)
+            {
+                // Сетевой плагин не создался (битый файл сети и т.п.) —
+                // сторона остаётся без плагина; диагностика — в статусе.
+                error = $"Ошибка плагина {side} '{bot.PluginName}': {ex.GetType().Name}: {ex.Message}";
             }
         }
 
@@ -149,9 +199,11 @@ namespace GomokuGame.ViewModels
                 || e.PropertyName == nameof(GameSettings.WinLength)
                 || e.PropertyName == nameof(GameSettings.SelectedNetwork)
                 || e.PropertyName == nameof(GameSettings.XIsComputer)
-                || e.PropertyName == nameof(GameSettings.OIsComputer))
+                || e.PropertyName == nameof(GameSettings.OIsComputer)
+                || e.PropertyName == nameof(GameSettings.XBot)
+                || e.PropertyName == nameof(GameSettings.OBot))
             {
-                RebuildAi();
+                RebuildPlugins();
                 NewGame();
             }
             else if (e.PropertyName == nameof(GameSettings.XColor)
@@ -188,28 +240,47 @@ namespace GomokuGame.ViewModels
             _logger?.Save();
         }
 
+        /// <summary>
+        /// Сохранить состояние плагинов за стороны (обученные сети — в папки
+        /// плагинов). Вызывается при закрытии окна.
+        /// </summary>
+        public void SavePlugins()
+        {
+            SaveSidePlugin(_xPlugin, _xDescriptor, _xNetworkName);
+            SaveSidePlugin(_oPlugin, _oDescriptor, _oNetworkName);
+        }
+
+        private static void SaveSidePlugin(
+            IGamePlugin? plugin,
+            IGamePluginDescriptor? descriptor,
+            string? networkName)
+        {
+            if (plugin == null || descriptor == null) return;
+
+            try
+            {
+                descriptor.SavePlugin(plugin, networkName);
+            }
+            catch
+            {
+                // Сохранение не должно ронять закрытие окна.
+            }
+        }
+
         private void MakeMove(CellViewModel cell)
         {
-            // Запись партии: ход ДО изменения доски. Для хода компьютера
-            // заготовка уже собрана в MakeComputerMove (с подсказками движка);
-            // ход человека записывается без обучающего семпла.
+            // Запись партии: ход ДО изменения доски. Ход человека и ход
+            // компьютера записываются одинаково — обучающая обвязка
+            // (критичность, семплы) остаётся внутри плагина.
             if (_transcript != null)
             {
-                if (_pendingAiTranscript != null)
+                _transcript.AddMove(new TranscriptMove
                 {
-                    _transcript.AddMove(_pendingAiTranscript);
-                    _pendingAiTranscript = null;
-                }
-                else
-                {
-                    _transcript.AddMove(new TranscriptMove
-                    {
-                        Field = Playfield.From(_board, CurrentPlayer),
-                        Player = CurrentPlayer,
-                        X = cell.Col,
-                        Y = cell.Row
-                    });
-                }
+                    Field = Playfield.From(_board, CurrentPlayer),
+                    Player = CurrentPlayer,
+                    X = cell.Col,
+                    Y = cell.Row
+                });
             }
 
             cell.State = CurrentPlayer;
@@ -251,15 +322,32 @@ namespace GomokuGame.ViewModels
 
         private void FinishGame(CellState winner)
         {
-            if (_ai == null) return;
-
-            // Обучение идёт по нейтральной записи партии через плагин:
-            // плагин сам решает, ЧЕМУ и КАК учиться.
-            if (_ai.MovePlugin is not IGamePlugin || _transcript == null) return;
+            if (_transcript == null) return;
 
             _transcript.Complete(winner);
-            _ai.LearnFromTranscript(_transcript);
-            _ai.Save();
+
+            // Обучение идёт по нейтральной записи партии через плагин:
+            // плагин сам решает, ЧЕМУ и КАК учиться. Оба плагина учатся
+            // на общей партии (как и в self-play движка).
+            foreach (var (plugin, descriptor, network) in new[]
+            {
+                (_xPlugin, _xDescriptor, _xNetworkName),
+                (_oPlugin, _oDescriptor, _oNetworkName)
+            })
+            {
+                if (plugin == null || descriptor == null) continue;
+
+                try
+                {
+                    plugin.LearnFromGame(_transcript);
+                    descriptor.SavePlugin(plugin, network);
+                }
+                catch
+                {
+                    // Сбой обучения/сохранения одного плагина не должен
+                    // мешать остальным.
+                }
+            }
         }
 
         private void ScheduleComputerMoveIfNeeded()
@@ -283,15 +371,26 @@ namespace GomokuGame.ViewModels
         {
             if (IsGameOver) return;
             if (!IsCurrentPlayerComputer()) return;
-            if (_ai == null) return;
+
+            var plugin = CurrentPlugin();
+            if (plugin == null)
+            {
+                // Компьютерная сторона без плагина: не играем, диагностируем.
+                StatusText = (CurrentPlayer == CellState.Own ? _xPluginError : _oPluginError)
+                    ?? "Плагин не выбран — настройте соперника в настройках игры";
+                IsGameOver = true;
+                return;
+            }
 
             // Позиция ДО хода — снимок чистого поля для записи партии.
             var fieldBefore = Playfield.From(_board, CurrentPlayer);
 
-            var move = _ai.ChooseMove(_board, CurrentPlayer);
+            // Ход выбирает плагин (контракт IMovePlugin): вход — поле только
+            // для чтения, выход — координаты. ε-greedy/обвязка — внутри плагина.
+            var move = plugin.ChooseMove(fieldBefore);
             if (move == null) return;
 
-            var (row, col) = move.Value;
+            var (row, col) = (move.Value.Y, move.Value.X);
             var player = CurrentPlayer;
 
             // Движок проверяет ход участника сам: ответ плагина —
@@ -311,107 +410,6 @@ namespace GomokuGame.ViewModels
                 return;
             }
 
-            var bestCandidate = _ai.LastBestCandidate;
-            var mostCritical = _ai.LastMostCritical;
-
-            bool missedWinForTranscript = false;
-            TranscriptSample? sampleForTranscript = null;
-
-            // bestCandidate == null означает ε-greedy случайный ход — как и в PlayOneGame,
-            // такой ход не несёт полезного обучающего сигнала и не записывается.
-            if (bestCandidate != null)
-            {
-                bool missedWin = MoveCriticality.MissedWin(_board, bestCandidate.Row, bestCandidate.Col, player, _settings.WinLength);
-                missedWinForTranscript = missedWin;
-                bool threatWasVisible = mostCritical != null && mostCritical.Criticality >= 0.9;
-                bool playedCorrectly = bestCandidate.Criticality >= 0.9;
-
-                MoveCandidate? sampleToRecord;
-                double weight;
-                bool isForcedCorrection;
-
-                if (missedWin)
-                {
-                    sampleToRecord = mostCritical;
-                    weight = 5.0;
-                    isForcedCorrection = true;
-                }
-                else if (threatWasVisible && !playedCorrectly)
-                {
-                    sampleToRecord = mostCritical;
-                    isForcedCorrection = true;
-
-                    // Гонка: вместо блока сеть разогнала свою линию до того же уровня
-                    // критичности (need=1), хотя следующий ход достанется противнику —
-                    // то есть выбрала ход, который выглядит как "я тоже скоро выиграю",
-                    // но на деле уже проиграла. Строго худшая ошибка, чем обычный
-                    // пропуск защиты без такой иллюзорной альтернативы.
-                    _board[bestCandidate.Row, bestCandidate.Col] = player;
-                    double ownPotentialAfterChosen =
-                        _board.GetLinePotential(bestCandidate.Row, bestCandidate.Col, player, _settings.WinLength);
-                    _board[bestCandidate.Row, bestCandidate.Col] = CellState.Empty;
-
-                    bool isRaceMistake = ownPotentialAfterChosen >= 5.0;
-                    weight = isRaceMistake ? 8.0 : 5.0;
-                }
-                else if (playedCorrectly)
-                {
-                    sampleToRecord = bestCandidate;
-                    weight = 3.0;
-                    isForcedCorrection = false;
-                }
-                else
-                {
-                    sampleToRecord = bestCandidate;
-                    weight = 1.0;
-                    isForcedCorrection = false;
-                }
-
-                if (sampleToRecord != null)
-                {
-                    int sr = sampleToRecord.Row;
-                    int sc = sampleToRecord.Col;
-
-                    // Данные движка для записи партии — всегда (плагин сам
-                    // решит, использовать ли их при обучении).
-                    sampleForTranscript = new TranscriptSample
-                    {
-                        X = sc,
-                        Y = sr,
-                        Criticality = sampleToRecord.Criticality,
-                        Weight = weight,
-                        IsForcedCorrection = isForcedCorrection,
-                        IsCritical = weight >= 5.0
-                    };
-
-                    // Состояния не кодируются: обучение идёт по записи партии.
-                }
-            }
-
-            // Заготовка хода компьютера для записи партии (добавит MakeMove).
-            if (_transcript != null)
-            {
-                _pendingAiTranscript = new TranscriptMove
-                {
-                    Field = fieldBefore,
-                    Player = player,
-                    X = col,
-                    Y = row,
-                    IsRandom = bestCandidate == null,
-                    MissedWin = missedWinForTranscript,
-                    PlayedCriticality = bestCandidate?.Criticality ?? 0.0,
-                    MostCritical = mostCritical == null
-                        ? null
-                        : new TranscriptCell
-                        {
-                            X = mostCritical.Col,
-                            Y = mostCritical.Row,
-                            Criticality = mostCritical.Criticality
-                        },
-                    Sample = sampleForTranscript
-                };
-            }
-
             var cell = Cells.First(c => c.Row == row && c.Col == col);
             MakeMove(cell);
         }
@@ -429,14 +427,12 @@ namespace GomokuGame.ViewModels
 
         private void NewGame()
         {
-            _ai?.ResetForNewGame();
             _board = new GameBoard(_settings.BoardWidth, _settings.BoardHeight, _settings.WinLength);
             InitializeBoard();
 
             // Новая партия — новая нейтральная запись (для обучения плагина).
             _transcript = new GameTranscript(
                 _settings.BoardWidth, _settings.BoardHeight, _settings.WinLength);
-            _pendingAiTranscript = null;
 
             IsGameOver = false;
             CurrentPlayer = CellState.Own;
@@ -463,11 +459,22 @@ namespace GomokuGame.ViewModels
                 _logger = new GameLogger(logPath);
                 _logger.LogHeader(
                     _settings.BoardWidth, _settings.BoardHeight, _settings.WinLength,
-                    _settings.XIsComputer ? _settings.SelectedNetwork : "Human",
-                    _settings.OIsComputer ? _settings.SelectedNetwork : "Human");
+                    _settings.XIsComputer ? BotDisplayName(_settings.XBot) : "Human",
+                    _settings.OIsComputer ? BotDisplayName(_settings.OBot) : "Human");
             }
 
             ScheduleComputerMoveIfNeeded();
+        }
+
+        /// <summary>Отображаемое имя бота стороны: «Плагин (сеть)».</summary>
+        private static string BotDisplayName(SideBotSettings bot)
+        {
+            if (string.IsNullOrWhiteSpace(bot.PluginName))
+                return "Плагин не выбран";
+
+            return string.IsNullOrEmpty(bot.NetworkName)
+                ? bot.PluginName
+                : $"{bot.PluginName} ({bot.NetworkName})";
         }
 
 

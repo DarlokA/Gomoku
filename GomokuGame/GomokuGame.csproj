@@ -20,12 +20,66 @@
     <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
   </ItemGroup>
 
+  <!--
+    Плагины грузятся в рантайме из Deploy\Plugins (PluginLoader), поэтому
+    статическая ссылка на них НЕ ставится (ReferenceOutputAssembly=false):
+    ссылка нужна только для порядка сборки и гарантии, что DLL плагина
+    существует к моменту выкладки.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\GomokuGame.Plugins.ThreatBlockBot\GomokuGame.Plugins.ThreatBlockBot.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GomokuGame.Plugins.GradeMainNetwork\GomokuGame.Plugins.GradeMainNetwork.csproj"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <Resource Include="Assets\gomoku-icon.png" />
     <Resource Include="Assets\gomoku-icon.ico" />
     <Resource Include="Assets\window-icon.png" />
   </ItemGroup>
 
+  <!-- Явный список проектов-плагинов: для получения путей их DLL. -->
+  <ItemGroup>
+    <PluginProjects Include="..\GomokuGame.Plugins.ThreatBlockBot\GomokuGame.Plugins.ThreatBlockBot.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.GradeMainNetwork\GomokuGame.Plugins.GradeMainNetwork.csproj" />
+  </ItemGroup>
 
+  <!--
+    Копирование плагинов в папку вывода приложения (bin\...\Plugins), чтобы
+    PluginLoader нашёл их при запуске из bin во время разработки.
+  -->
+  <Target Name="CopyPluginsToOutput" AfterTargets="Build">
+    <MakeDir Directories="$(OutDir)Plugins" />
+    <Copy SourceFiles="@(PluginDeployFile)"
+          DestinationFolder="$(OutDir)Plugins"
+          SkipUnchangedFiles="true"
+          Condition="'@(PluginDeployFile)' != ''" />
+  </Target>
+
+  <!--
+    Конфигурация Deploy: исполняемые файлы приложения — в Deploy,
+    плагины — в Deploy\Plugins (их выкладывают сами плагин-проекты).
+  -->
+  <Target Name="DeployApp" AfterTargets="CopyPluginsToOutput">
+    <MakeDir Directories="$(DeployDir)" />
+    <ItemGroup>
+      <DeployFile Include="$(OutDir)**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DeployFile)"
+          DestinationFiles="@(DeployFile->'$(DeployDir)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Пути к DLL плагинов для выкладки в output. -->
+  <Target Name="ResolvePluginPaths" BeforeTargets="CopyPluginsToOutput">
+    <MSBuild Projects="@(PluginProjects)" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_PluginTargetPath" />
+    </MSBuild>
+    <ItemGroup>
+      <PluginDeployFile Include="@(_PluginTargetPath)"
+                        Condition="'%(Extension)' == '.dll'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

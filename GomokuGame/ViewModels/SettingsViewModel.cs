@@ -1,6 +1,8 @@
 ﻿using GomokuGame.Models;
 using GomokuGame.Services;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Input;
 
 namespace GomokuGame.ViewModels
@@ -155,6 +157,83 @@ namespace GomokuGame.ViewModels
         }
         private string _selectedNetwork;
 
+        // --- Выбор плагинов соперников (по одному на сторону) ---
+
+        /// <summary>Все загруженные плагины (Deploy\Plugins).</summary>
+        public IReadOnlyList<PluginChoiceItem> XPluginOptions { get; }
+        public IReadOnlyList<PluginChoiceItem> OPluginOptions { get; }
+
+        /// <summary>Плагин за X; при смене — пересчёт списка его сетей.</summary>
+        public PluginChoiceItem? XPlugin
+        {
+            get => _xPlugin;
+            set
+            {
+                if (!SetProperty(ref _xPlugin, value)) return;
+                RefreshXNetworks();
+                OnPropertyChanged(nameof(XHasNetworks));
+                OnPropertyChanged(nameof(XNetworkOptions));
+            }
+        }
+        private PluginChoiceItem? _xPlugin;
+
+        /// <summary>Плагин за O; при смене — пересчёт списка его сетей.</summary>
+        public PluginChoiceItem? OPlugin
+        {
+            get => _oPlugin;
+            set
+            {
+                if (!SetProperty(ref _oPlugin, value)) return;
+                RefreshONetworks();
+                OnPropertyChanged(nameof(OHasNetworks));
+                OnPropertyChanged(nameof(ONetworkOptions));
+            }
+        }
+        private PluginChoiceItem? _oPlugin;
+
+        /// <summary>Сеть внутри плагина X (для плагинов с сетями).</summary>
+        public string? XNetwork
+        {
+            get => _xNetwork;
+            set => SetProperty(ref _xNetwork, value);
+        }
+        private string? _xNetwork;
+
+        /// <summary>Сеть внутри плагина O (для плагинов с сетями).</summary>
+        public string? ONetwork
+        {
+            get => _oNetwork;
+            set => SetProperty(ref _oNetwork, value);
+        }
+        private string? _oNetwork;
+
+        public bool XHasNetworks => _xPlugin?.HasNetworks == true;
+        public bool OHasNetworks => _oPlugin?.HasNetworks == true;
+
+        public IReadOnlyList<string> XNetworkOptions =>
+            _xPlugin?.HasNetworks == true ? _xPlugin.Descriptor.GetAvailableNetworks()
+                                          : Array.Empty<string>();
+
+        public IReadOnlyList<string> ONetworkOptions =>
+            _oPlugin?.HasNetworks == true ? _oPlugin.Descriptor.GetAvailableNetworks()
+                                          : Array.Empty<string>();
+
+        private void RefreshXNetworks()
+        {
+            var options = XNetworkOptions;
+            if (options.Count == 0) { _xNetwork = null; return; }
+            if (_xNetwork == null || !options.Contains(_xNetwork))
+                _xNetwork = options[0];
+        }
+
+        private void RefreshONetworks()
+        {
+            var options = ONetworkOptions;
+            if (options.Count == 0) { _oNetwork = null; return; }
+            if (_oNetwork == null || !options.Contains(_oNetwork))
+                _oNetwork = options[0];
+        }
+
         // --- Конструктор ---
 
         public SettingsViewModel(GameSettings source)
@@ -180,6 +259,27 @@ namespace GomokuGame.ViewModels
                 ((List<string>)AvailableNetworks).Add(_selectedNetwork);
             }
 
+            // Плагины из Deploy\Plugins; сохранённые имена ищем в списке.
+            var descriptors = PluginLoader.LoadPlugins();
+            XPluginOptions = descriptors
+                .Select(d => new PluginChoiceItem { Descriptor = d }).ToList();
+            OPluginOptions = XPluginOptions;   // один и тот же список на обе стороны
+
+            _xPlugin = XPluginOptions.FirstOrDefault(
+                p => string.Equals(p.Name, source.XBot.PluginName,
+                    System.StringComparison.OrdinalIgnoreCase));
+            _oPlugin = OPluginOptions.FirstOrDefault(
+                p => string.Equals(p.Name, source.OBot.PluginName,
+                    System.StringComparison.OrdinalIgnoreCase));
+
+            // Сохранённая сеть, либо первая из доступных у плагина.
+            RefreshXNetworks();
+            if (!string.IsNullOrEmpty(source.XBot.NetworkName))
+                _xNetwork = source.XBot.NetworkName;
+            RefreshONetworks();
+            if (!string.IsNullOrEmpty(source.OBot.NetworkName))
+                _oNetwork = source.OBot.NetworkName;
+
             SaveCommand = new RelayCommand(() => RequestClose?.Invoke(true), () => CanSave);
             CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false));
         }
@@ -197,6 +297,12 @@ namespace GomokuGame.ViewModels
             target.XIsComputer = XIsComputer;
             target.OIsComputer = OIsComputer;
             target.SelectedNetwork = SelectedNetwork;
+
+            // Выбор плагинов за стороны (имена — для serialизации в settings.json).
+            target.XBot.PluginName = XPlugin?.Name ?? "";
+            target.XBot.NetworkName = XHasNetworks ? XNetwork ?? "" : "";
+            target.OBot.PluginName = OPlugin?.Name ?? "";
+            target.OBot.NetworkName = OHasNetworks ? ONetwork ?? "" : "";
         }
     }
 }
