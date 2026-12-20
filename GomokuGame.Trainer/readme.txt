@@ -64,7 +64,7 @@ GomokuGame Trainer
     save:имя            Имя файла сети без .json (по умолчанию network)
                         Основная сеть сохраняется после каждого чанка и по завершении.
 
-    Для gradient-алгоритмов (standard, bot, league) дополнительно:
+    Для gradient-алгоритмов (standard, opponent, league) дополнительно:
     games:N             Число партий; 0 = бесконечно (по умолчанию 10000)
     lr:double           Learning rate (по умолчанию 0.001)
     epsilon:double      Стартовый epsilon для новой сети (по умолчанию 0.3)
@@ -123,14 +123,31 @@ GomokuGame Trainer
         GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:10 chunk:2 mode:A correction:Full save:network_a_test consolelog:c:\logs\network_a_test.txt
 
 
-КОМАНДА train algorithm:bot
----------------------------
-Партии тренируются против простого бота вместо самостоятельной игры сети.
-Принимает все "общие аргументы обучения" (games, lr, epsilon, decay, decayTarget,
-mode, correction, chunk, save, demo, seed, topology).
+КОМАНДА train algorithm:opponent
+--------------------------------
+Партии тренируются против соперника-плагина вместо самостоятельной игры сети:
+бот (например ThreatBlockBot) или сеть другого плагина (GradeMain-режим).
+Обучается только тренируемая сеть; соперник ходы выбирает, но не обучается.
+Принимает все "общие аргументы обучения" плюс:
 
-    Пример:
-        GomokuGame.Trainer.exe train algorithm:bot width:9 height:9 win:5 games:20000 save:network_bot
+    opponent:<Имя плагина>      Плагин-соперник (из Deploy\Plugins). Без ключа —
+                                ошибка конфигурации (exit 1).
+    opponentnetwork:<Имя сети>  Сеть внутри плагина-соперника (только для плагинов
+                                с сетями). По умолчанию — сеть "default", иначе
+                                первая доступная сеть плагина. У плагина-бота
+                                (ThreatBlockBot) сетей нет — ключ игнорируется.
+    side:X|O                    За какую сторону играет обучаемая сеть
+                                (по умолчанию X); соперник играет противоположную.
+
+    Игровые настройки соперника (например, вес обороны бота) читаются из его
+    ...\GomokuGame\[Плагин]\settings.json при создании соперника. В UI окна
+    обучения они редактируются панелью «Настройки соперника (игра)».
+
+    Пример (против бота, обучаемая сеть за X):
+        GomokuGame.Trainer.exe train algorithm:opponent width:9 height:9 win:5 games:20000 opponent:ThreatBlockBot side:X save:network_vs_bot
+
+    Пример (против сети другого плагина, обучаемая сеть за O):
+        GomokuGame.Trainer.exe train algorithm:opponent width:9 height:9 win:5 games:20000 opponent:DiscountedOutcome opponentnetwork:default side:O save:network_vs_net
 
 
 КОМАНДА train algorithm:league
@@ -309,7 +326,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 
 СВОДНАЯ ТАБЛИЦА ДЕФОЛТОВ
 ------------------------
-    Параметр        standard/bot  league  match   matchlog  genetic
+    Параметр        standard/opponent  league  match   matchlog  genetic
     width           9             9       9       15        9
     height          9             9       9       15        9
     win             5             5       5       5         5
@@ -342,8 +359,8 @@ snapshotEvery партий. Learner чередует игру за X и за O �
     Обучение в лиге:
         GomokuGame.Trainer.exe train algorithm:league width:9 height:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league
 
-    Обучение против бота:
-        GomokuGame.Trainer.exe train algorithm:bot width:9 height:9 win:5 games:20000 save:network_bot
+    Обучение против бота-плагина:
+        GomokuGame.Trainer.exe train algorithm:opponent width:9 height:9 win:5 games:20000 opponent:ThreatBlockBot side:X save:network_vs_bot
 
     Матч двух сетей:
         GomokuGame.Trainer.exe match width:9 height:9 win:5 games:500 x:network_a o:network_b

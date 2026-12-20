@@ -18,7 +18,7 @@ namespace GomokuGame.GradeMainCore.Controls
     /// (<c>...\GomokuGame\[Имя плагина]\training.json</c>), который
     /// читает CLI-тренер по ключу <c>settings:&lt;путь&gt;</c>.
     /// Настройки разделены на секции: общие, градиентные алгоритмы
-    /// (standard/bot/league), лига (league) и генетика (genetic).
+    /// (standard/opponent/league), лига (league) и генетика (genetic).
     /// Контрол показывает только секции выбранного алгоритма обучения
     /// (<see cref="ApplyAlgorithm"/>); режимные поля (Discount, веса
     /// атаки/защиты) — только у плагинов, которым они нужны.
@@ -62,7 +62,7 @@ namespace GomokuGame.GradeMainCore.Controls
 
         /// <summary>
         /// Показать только секции настроек выбранного алгоритма обучения:
-        /// standard/bot/league — градиентные (league ещё и лигу),
+        /// standard/opponent/league — градиентные (league ещё и лигу),
         /// genetic — генетику. Общие поля видны всегда.
         /// </summary>
         public void ApplyAlgorithm(string algorithm)

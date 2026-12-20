@@ -49,16 +49,16 @@ namespace GomokuGame.Tests
 
         // --- Фейковые дескриптор и контрол настроек плагина ---
 
-        private sealed class FakeDescriptor : IGamePluginDescriptor
+        private class FakeDescriptor : IGamePluginDescriptor
         {
-            public string Name { get; init; } = "FakeTrainer";
-            public bool HasNetworks => false;
+            public virtual string Name { get; init; } = "FakeTrainer";
+            public virtual bool HasNetworks => false;
             public bool SupportsTraining { get; init; } = true;
             public string? TrainingSettingsPath { get; init; } = "training.json";
             public Func<IPluginSettingsControl?>? ControlFactory { get; init; }
             public int ControlCreations { get; private set; }
 
-            public IReadOnlyList<string> GetAvailableNetworks() => Array.Empty<string>();
+            public virtual IReadOnlyList<string> GetAvailableNetworks() => Array.Empty<string>();
             public IGamePlugin CreatePlugin(string? networkName)
                 => throw new NotSupportedException("Тестовому дескриптору не нужен плагин.");
             public IPluginSettingsControl? CreateTrainingSettingsControl()
@@ -78,6 +78,15 @@ namespace GomokuGame.Tests
             public void Save() => SaveCalls++;
             public IReadOnlyList<string> Validate() => Errors;
             public void ApplyAlgorithm(string algorithm) => AppliedAlgorithms.Add(algorithm);
+        }
+
+        /// <summary>Фейковый дескриптор с сетями (плагин-соперник с выбором сети).</summary>
+        private class FakeNetworkDescriptor : FakeDescriptor
+        {
+            public override bool HasNetworks => true;
+            public string[] Networks { get; set; } = Array.Empty<string>();
+
+            public override IReadOnlyList<string> GetAvailableNetworks() => Networks;
         }
 
         /// <summary>VM с фейковым обучаемым плагином и пустой сохранённой командой.</summary>
@@ -143,7 +152,7 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void NonTrainingPlugin_IsExcludedFromList()
+        public void NonTrainingPlugin_IsExcludedFromTrainingList_ButAvailableAsOpponent()
         {
             var bot = new FakeDescriptor { Name = "Bot", SupportsTraining = false };
             var trainer = new FakeDescriptor { Name = "Trainer", SupportsTraining = true };
@@ -154,6 +163,94 @@ namespace GomokuGame.Tests
 
             Assert.AreEqual(1, vm.TrainingPlugins.Count);
             Assert.AreEqual("Trainer", vm.SelectedPlugin?.Name);
+
+            // Соперником может быть любой плагин, включая правилового бота.
+            Assert.AreEqual(2, vm.OpponentPlugins.Count);
+            vm.SelectedOpponentPlugin = vm.OpponentPlugins[0];
+            Assert.AreEqual("Bot", vm.SelectedOpponentPlugin?.Name);
+        }
+
+        [TestMethod]
+        public void OpponentAlgorithm_CommandAndValidation()
+        {
+            var settings = new GameSettings { TrainerCommand = "" };
+            var vm = new TrainerViewModel(settings, new[] { new FakeDescriptor() });
+
+            vm.Algorithm = "opponent";
+
+            // Соперник выбран по умолчанию — первый из списка плагинов.
+            Assert.AreEqual("FakeTrainer", vm.SelectedOpponentPlugin?.Name);
+            Assert.IsTrue(vm.IsOpponentAlgorithm);
+            Assert.IsTrue(vm.CommandPreview.Contains("algorithm:opponent"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("opponent:FakeTrainer"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("side:X"), vm.CommandPreview);
+            AssertNoErrors(vm.Validate());
+
+            // Выбор другой стороны и сохранение настроек соперника.
+            vm.LearnerSide = "O";
+            Assert.IsTrue(vm.CommandPreview.Contains("side:O"), vm.CommandPreview);
+            Assert.AreEqual("O", settings.TrainerLearnerSide);
+        }
+
+        [TestMethod]
+        public void OpponentAlgorithm_MissingOpponent_ProducesError()
+        {
+            var vm = new TrainerViewModel(
+                new GameSettings { TrainerCommand = "" },
+                new[] { new FakeDescriptor() });
+
+            vm.Algorithm = "opponent";
+            vm.SelectedOpponentPlugin = null;
+
+            AssertHasError(vm.Validate(), "Соперник не выбран");
+        }
+
+        [TestMethod]
+        public void OpponentSettings_AreRestoredFromSettings()
+        {
+            var bot = new FakeDescriptor { Name = "Bot", SupportsTraining = false };
+            var settings = new GameSettings
+            {
+                TrainerCommand = "",
+                TrainerAlgorithm = "opponent",
+                TrainerOpponentPlugin = "Bot",
+                TrainerOpponentNetwork = "net1",
+                TrainerLearnerSide = "O"
+            };
+            var vm = new TrainerViewModel(settings, new[] { bot });
+
+            Assert.AreEqual("opponent", vm.Algorithm);
+            Assert.AreEqual("Bot", vm.SelectedOpponentPlugin?.Name);
+            Assert.AreEqual("net1", vm.SelectedOpponentNetwork);
+            Assert.AreEqual("O", vm.LearnerSide);
+            Assert.IsTrue(vm.CommandPreview.Contains("opponent:Bot"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("side:O"), vm.CommandPreview);
+            // У плагина-бота нет сетей — ключ opponentnetwork: не отправляется.
+            Assert.IsFalse(vm.CommandPreview.Contains("opponentnetwork:"), vm.CommandPreview);
+        }
+
+        [TestMethod]
+        public void OpponentNetwork_UnknownOrMissing_ProducesError()
+        {
+            var networkDescriptor = new FakeNetworkDescriptor { Name = "NetPlugin" };
+            var vm = new TrainerViewModel(
+                new GameSettings { TrainerCommand = "" },
+                new[] { networkDescriptor });
+
+            vm.Algorithm = "opponent";
+            vm.SelectedOpponentPlugin = vm.OpponentPlugins.First(p => p.Name == "NetPlugin");
+
+            // Сетей у плагина нет — ошибка.
+            AssertHasError(vm.Validate(), "нет сетей");
+
+            // Сеть появилась, но выбранная — не из списка.
+            networkDescriptor.Networks = new[] { "default" };
+            vm.SelectedOpponentNetwork = "net1";
+            AssertHasError(vm.Validate(), "не найдена");
+
+            // Выбрана существующая сеть — ошибок нет.
+            vm.SelectedOpponentNetwork = "default";
+            AssertNoErrors(vm.Validate());
         }
 
         [TestMethod]
@@ -166,6 +263,22 @@ namespace GomokuGame.Tests
 
             control.Errors = Array.Empty<string>();
             AssertNoErrors(vm.Validate());
+        }
+
+        [TestMethod]
+        public void UnknownAlgorithmOrCorrection_ProducesError()
+        {
+            var settings = new GameSettings
+            {
+                TrainerCommand = "",
+                TrainerAlgorithm = "nonsense",
+                TrainerCorrection = "BROKEN"
+            };
+            var vm = new TrainerViewModel(settings, new[] { new FakeDescriptor() });
+
+            var errors = vm.Validate();
+            AssertHasError(errors, "Алгоритм");
+            AssertHasError(errors, "Коррекция");
         }
 
         [TestMethod]
@@ -255,22 +368,6 @@ namespace GomokuGame.Tests
             vm.Algorithm = "genetic";
             Assert.AreEqual("genetic", control.AppliedAlgorithms[^1],
                 "смена алгоритма сообщается контролу настроек");
-        }
-
-        [TestMethod]
-        public void UnknownAlgorithmOrCorrection_ProducesError()
-        {
-            var settings = new GameSettings
-            {
-                TrainerCommand = "",
-                TrainerAlgorithm = "nonsense",
-                TrainerCorrection = "BROKEN"
-            };
-            var vm = new TrainerViewModel(settings, new[] { new FakeDescriptor() });
-
-            var errors = vm.Validate();
-            AssertHasError(errors, "Алгоритм");
-            AssertHasError(errors, "Коррекция");
         }
 
         [TestMethod]

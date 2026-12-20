@@ -1,5 +1,6 @@
 using GomokuGame.AI.Configuration;
 using GomokuGame.AI.Training;
+using GomokuGame.Models;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -177,9 +178,38 @@ namespace GomokuGame.Trainer
             else
             {
                 result.Gradient = ParseGradientTrainingArguments(args);
+
+                if (algorithm.Equals("opponent", StringComparison.OrdinalIgnoreCase))
+                    result.Opponent = ParseOpponentArguments(args);
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Парсит настройки соперника для алгоритма opponent:
+        /// <c>opponent:&lt;Имя плагина&gt;</c>, необязательный
+        /// <c>opponentnetwork:&lt;Имя сети&gt;</c> и сторона обучаемой сети
+        /// <c>side:X|O</c> (по умолчанию X). Неизвестная сторона —
+        /// FormatException (ловит RunGuarded, exit 1).
+        /// </summary>
+        internal static OpponentArguments ParseOpponentArguments(Dictionary<string, string> args)
+        {
+            string side = GetArgString(args, "side", "X");
+            CellState learnerPlays = side.ToUpperInvariant() switch
+            {
+                "X" => CellState.Own,
+                "O" => CellState.Enemy,
+                _ => throw new FormatException(
+                    $"Сторона обучаемой сети side: «{side}» — допустимо X или O.")
+            };
+
+            return new OpponentArguments
+            {
+                PluginName = GetArgString(args, "opponent", ""),
+                NetworkName = GetArgString(args, "opponentnetwork", ""),
+                LearnerPlays = learnerPlays
+            };
         }
 
         /// <summary>

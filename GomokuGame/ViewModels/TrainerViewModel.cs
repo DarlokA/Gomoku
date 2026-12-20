@@ -57,7 +57,7 @@ namespace GomokuGame.ViewModels
 
         /// <summary>Доступные алгоритмы обучения.</summary>
         public IReadOnlyList<string> Algorithms { get; } =
-            new[] { "standard", "bot", "league", "genetic" };
+            new[] { "standard", "opponent", "league", "genetic" };
 
         /// <summary>Доступные режимы коррекции весов.</summary>
         public IReadOnlyList<string> Corrections { get; } =
@@ -72,6 +72,7 @@ namespace GomokuGame.ViewModels
                 if (string.IsNullOrWhiteSpace(value) || _settings.TrainerAlgorithm == value) return;
                 _settings.TrainerAlgorithm = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(IsOpponentAlgorithm));
                 // Контрол плагина показывает/проверяет настройки выбранного алгоритма.
                 _trainingSettingsControl?.ApplyAlgorithm(value);
                 UpdatePreview();
@@ -92,6 +93,109 @@ namespace GomokuGame.ViewModels
                 SettingsService.Save(_settings);
             }
         }
+
+        // --- Соперник (алгоритм opponent): плагин — бот или сеть другого плагина ---
+
+        /// <summary>Все плагины — соперником может быть и бот без обучения.</summary>
+        public IReadOnlyList<PluginChoiceItem> OpponentPlugins { get; }
+
+        /// <summary>Выбранный плагин-соперник; при смене — обновляются списки сетей.</summary>
+        public PluginChoiceItem? SelectedOpponentPlugin
+        {
+            get => _selectedOpponentPlugin;
+            set
+            {
+                if (!SetProperty(ref _selectedOpponentPlugin, value)) return;
+
+                _settings.TrainerOpponentPlugin = value?.Name ?? "";
+
+                // Сеть, не принадлежащая новому плагину, сбрасывается.
+                var networks = OpponentNetworks;
+                if (!string.IsNullOrEmpty(_selectedOpponentNetwork)
+                    && !networks.Contains(_selectedOpponentNetwork, StringComparer.OrdinalIgnoreCase))
+                {
+                    _selectedOpponentNetwork = "";
+                    OnPropertyChanged(nameof(SelectedOpponentNetwork));
+                }
+
+                SettingsService.Save(_settings);
+
+                // Игровые настройки соперника (например, вес обороны бота):
+                // новый экземпляр контрола; контрол сам пишет settings.json плагина.
+                OpponentGameSettingsControl = value?.Descriptor.CreateGameSettingsControl();
+                OnPropertyChanged(nameof(HasOpponentGameSettingsControl));
+
+                // Список сетей берётся у нового плагина.
+                OnPropertyChanged(nameof(OpponentNetworks));
+                OnPropertyChanged(nameof(HasOpponentNetworks));
+                UpdatePreview();
+            }
+        }
+        private PluginChoiceItem? _selectedOpponentPlugin;
+
+        /// <summary>Сети выбранного плагина-соперника (пусто — у плагина нет сетей).</summary>
+        public IReadOnlyList<string> OpponentNetworks =>
+            _selectedOpponentPlugin?.Descriptor.GetAvailableNetworks()
+            ?? Array.Empty<string>();
+
+        /// <summary>Выбранный плагин-соперник работает с сетями — показывать выбор сети.</summary>
+        public bool HasOpponentNetworks => _selectedOpponentPlugin?.HasNetworks == true;
+
+        /// <summary>Выбранная сеть соперника (сохраняется в настройках).</summary>
+        public string SelectedOpponentNetwork
+        {
+            get => _selectedOpponentNetwork;
+            set
+            {
+                if (SetProperty(ref _selectedOpponentNetwork, value))
+                {
+                    _settings.TrainerOpponentNetwork = value ?? "";
+                    SettingsService.Save(_settings);
+                    UpdatePreview();
+                }
+            }
+        }
+        private string _selectedOpponentNetwork = "";
+
+        /// <summary>Стороны обучаемой сети (X/O).</summary>
+        public IReadOnlyList<string> LearnerSides { get; } = new[] { "X", "O" };
+
+        /// <summary>За какую сторону играет обучаемая сеть (сохраняется в настройках).</summary>
+        public string LearnerSide
+        {
+            get => _learnerSide;
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value) || _learnerSide == value) return;
+                _learnerSide = value;
+                _settings.TrainerLearnerSide = value;
+                OnPropertyChanged();
+                UpdatePreview();
+                SettingsService.Save(_settings);
+            }
+        }
+        private string _learnerSide = "X";
+
+        /// <summary>Показывать ли панель настроек соперника (алгоритм opponent).</summary>
+        public bool IsOpponentAlgorithm =>
+            Algorithm.Equals("opponent", StringComparison.OrdinalIgnoreCase);
+
+        // --- Игровые настройки плагина-соперника (например, вес обороны бота) ---
+
+        /// <summary>
+        /// Контрол игровых настроек выбранного плагина-соперника (новый экземпляр
+        /// при каждой смене соперника). Настройки сохраняются в settings.json плагина,
+        /// оттуда их читает CLI-тренер при создании соперника.
+        /// </summary>
+        public IPluginSettingsControl? OpponentGameSettingsControl
+        {
+            get => _opponentGameSettingsControl;
+            private set => SetProperty(ref _opponentGameSettingsControl, value);
+        }
+        private IPluginSettingsControl? _opponentGameSettingsControl;
+
+        /// <summary>Есть ли у соперника контрол игровых настроек.</summary>
+        public bool HasOpponentGameSettingsControl => _opponentGameSettingsControl != null;
 
         // --- Плагин обучения и его контрол настроек ---
 
@@ -190,6 +294,11 @@ namespace GomokuGame.ViewModels
                 .Select(d => new PluginChoiceItem { Descriptor = d })
                 .ToList();
 
+            // Соперник — любой плагин: бот (без сетей) или сеть другого плагина.
+            OpponentPlugins = (descriptors ?? PluginLoader.LoadPlugins())
+                .Select(d => new PluginChoiceItem { Descriptor = d })
+                .ToList();
+
             if (string.IsNullOrWhiteSpace(_settings.TrainerExePath))
                 _settings.TrainerExePath = TryGuessTrainerPath();
 
@@ -209,8 +318,21 @@ namespace GomokuGame.ViewModels
                     StringComparison.OrdinalIgnoreCase))
                 ?? TrainingPlugins.FirstOrDefault();
 
+            // Сохранённые настройки соперника (алгоритм opponent).
+            _selectedOpponentPlugin = OpponentPlugins.FirstOrDefault(
+                p => string.Equals(p.Name, _settings.TrainerOpponentPlugin,
+                    StringComparison.OrdinalIgnoreCase))
+                ?? OpponentPlugins.FirstOrDefault();
+            _selectedOpponentNetwork = _settings.TrainerOpponentNetwork;
+            _learnerSide = string.IsNullOrWhiteSpace(_settings.TrainerLearnerSide)
+                ? "X"
+                : _settings.TrainerLearnerSide;
+
             _trainingSettingsControl = _selectedPlugin?.Descriptor.CreateTrainingSettingsControl();
             _trainingSettingsControl?.ApplyAlgorithm(Algorithm);
+
+            // Контрол игровых настроек соперника (если у плагина он есть).
+            _opponentGameSettingsControl = _selectedOpponentPlugin?.Descriptor.CreateGameSettingsControl();
 
             UpdatePreview();
         }
@@ -281,6 +403,15 @@ namespace GomokuGame.ViewModels
             if (!string.IsNullOrWhiteSpace(SelectedPlugin?.Name))
                 args.Add($"plugin:{SelectedPlugin!.Name}");
 
+            // Соперник для алгоритма opponent: плагин (бот или сеть) + сторона.
+            if (IsOpponentAlgorithm)
+            {
+                args.Add($"opponent:{SelectedOpponentPlugin?.Name ?? ""}");
+                if (HasOpponentNetworks && !string.IsNullOrWhiteSpace(SelectedOpponentNetwork))
+                    args.Add($"opponentnetwork:{SelectedOpponentNetwork}");
+                args.Add($"side:{LearnerSide}");
+            }
+
             // Настройки плагина обучения — JSON-файлом (его пишет контрол).
             if (!string.IsNullOrWhiteSpace(TrainingSettingsPath))
                 args.Add($"settings:{TrainingSettingsPath}");
@@ -340,6 +471,36 @@ namespace GomokuGame.ViewModels
             else
                 CheckPath(TrainingSettingsPath, "Файл настроек обучения", errors);
 
+            // Соперник (алгоритм opponent): плагин, его сеть и сторона.
+            if (IsOpponentAlgorithm)
+            {
+                if (SelectedOpponentPlugin == null)
+                {
+                    errors.Add("Соперник не выбран (алгоритм opponent требует плагин соперника).");
+                }
+                else if (HasOpponentNetworks)
+                {
+                    var networks = OpponentNetworks;
+                    if (networks.Count == 0)
+                    {
+                        errors.Add($"У плагина «{SelectedOpponentPlugin.Name}» нет сетей — создайте сеть в настройках игры.");
+                    }
+                    else if (!string.IsNullOrWhiteSpace(SelectedOpponentNetwork)
+                             && !networks.Contains(SelectedOpponentNetwork, StringComparer.OrdinalIgnoreCase))
+                    {
+                        errors.Add($"Сеть «{SelectedOpponentNetwork}» не найдена у плагина " +
+                                   $"«{SelectedOpponentPlugin.Name}» (доступно: {string.Join(", ", networks)}).");
+                    }
+                }
+
+                if (!LearnerSides.Contains(LearnerSide, StringComparer.OrdinalIgnoreCase))
+                    errors.Add($"Сторона обучаемой сети: «{LearnerSide}» — допустимо X или O.");
+
+                // Ошибки игровых настроек соперника (например, вес обороны бота).
+                if (_opponentGameSettingsControl != null)
+                    errors.AddRange(_opponentGameSettingsControl.Validate());
+            }
+
             // Ошибки полей контрола настроек плагина.
             if (_trainingSettingsControl != null)
                 errors.AddRange(_trainingSettingsControl.Validate());
@@ -379,6 +540,9 @@ namespace GomokuGame.ViewModels
             // Настройки плагина: сохраняем JSON перед запуском (страховка —
             // контрол пишет файл и сам, при каждом изменении поля).
             _trainingSettingsControl?.Save();
+            // Игровые настройки соперника — тоже (тренер читает settings.json
+            // плагина при создании соперника).
+            OpponentGameSettingsControl?.Save();
 
             // Валидация параметров: при ошибках запуск не начинается.
             var errors = Validate();

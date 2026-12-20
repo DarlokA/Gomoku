@@ -273,7 +273,7 @@ namespace GomokuGame.AI
         /// <summary>
         /// Единый цикл партии для всех режимов.
         ///
-        /// chooseMove — делегат выбора хода (инкапсулирует AiPlayer / RotatingBot /
+        /// chooseMove — делегат выбора хода (инкапсулирует AiPlayer /
         ///            любого <see cref="IGameParticipant"/> без сети).
         /// wasLastMoveRandom — был ли последний ход случайным (ε-greedy).
         ///            Нужна только self-play ветке; для участника AiPlayer
@@ -422,7 +422,7 @@ namespace GomokuGame.AI
                 }
                 else
                 {
-                    // ───────── fixed / bot ─────────
+                    // ───────── fixed / opponent ─────────
                     bool isLearner = current == learnerPlays;
 
                     // Реальный ход
@@ -840,13 +840,15 @@ namespace GomokuGame.AI
         /// </summary>
         public static GameResult PlayOneGameAgainstFixed(
             AiPlayer learner,
-            AiPlayer frozenOpponent,
+            IGameParticipant frozenOpponent,
             CellState learnerPlays,
             int boardWidth, int boardHeight,
             int winLength)
         {
             if (learner == null)
                 throw new ArgumentNullException(nameof(learner));
+            if (frozenOpponent == null)
+                throw new ArgumentNullException(nameof(frozenOpponent));
 
             // Обучение идёт только через плагин: без него партия не имеет
             // смысла — сразу сообщаем об ошибке конфигурации.
@@ -1007,103 +1009,55 @@ namespace GomokuGame.AI
 
 
         /// <summary>
-        /// Партия: обучаемый игрок (learner) против бота.
-        /// learnerPlays — за кого играет learner (X или O).
-        /// Обучается только learner. Ходы бота в обучение learner не входят.
+        /// Обучение против оппонента-плагина (другая сеть или бот).
+        /// learnerPlays — за кого играет learner (X или O); оппонент играет
+        /// противоположную сторону и не обучается.
         ///
         /// Обучение — ТОЛЬКО по записи партии через обучающий плагин learner
-        /// (IGamePlugin): семплом является сам сыгранный ход learner с весом 1.0.
+        /// (<see cref="ITrainingPlugin"/>): семплом является сам сыгранный ход
+        /// learner с весом 1.0 (тот же путь, что у PlayOneGameAgainstFixed).
         /// </summary>
-        public static GameResult PlayOneGameAgainstBot(
-                            AiPlayer learner,
-                            RotatingBot bot,
-                            CellState learnerPlays,
-                            int boardWidth, int boardHeight,
-                            int winLength)
-        {
-            if (learner == null)
-                throw new ArgumentNullException(nameof(learner));
-
-            RequireTrainingPlugin(learner);
-
-            learner.ResetForNewGame();
-
-            var board = new GameBoard(boardWidth, boardHeight, winLength);
-
-            var transcript = new GameTranscript(boardWidth, boardHeight, winLength);
-
-            // Единая точка обучения для всех выходов из цикла.
-            double Learn(CellState winner)
-            {
-                transcript.Complete(winner);
-                return learner.LearnFromTranscript(transcript);
-            }
-
-            return PlayGameLoop(
-                board,
-                winLength,
-                chooseMove: (b, c) =>
-                {
-                    if (c == learnerPlays)
-                        return learner.ChooseMove(b, c);
-                    return bot.ChooseMove(b, c);
-                },
-                wasLastMoveRandom: null,
-                transcript: transcript,
-                isSelfPlay: false,
-                selfPlayRecorderFor: null,
-                learner: learner,
-                learnerPlays: learnerPlays,
-                createTranscript: null!, // fixed/bot: transcript создаётся inline в loop
-                learn: Learn);
-        }
-
-        /// <summary>
-        /// Обучение против бота с ЧАНКАМИ.
-        /// Внутри чанка — одна ориентация бота (фиксированная).
-        /// Между чанками — ориентация меняется (0 → 1 → 2 → 3 → 0 → ...).
-        /// Половина партий — learner за X, половина — за O.
-        /// </summary>
-        public static TrainingStats TrainManyAgainstBot(
+        public static TrainingStats TrainManyAgainstOpponent(
             AiPlayer learner,
+            IGameParticipant opponent,
+            CellState learnerPlays,
             int games,
             int boardWidth, int boardHeight,
             int winLength,
-            int chunkSize = 500,
-            Action<TrainingStats>? onProgress = null)
+            Action<TrainingStats>? onProgress = null,
+            CancellationToken ct = default,
+            int progressEvery = 100)
         {
+            if (learner == null)
+                throw new ArgumentNullException(nameof(learner));
+            if (opponent == null)
+                throw new ArgumentNullException(nameof(opponent));
+
             var stats = new TrainingStats();
-            int chunks = games / chunkSize;
 
-            for (int chunk = 0; chunk < chunks; chunk++)
+            for (int i = 0; i < games; i++)
             {
-                int orientation = chunk % 4;   // 0, 1, 2, 3, 0, 1, 2, 3, ...
-                var bot = new RotatingBot(learner, orientation);
+                if (ct.IsCancellationRequested) break;
 
-                for (int i = 0; i < chunkSize; i++)
+                var result = PlayOneGameAgainstFixed(
+                    learner, opponent, learnerPlays, boardWidth, boardHeight, winLength);
+
+                stats.GamesPlayed++;
+                switch (result.Winner)
                 {
-                    // Чередуем: чётные — learner за X, нечётные — за O
-                    CellState learnerPlays = (i % 2 == 0) ? CellState.Own : CellState.Enemy;
-
-                    var result = PlayOneGameAgainstBot(
-                        learner, bot, learnerPlays, boardWidth, boardHeight, winLength);
-
-                    stats.GamesPlayed++;
-                    switch (result.Winner)
-                    {
-                        case CellState.Own: stats.XWins++; break;
-                        case CellState.Enemy: stats.OWins++; break;
-                        default: stats.Draws++; break;
-                    }
-                    stats.LastAverageLoss = result.AverageLoss;
-                    stats.Epsilon = learner.Epsilon;
-                    stats.totalMoves += result.Moves;
-                    stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
-                    stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
-                    stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
+                    case CellState.Own: stats.XWins++; break;
+                    case CellState.Enemy: stats.OWins++; break;
+                    default: stats.Draws++; break;
                 }
+                stats.LastAverageLoss = result.AverageLoss;
+                stats.Epsilon = learner.Epsilon;
+                stats.totalMoves += result.Moves;
+                stats.CriticalBufferSize = learner.CriticalBuffer.BufferSize;
+                stats.CriticalSamplesLearnedCount = learner.CriticalBuffer.LearnedSamplesCount;
+                stats.AverageAttemptsToLearn = learner.CriticalBuffer.AverageAttemptsToLearn;
 
-                onProgress?.Invoke(stats);
+                if ((i + 1) % progressEvery == 0 || i == games - 1)
+                    onProgress?.Invoke(stats);
             }
 
             return stats;

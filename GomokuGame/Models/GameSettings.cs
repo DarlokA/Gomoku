@@ -223,7 +223,7 @@ namespace GomokuGame.Models
 
         private string _trainerAlgorithm = "standard";
         /// <summary>
-        /// Алгоритм обучения, выбранный в окне тренера (standard / bot /
+        /// Алгоритм обучения, выбранный в окне тренера (standard / opponent /
         /// league / genetic). Настройка тренера (движка), а не плагина.
         /// </summary>
         public string TrainerAlgorithm
@@ -249,6 +249,54 @@ namespace GomokuGame.Models
             {
                 if (_trainerCorrection == value) return;
                 _trainerCorrection = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _trainerOpponentPlugin = "";
+        /// <summary>
+        /// Имя плагина-соперника для алгоритма opponent (бот или сеть
+        /// другого плагина). Выбор UI тренера, ключ CLI opponent:.
+        /// </summary>
+        public string TrainerOpponentPlugin
+        {
+            get => _trainerOpponentPlugin;
+            set
+            {
+                if (_trainerOpponentPlugin == value) return;
+                _trainerOpponentPlugin = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _trainerOpponentNetwork = "";
+        /// <summary>
+        /// Имя сети внутри плагина-соперника (для плагинов с сетями).
+        /// Пустая строка — сеть по умолчанию. Ключ CLI opponentnetwork:.
+        /// </summary>
+        public string TrainerOpponentNetwork
+        {
+            get => _trainerOpponentNetwork;
+            set
+            {
+                if (_trainerOpponentNetwork == value) return;
+                _trainerOpponentNetwork = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _trainerLearnerSide = "X";
+        /// <summary>
+        /// За какую сторону играет обучаемая сеть в алгоритме opponent (X/O).
+        /// Ключ CLI side:.
+        /// </summary>
+        public string TrainerLearnerSide
+        {
+            get => _trainerLearnerSide;
+            set
+            {
+                if (_trainerLearnerSide == value) return;
+                _trainerLearnerSide = value;
                 OnPropertyChanged();
             }
         }

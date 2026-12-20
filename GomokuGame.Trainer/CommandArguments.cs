@@ -1,8 +1,26 @@
-﻿using static GomokuGame.AI.AiPlayer;
+using static GomokuGame.AI.AiPlayer;
 using GomokuGame.AI.Configuration;
+using GomokuGame.Models;
 
 namespace GomokuGame.Trainer
 {
+    /// <summary>
+    /// Соперник для алгоритма opponent (ключи opponent:, opponentnetwork:,
+    /// side:): тренировка learner против плагина — бота (без сети) или
+    /// сети другого плагина.
+    /// </summary>
+    internal struct OpponentArguments
+    {
+        /// <summary>Имя плагина-соперника (ключ opponent:).</summary>
+        public string PluginName { get; set; }
+
+        /// <summary>Имя сети внутри плагина (ключ opponentnetwork:); пусто — по умолчанию.</summary>
+        public string NetworkName { get; set; }
+
+        /// <summary>За какую сторону играет обучаемая сеть (ключ side: X|O).</summary>
+        public CellState LearnerPlays { get; set; }
+    }
+
     internal struct TrainingArguments
     {
         public GameSettings Game { get; set; }
@@ -15,6 +33,9 @@ namespace GomokuGame.Trainer
 
         /// <summary>Имя плагина обучения (ключ plugin:), задаёт режим/цель обучения.</summary>
         public string Plugin { get; set; }
+
+        /// <summary>Соперник для алгоритма opponent (ключи opponent:/side:).</summary>
+        public OpponentArguments? Opponent { get; set; }
 
         public GradientTrainingArguments Gradient { get; set; }
         public GeneticTrainingArguments Genetic { get; set; }

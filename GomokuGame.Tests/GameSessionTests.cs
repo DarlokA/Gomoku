@@ -1,5 +1,6 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using GomokuGame.AI;
+using GomokuGame.AI.Plugins;
 using GomokuGame.Models;
 
 namespace GomokuGame.Tests
@@ -41,28 +42,46 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void TrainManyAgainstBot_ShortRun_Completes()
+        public void TrainManyAgainstOpponent_ShortRun_Completes()
         {
             var ai = TrainingPlayerFactory.CreateWithPlugin(seed: 42);
-            var stats = GameSession.TrainManyAgainstBot(
-                ai, games: 50, boardWidth: 9, boardHeight: 9, winLength: 5, chunkSize: 50);
+            var opponent = new GamePluginParticipant(new FirstFreeCellPlugin());
 
-            Assert.AreEqual(50, stats.GamesPlayed);
+            var stats = GameSession.TrainManyAgainstOpponent(
+                ai, opponent, CellState.Own, games: 20,
+                boardWidth: 9, boardHeight: 9, winLength: 5);
+
+            Assert.AreEqual(20, stats.GamesPlayed);
             Assert.IsTrue(stats.AverageMovies > 0);
         }
 
         [TestMethod]
-        public void TrainManyAgainstBot_SwitchesOrientationBetweenChunks()
+        public void TrainManyAgainstOpponent_OpponentSide_NotTrained()
+        {
+            // Опонент-плагин (FirstFreeCell) умеет учиться, но в партиях
+            // против learner не обучается: транскрипт уходит только learner.
+            var ai = TrainingPlayerFactory.CreateWithPlugin(seed: 42);
+            var opponentPlugin = new FirstFreeCellPlugin();
+            var opponent = new GamePluginParticipant(opponentPlugin);
+
+            var stats = GameSession.TrainManyAgainstOpponent(
+                ai, opponent, CellState.Enemy, games: 4,
+                boardWidth: 6, boardHeight: 6, winLength: 4);
+
+            Assert.AreEqual(4, stats.GamesPlayed);
+            Assert.AreEqual(0, opponentPlugin.GamesLearned,
+                "Плагин-соперник не должен обучаться");
+        }
+
+        [TestMethod]
+        public void TrainManyAgainstOpponent_MissingOpponent_Throws()
         {
             var ai = TrainingPlayerFactory.CreateWithPlugin(seed: 42);
 
-            // 4 чанка по 10 партий = 40 партий
-            // Ориентации: 0, 1, 2, 3
-            // Если бы orientation не менялась — результаты были бы одинаковыми
-            var stats = GameSession.TrainManyAgainstBot(
-                ai, games: 40, boardWidth: 9, boardHeight: 9, winLength: 5, chunkSize: 10);
-
-            Assert.AreEqual(40, stats.GamesPlayed);
+            Assert.ThrowsException<System.ArgumentNullException>(
+                () => GameSession.TrainManyAgainstOpponent(
+                    ai, opponent: null!, CellState.Own, games: 1,
+                    boardWidth: 9, boardHeight: 9, winLength: 5));
         }
     }
 }

@@ -26,7 +26,7 @@ namespace GomokuGame.AI.Training
         /// </summary>
         /// <param name="s">Настройки обучения плагина.</param>
         /// <param name="algorithm">
-        /// Алгоритм обучения тренера (standard/bot/league/genetic). Пустая
+        /// Алгоритм обучения тренера (standard/opponent/league/genetic). Пустая
         /// строка или неизвестное значение — проверить все секции.
         /// </param>
         public static IReadOnlyList<string> Validate(
@@ -42,9 +42,9 @@ namespace GomokuGame.AI.Training
             var genetic = s.Genetic;
 
             string alg = (algorithm ?? "").Trim().ToLowerInvariant();
-            bool known = alg is "standard" or "bot" or "league" or "genetic";
+            bool known = alg is "standard" or "opponent" or "league" or "genetic";
             bool all = alg.Length == 0 || !known;
-            bool checkGradient = all || alg is "standard" or "bot" or "league";
+            bool checkGradient = all || alg is "standard" or "opponent" or "league";
             bool checkLeague = all || alg == "league";
             bool checkGenetic = all || alg == "genetic";
 
@@ -76,7 +76,7 @@ namespace GomokuGame.AI.Training
             if (common.Chunk < 1)
                 errors.Add($"Chunk: {common.Chunk} — минимальное значение 1.");
 
-            // --- Градиентные алгоритмы (standard, bot, league) ---
+            // --- Градиентные алгоритмы (standard, opponent, league) ---
 
             if (checkGradient)
             {

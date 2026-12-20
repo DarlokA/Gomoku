@@ -36,8 +36,8 @@ namespace GomokuGame.Trainer
                     RunLeagueTraining(arguments);
                     break;
 
-                case "bot":
-                    RunBotTraining(arguments);
+                case "opponent":
+                    RunOpponentTraining(arguments);
                     break;
 
                 default:
@@ -189,6 +189,13 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"Chunk:    {chunk}");
             Console.WriteLine($"Algorithm: {algorithm}");
             Console.WriteLine($"Plugin:   {trainingPlugin.Name} (обучение по записи партии)");
+            if (arguments.Opponent is { } opponentArgs)
+            {
+                string network = string.IsNullOrWhiteSpace(opponentArgs.NetworkName)
+                    ? ""
+                    : $" [{opponentArgs.NetworkName}]";
+                Console.WriteLine($"Opponent: {opponentArgs.PluginName}{network} — learner за {(opponentArgs.LearnerPlays == CellState.Own ? "X" : "O")}");
+            }
             Console.WriteLine(arguments.Seed == 0
                         ? "Seed:     случайный"
                         : $"Seed:     {arguments.Seed}");
@@ -390,9 +397,23 @@ namespace GomokuGame.Trainer
             RunGradientTraining(arguments, TrainingExecutors.TrainLeagueChunk);
         }
 
-        public static void RunBotTraining(TrainingArguments arguments)
+        /// <summary>
+        /// Обучение против соперника-плагина (алгоритм opponent): оппонент
+        /// (бот или другая сеть) создаётся один раз на сессию — сети
+        /// загружаются из хранилища плагина и не перечитываются в чанках.
+        /// </summary>
+        public static void RunOpponentTraining(TrainingArguments arguments)
         {
-            RunGradientTraining(arguments, TrainingExecutors.TrainBotChunk);
+            if (arguments.Opponent is not { } opponentArguments)
+                throw new FormatException(
+                    "Алгоритм opponent требует настроек соперника (ключ opponent:<Имя плагина>).");
+
+            var opponent = OpponentFactory.Create(opponentArguments);
+
+            RunGradientTraining(
+                arguments,
+                (ai, options) => TrainingExecutors.TrainOpponentChunk(
+                    ai, options, opponent, opponentArguments.LearnerPlays));
         }
 
         public static void RunGeneticTraining(TrainingArguments arguments)

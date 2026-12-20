@@ -1,4 +1,5 @@
 using GomokuGame.AI;
+using GomokuGame.Models;
 
 namespace GomokuGame.Trainer
 {
@@ -48,22 +49,29 @@ namespace GomokuGame.Trainer
         }
 
         /// <summary>
-        /// Обучает нейросеть против простого бота.
-        /// Вызывает GameSession.TrainManyAgainstBot для тренировки.
+        /// Обучает нейросеть против соперника-плагина (алгоритм opponent).
+        /// Вызывает GameSession.TrainManyAgainstOpponent: learner играет
+        /// выбранную сторону, оппонент (бот или другая сеть) — противоположную.
         /// </summary>
         /// <param name="ai">Игровой ИИ с обучаемой сетью.</param>
         /// <param name="options">Параметры обучения (количество партий, настройки игры).</param>
+        /// <param name="opponent">Соперник-плагин (не обучается).</param>
+        /// <param name="learnerPlays">За какую сторону играет обучаемая сеть.</param>
         /// <returns>Статистика обучения за чанк.</returns>
-        public static TrainingStats TrainBotChunk(
+        public static TrainingStats TrainOpponentChunk(
             AiPlayer ai,
-            TrainingChunkOptions options)
+            TrainingChunkOptions options,
+            IGameParticipant opponent,
+            CellState learnerPlays)
         {
-            return GameSession.TrainManyAgainstBot(
+            return GameSession.TrainManyAgainstOpponent(
                 ai,
+                opponent,
+                learnerPlays,
                 options.Games,
                 options.Game.BoardWidth, options.Game.BoardHeight,
                 options.Game.WinLength,
-                chunkSize: options.Games);
+                progressEvery: options.Games);
         }
     }
 }

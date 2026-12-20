@@ -33,7 +33,7 @@ namespace GomokuGame.Tests
         public void Defaults_ProduceNoErrors()
         {
             AssertNoErrors(TrainingPluginSettingsValidator.Validate(new TrainingPluginSettings()));
-            foreach (string algorithm in new[] { "standard", "bot", "league", "genetic" })
+            foreach (string algorithm in new[] { "standard", "opponent", "league", "genetic" })
                 AssertNoErrors(TrainingPluginSettingsValidator.Validate(
                     new TrainingPluginSettings(), algorithm));
         }
@@ -192,8 +192,8 @@ namespace GomokuGame.Tests
             s.League.SnapshotEvery = 0;    // ошибка только лиги
             s.Genetic.Population = 1;      // ошибка только генетики
 
-            // standard / bot: только градиентные настройки.
-            foreach (string algorithm in new[] { "standard", "bot" })
+            // standard / opponent: только градиентные настройки.
+            foreach (string algorithm in new[] { "standard", "opponent" })
             {
                 var errors = TrainingPluginSettingsValidator.Validate(s, algorithm);
                 AssertHasError(errors, "LR");
@@ -230,7 +230,7 @@ namespace GomokuGame.Tests
             s.Common.Chunk = 0;
             s.Common.Topology = "{324,64,1}";
 
-            foreach (string algorithm in new[] { "standard", "bot", "league", "genetic" })
+            foreach (string algorithm in new[] { "standard", "opponent", "league", "genetic" })
             {
                 var errors = TrainingPluginSettingsValidator.Validate(s, algorithm);
                 AssertHasError(errors, "Chunk");

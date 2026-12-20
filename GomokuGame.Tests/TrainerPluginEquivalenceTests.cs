@@ -39,11 +39,11 @@ namespace GomokuGame.Tests
             return ai;
         }
 
-        private static AiPlayer CreateOpponent()
+        private static GamePluginParticipant CreateOpponent()
         {
             var frozen = AiPlayer.CreateFresh(OpponentSeed);
             frozen.Epsilon = 0.1;   // как снимок в TrainManyLeague
-            return frozen;
+            return new GamePluginParticipant(new DiscountedWithShapingPlugin(frozen.Network));
         }
 
         [TestMethod]

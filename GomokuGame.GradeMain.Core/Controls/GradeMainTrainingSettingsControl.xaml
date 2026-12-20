@@ -32,9 +32,9 @@
                      ToolTip="Формат: {324,128,64,1}[Grade](Оценка позиции). Пусто — значение по умолчанию тренера."/>
         </Grid>
 
-        <!-- Градиентные алгоритмы: standard, bot, league -->
+        <!-- Градиентные алгоритмы: standard, opponent, league -->
         <StackPanel x:Name="GradientSection">
-            <TextBlock Text="Градиентные алгоритмы (standard, bot, league):" FontWeight="SemiBold" Margin="0,6,0,4"/>
+            <TextBlock Text="Градиентные алгоритмы (standard, opponent, league):" FontWeight="SemiBold" Margin="0,6,0,4"/>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>

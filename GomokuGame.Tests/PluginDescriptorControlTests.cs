@@ -88,7 +88,7 @@ namespace GomokuGame.Tests
                 // контрол показывает/проверяет только секцию выбранного алгоритма.
                 Assert.AreEqual(0, trainingControl.Validate().Count,
                     $"{name}: " + string.Join(" | ", trainingControl.Validate()));
-                foreach (string algorithm in new[] { "standard", "bot", "league", "genetic" })
+                foreach (string algorithm in new[] { "standard", "opponent", "league", "genetic" })
                 {
                     trainingControl.ApplyAlgorithm(algorithm);
                     Assert.AreEqual(0, trainingControl.Validate().Count,

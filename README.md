@@ -2,19 +2,23 @@
 
 Настольная игра «Гомоку» с графическим интерфейсом WPF и обучаемым ИИ на собственных нейронных сетях C#/.NET.
 
-Проект включает игровое приложение, консольный тренер, инструменты визуализации обучения и браузер критических обучающих семплов.
+Проект включает игровое приложение, консольный тренер, инструменты визуализации обучения и браузер критических обучающих семплов. Архитектура игры и обучения построена на плагинах: режим обучения, гиперпараметры и игровые настройки принадлежат плагину, а не движку.
 
 ## Возможности
 
-- Игровое поле размером от 5×5 до 30×30 и настраиваемая длина выигрышной линии
-- Игра человеком против ИИ или ИИ против ИИ
+- Игровое поле произвольного размера Width×Height (от 5×5 до 30×30) и настраиваемая длина выигрышной линии
+- Игра человеком против ИИ или ИИ против ИИ; ИИ-игроки — плагины
+- Плагинная архитектура: `IGamePlugin` (игра), `ITrainingPlugin` (обучение), дескрипторы плагинов с контролами настроек, загружаемых из DLL
+- Плагины режимов обучения (GradeMain): `LineLengthOnly`, `DiscountedOutcome`, `DiscountedWithShaping`, `AttackDefenseShaping`, `LocalTactical`
+- Плагин-бот `ThreatBlockBot` — блокировка угроз с настраиваемым весом обороны
 - Собственная реализация полносвязной нейронной сети и обратного распространения ошибки
-- ε-greedy выбор ходов и ротационная оценка ходов
-- Буфер критических обучающих семплов и несколько режимов обучения
+- ε-greedy выбор ходов и ротационная оценка ходов (TTA)
+- Буфер критических обучающих семплов и режим коррекции критического буфера
 - Продолжение обучения из сохранённого файла сети
-- Консольный тренер с режимами `standard`, `bot`, `league` и `genetic`
+- Консольный тренер с режимами `standard`, `opponent`, `league` и `genetic`
+- Обучение против соперника-плагина: бота (ThreatBlockBot) или сети другого плагина, за сторону X или O
 - Матчи и подробные логи партий
-- WPF-интерфейс для игры, настройки и запуска обучения
+- WPF-интерфейс для игры, настройки и запуска обучения (окно обучения: настройки в прокручиваемой области, консоль отдельно, размер регулируется сплиттером)
 - Визуализатор реконструкции входов нейросети
 - Инструмент анализа критических семплов
 
@@ -27,24 +31,36 @@
 - Windows
 - x64
 
-Сторонние NuGet-пакеты не используются в основной графической библиотеке. Тестовый проект использует Microsoft.NET.Test.Sdk и MSTest.
+Сторонние NuGet-пакеты не используются в основных проектах. Тестовый проект использует Microsoft.NET.Test.Sdk и MSTest.
 
 ## Структура решения
 
 ```text
-GomokuGame/
-├── AI/              нейронная сеть, ИИ, буферы семплов, обучение и игровые сессии
-├── Models/          игровая доска, настройки, состояния и данные игроков
-├── Services/        сериализация сетей, настройки и запуск тренера
-├── ViewModels/      MVVM-модели главного окна, настройки и тренера
-├── Views/           WPF-представления
-└── GomokuGame.sln   Visual Studio solution
+GomokuGame/                          игровое WPF-приложение и движок партии
+├── AI/                              игровые сессии, логирование, конфигурация
+├── Models/                          настройки приложения, типы игроков
+├── Services/                        загрузка плагинов, сервис ИИ
+├── ViewModels/                      MVVM-модели главного окна, настройки и тренера
+├── Views/                           WPF-представления
+└── GomokuGame.sln                   Visual Studio solution
 
-GomokuGame.Trainer/             консольный тренер и управление матчами
-GomokuGame.Visualizer/          WPF-визуализатор реконструкции входов
-GomokuGame.CriticalSamplesBrowser/ анализ и отображение критических семплов
-GomokuGame.Tests/               MSTest-тесты основной логики
+GomokuGame.Network/                  нейронная сеть, кодировщики, ИИ, плагины (контракты и
+                                     реализации режимов обучения), критический буфер, сериализация
+GomokuGame.GradeMain.Core/           общее ядро плагинов режимов обучения (доска, плагин-база,
+                                     контролы настроек)
+GomokuGame.Plugins.LineLengthOnly/   плагин режима обучения A
+GomokuGame.Plugins.DiscountedOutcome/ плагин режима обучения B
+GomokuGame.Plugins.DiscountedWithShaping/ плагин режима обучения C
+GomokuGame.Plugins.AttackDefenseShaping/ плагин режима обучения D
+GomokuGame.Plugins.LocalTactical/    плагин режима обучения E (локальная тактическая оценка)
+GomokuGame.Plugins.ThreatBlockBot/   плагин-бот: блокировка угроз (вес обороны настраивается)
+GomokuGame.Trainer/                  консольный тренер и управление матчами
+GomokuGame.Visualizer/               WPF-визуализатор реконструкции входов
+GomokuGame.CriticalSamplesBrowser/   анализ и отображение критических семплов
+GomokuGame.Tests/                    MSTest-тесты основной логики
 ```
+
+DLL плагинов копируются в каталог `Deploy\Plugins`; приложение и тренер загружают их в рантайме.
 
 ## Требования
 
@@ -70,8 +86,10 @@ start GomokuGame/GomokuGame.sln
 Альтернативно соберите весь solution из корня репозитория:
 
 ```powershell
-dotnet build GomokuGame/GomokuGame.sln -c Release
+dotnet build GomokuGame/GomokuGame.sln -c Release -p:Platform=x64
 ```
+
+При сборке плагинов их DLL обновляются в `Deploy\Plugins`.
 
 Запуск основного приложения:
 
@@ -86,22 +104,32 @@ dotnet run --project GomokuGame/GomokuGame.csproj -c Release
 ### Обучение одной сети методом self-play
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard width:9 height:9 win:5 games:10000 mode:C save:network
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard width:9 height:9 win:5 games:10000 plugin:DiscountedWithShaping save:network
 ```
+
+Режим обучения задаётся плагином (`plugin:<Имя>`: `LineLengthOnly`, `DiscountedOutcome`, `DiscountedWithShaping`, `AttackDefenseShaping`, `LocalTactical`; по умолчанию `DiscountedWithShaping`).
 
 Короткий тестовый прогон:
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard width:9 height:9 win:5 games:100 chunk:10 mode:C save:test
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:standard width:9 height:9 win:5 games:100 chunk:10 plugin:LocalTactical save:test
 ```
 
 ### Другие режимы обучения
 
-Обучение против бота:
+Обучение против соперника-плагина (бот или сеть другого плагина; обучается только выбранная сторона, соперник не обучается):
 
 ```powershell
-dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:bot width:9 height:9 win:5 games:20000 save:network_bot
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:opponent width:9 height:9 win:5 games:20000 opponent:ThreatBlockBot side:X save:network_vs_bot
 ```
+
+Против сети другого плагина:
+
+```powershell
+dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- train algorithm:opponent width:9 height:9 win:5 games:20000 opponent:DiscountedOutcome opponentnetwork:default side:O save:network_vs_net
+```
+
+Игровые настройки соперника (например, вес обороны бота) читаются из его `settings.json` в `%USERPROFILE%\Documents\My Games\GomokuGame\[Плагин]\`.
 
 Обучение с snapshots-соперниками:
 
@@ -131,13 +159,13 @@ dotnet run --project GomokuGame.Trainer/GomokuGame.Trainer.csproj -- matchlog wi
 
 ## Тесты
 
-Запустите набор MSTest-тестов:
+Запустите набор MSTest-тестов (обязательно x64):
 
 ```powershell
-dotnet test GomokuGame/GomokuGame.sln -c Release
+dotnet test GomokuGame.Tests -c Debug -p:Platform=x64
 ```
 
-Тесты покрывают игровую доску, нейронную сеть, обратный проход, выбор ходов, обучение, буфер критических семплов, сериализацию, тактическую логику и эквивалентность плагинов.
+Тесты покрывают игровую доску, нейронную сеть, обратный проход, выбор ходов, обучение, буфер критических семплов, сериализацию, тактическую логику, плагины и эквивалентность плагинов.
 
 ## Файлы сетей и настройки
 
@@ -152,6 +180,9 @@ dotnet test GomokuGame/GomokuGame.sln -c Release
 - `<имя>.json` — параметры сети, обучение, статистика и критический буфер
 - `<имя>_ep<партии>.json` — контрольные точки
 - `settings.json` — настройки приложения
+- `[Плагин]\settings.json` — игровые настройки плагина (например, вес обороны бота)
+- `[Плагин]\training.json` — настройки обучения плагина
+- `[Плагин]\` — сети плагина (для плагинов с сетями)
 - `pattern_logs/` — CSV-лог обучения
 - `logs/` — логи игровых партий
 
