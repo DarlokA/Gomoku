@@ -33,18 +33,98 @@ namespace GomokuGame.Services
                 "My Games",
                 "GomokuGame");
 
+        public const int MaxNameLength = 128;
+
+        /// <summary>
+        /// Проверить имя папки плагина или имени сети для безопасного
+        /// использования в имени файла/каталога.
+        /// </summary>
+        public static bool TryValidateName(
+            string? name,
+            out string error,
+            bool reservedNamesAllowed = false)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                error = "Имя не задано.";
+                return false;
+            }
+
+            if (name.Length > MaxNameLength)
+            {
+                error = $"Имя длиннее {MaxNameLength} символов.";
+                return false;
+            }
+
+            if (name is "." or ".."
+                || name.EndsWith('.')
+                || name.EndsWith(' ')
+                || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || name.IndexOfAny(new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' }) >= 0)
+            {
+                error = "Имя содержит недопустимые символы или завершается точкой/пробелом.";
+                return false;
+            }
+
+            if (name.Any(char.IsControl))
+            {
+                error = "Имя содержит управляющие символы.";
+                return false;
+            }
+
+            string stem = name.Split('.')[0].ToUpperInvariant();
+            if (stem is "CON" or "PRN" or "AUX" or "NUL"
+                || (stem.Length == 4 && stem.StartsWith("COM", StringComparison.Ordinal)
+                    && char.IsDigit(stem[3]))
+                || (stem.Length == 4 && stem.StartsWith("LPT", StringComparison.Ordinal)
+                    && char.IsDigit(stem[3])))
+            {
+                error = "Имя зарезервировано файловой системой Windows.";
+                return false;
+            }
+
+            if (!reservedNamesAllowed
+                && (IsReservedFileName(name)))
+            {
+                error = "Имя является служебным именем настроек плагина.";
+                return false;
+            }
+
+            error = "";
+            return true;
+        }
+
+        public static void ValidatePluginName(string? pluginName)
+        {
+            if (!TryValidateName(pluginName, out var error, reservedNamesAllowed: true))
+                throw new ArgumentException(
+                    $"Недопустимое имя плагина «{pluginName}»: {error}",
+                    nameof(pluginName));
+        }
+
+        public static void ValidateNetworkName(string? networkName)
+        {
+            if (!TryValidateName(networkName, out var error))
+                throw new ArgumentException(
+                    $"Недопустимое имя сети «{networkName}»: {error}",
+                    nameof(networkName));
+        }
+
         /// <summary>Папка сетей конкретного плагина.</summary>
         public static string PluginDirectory(string pluginName)
         {
-            if (string.IsNullOrWhiteSpace(pluginName))
-                throw new ArgumentException("Имя плагина не задано.", nameof(pluginName));
+            ValidatePluginName(pluginName);
 
             return Path.Combine(RootDirectory, pluginName);
         }
 
         /// <summary>Полный путь к файлу сети плагина (без создания папки).</summary>
-        public static string NetworkPath(string pluginName, string networkName) =>
-            Path.Combine(PluginDirectory(pluginName), networkName + ".json");
+        public static string NetworkPath(string pluginName, string networkName)
+        {
+            ValidatePluginName(pluginName);
+            ValidateNetworkName(networkName);
+            return Path.Combine(PluginDirectory(pluginName), networkName + ".json");
+        }
 
         /// <summary>
         /// Путь к JSON-файлу игровых настроек плагина:

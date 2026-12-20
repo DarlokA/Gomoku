@@ -77,6 +77,21 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
+        public void Parser_OpponentName_RejectsTraversalAndInvalidChars()
+        {
+            Assert.ThrowsException<FormatException>(
+                () => TrainingArgumentsParser.ParseTrainingArguments(
+                    Args(("algorithm", "opponent"), ("opponent", "../ThreatBlockBot"))));
+
+            Assert.ThrowsException<FormatException>(
+                () => TrainingArgumentsParser.ParseTrainingArguments(
+                    Args(
+                        ("algorithm", "opponent"),
+                        ("opponent", "ThreatBlockBot"),
+                        ("opponentnetwork", "net*work"))));
+        }
+
+        [TestMethod]
         public void Factory_MissingPluginName_ThrowsFormatException()
         {
             Assert.ThrowsException<FormatException>(

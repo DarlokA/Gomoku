@@ -89,7 +89,17 @@ namespace GomokuGame.Services
                                 continue;
 
                             if (Activator.CreateInstance(type) is IGamePluginDescriptor descriptor)
-                                result.Add(descriptor);
+                            {
+                                try
+                                {
+                                    GomokuGame.Services.PluginNetworkStore.ValidatePluginName(descriptor.Name);
+                                    result.Add(descriptor);
+                                }
+                                catch (ArgumentException ex)
+                                {
+                                    errors.Add($"{Path.GetFileName(dll)}: {ex.Message}");
+                                }
+                            }
                         }
                     }
                     catch (Exception ex)
@@ -104,8 +114,28 @@ namespace GomokuGame.Services
                 errors.Add($"Папка плагинов не найдена: {dir}");
             }
 
+            // Дубликаты неоднозначны для выбора и сохранения сетей. Оставляем
+            // только уникальное имя, а остальные фиксируем в диагностике.
+            var unique = new List<IGamePluginDescriptor>();
+            var duplicateGroups = result
+                .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1);
+
+            foreach (var group in duplicateGroups)
+            {
+                errors.Add(
+                    $"Дубликат имени плагина «{group.Key}»: загрузится только один экземпляр.");
+            }
+
+            foreach (var descriptor in result
+                         .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                         .Select(g => g.First()))
+            {
+                unique.Add(descriptor);
+            }
+
             // Стабильная сортировка по имени плагина.
-            var sorted = result
+            var sorted = unique
                 .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
