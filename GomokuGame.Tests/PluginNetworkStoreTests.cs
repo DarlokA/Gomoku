@@ -45,5 +45,35 @@ namespace GomokuGame.Tests
                     Directory.Delete(dir, recursive: true);
             }
         }
+
+        [TestMethod]
+        public void PluginName_RejectsTraversalAndReservedNames()
+        {
+            foreach (string name in new[] { "../Escape", @"..\Escape", "CON", "default.", "plugin*" })
+            {
+                Assert.ThrowsException<ArgumentException>(
+                    () => PluginNetworkStore.PluginDirectory(name),
+                    name);
+            }
+
+            string validPluginDirectory = PluginNetworkStore.PluginDirectory("ThreatBlockBot");
+            Assert.IsTrue(validPluginDirectory.EndsWith("ThreatBlockBot"));
+        }
+
+        [TestMethod]
+        public void NetworkName_RejectsTraversalReservedAndLongNames()
+        {
+            foreach (string name in new[] { "../net", @"..\net", "NUL", "settings", "training", "net/name", "net*" })
+            {
+                Assert.ThrowsException<ArgumentException>(
+                    () => PluginNetworkStore.NetworkPath("TestPlugin", name),
+                    name);
+            }
+
+            Assert.ThrowsException<ArgumentException>(
+                () => PluginNetworkStore.NetworkPath("TestPlugin", new string('n', 129)));
+            string validNetworkPath = PluginNetworkStore.NetworkPath("TestPlugin", "network_v1");
+            Assert.IsTrue(validNetworkPath.EndsWith("network_v1.json"));
+        }
     }
 }

@@ -52,12 +52,15 @@ namespace GomokuGame.AI.Training
 
             // Имя сети: пустое заменяется тренером на "network"; иначе — без
             // символов, запрещённых в именах файлов.
-            if (!string.IsNullOrWhiteSpace(common.SaveName)
-                && common.SaveName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                errors.Add($"Имя сети: «{common.SaveName}» содержит символы, недопустимые в имени файла.");
-            else if (!string.IsNullOrWhiteSpace(common.SaveName)
-                && GomokuGame.Services.PluginNetworkStore.IsReservedFileName(common.SaveName))
-                errors.Add($"Имя сети: «{common.SaveName}» — служебное имя настроек плагина, выберите другое.");
+            if (!string.IsNullOrWhiteSpace(common.SaveName))
+            {
+                if (!GomokuGame.Services.PluginNetworkStore.TryValidateName(
+                        common.SaveName,
+                        out var nameError))
+                {
+                    errors.Add($"Имя сети: «{common.SaveName}» — {nameError}");
+                }
+            }
 
             // Топология: пустая — значение по умолчанию тренера; заданную
             // проверяем сразу, чтобы FormatException не прервал обучение.

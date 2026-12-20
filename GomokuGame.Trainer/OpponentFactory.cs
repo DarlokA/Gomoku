@@ -26,6 +26,16 @@ namespace GomokuGame.Trainer
             if (string.IsNullOrWhiteSpace(arguments.PluginName))
                 throw new FormatException("Не задан плагин соперника (ключ opponent:<Имя>).");
 
+            if (!PluginNetworkStore.TryValidateName(
+                    arguments.PluginName, out var pluginError, reservedNamesAllowed: true))
+                throw new FormatException(
+                    $"Имя плагина-соперника «{arguments.PluginName}» недопустимо: {pluginError}");
+
+            if (!string.IsNullOrWhiteSpace(arguments.NetworkName)
+                && !PluginNetworkStore.TryValidateName(arguments.NetworkName, out var networkError))
+                throw new FormatException(
+                    $"Имя сети соперника «{arguments.NetworkName}» недопустимо: {networkError}");
+
             var descriptor = PluginLoader.FindPlugin(arguments.PluginName)
                 ?? throw new FormatException(
                     $"Плагин соперника «{arguments.PluginName}» не найден. " +

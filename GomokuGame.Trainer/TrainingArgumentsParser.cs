@@ -1,6 +1,7 @@
 using GomokuGame.AI.Configuration;
 using GomokuGame.AI.Training;
 using GomokuGame.Models;
+using GomokuGame.Services;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -204,10 +205,28 @@ namespace GomokuGame.Trainer
                     $"Сторона обучаемой сети side: «{side}» — допустимо X или O.")
             };
 
+            string pluginName = GetArgString(args, "opponent", "");
+            string networkName = GetArgString(args, "opponentnetwork", "");
+
+            if (!string.IsNullOrWhiteSpace(pluginName)
+                && !PluginNetworkStore.TryValidateName(
+                    pluginName, out var pluginError, reservedNamesAllowed: true))
+            {
+                throw new FormatException(
+                    $"Имя плагина-соперника «{pluginName}» недопустимо: {pluginError}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(networkName)
+                && !PluginNetworkStore.TryValidateName(networkName, out var networkError))
+            {
+                throw new FormatException(
+                    $"Имя сети соперника «{networkName}» недопустимо: {networkError}");
+            }
+
             return new OpponentArguments
             {
-                PluginName = GetArgString(args, "opponent", ""),
-                NetworkName = GetArgString(args, "opponentnetwork", ""),
+                PluginName = pluginName,
+                NetworkName = networkName,
                 LearnerPlays = learnerPlays
             };
         }
