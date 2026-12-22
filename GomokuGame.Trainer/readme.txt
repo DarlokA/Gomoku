@@ -10,6 +10,7 @@ GomokuGame Trainer
         train     — обучение сети
         match     — матч между двумя сетями
         matchlog  — одна партия между двумя сетями с логированием ходов
+        cards     — карта запуска обучения (JSON): режимы, плагины, сети
 
     Аргументы всегда в формате ключ:значение (разделитель — первое двоеточие).
     Ключи регистронезависимы. Аргумент без двоеточия игнорируется с предупреждением
@@ -47,7 +48,7 @@ GomokuGame Trainer
 ОБЩИЕ АРГУМЕНТЫ ОБУЧЕНИЯ (train, все алгоритмы, кроме указанных исключений)
 ---------------------------------------------------------------------------
     settings:<путь>     JSON-файл настроек обучения плагина (формат TrainingPluginSettings:
-                        mode, lr, discount, attackWeight, defenseWeight, epsilon,
+                        lr, discount, attackWeight, defenseWeight, epsilon,
                         decayExplicit, decay, decayTargetFraction, seed, games, chunk,
                         topology, saveName, showDemo, warmup, snapshotEvery, population,
                         eliteCount, mutationSigma, gamesPerPair, cycles).
@@ -58,9 +59,21 @@ GomokuGame Trainer
                         битый файл — ошибка конфигурации (exit 1).
     width:N / height:N  Размер доски по осям (по умолчанию 9x9; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
-    mode:A|B|C|D|E      Режим обучения (по умолчанию C)
+    plugin:<Имя плагина>
+                        Плагин обучения = режим обучения A–E (по умолчанию
+                        DiscountedWithShaping — режим C). Соответствие букв и
+                        имён плагинов — в карте команды cards. Неизвестное имя —
+                        ошибка конфигурации (exit 1) со списком загруженных плагинов.
     chunk:N             Число партий в чанке между логами (по умолчанию 500)
                         chunk <= 0 — обучение не запускается, выводится сообщение
+    progress:N          Как часто печатать прогресс ТЕКУЩЕЙ СЕССИИ обучения
+                        (по умолчанию 0 — печатать только итог чанка).
+                        Строка: "  Прогресс обучения: N/M партий
+                        (всего с начала обучения сети: T)" — N из M партий
+                        этой сессии, T — всего партий с начала обучения сети
+                        (прошлые сессии + текущая), без верхней границы.
+                        Для genetic не поддерживается (особи обучаются
+                        параллельно) — ключ игнорируется с сообщением.
     save:имя            Имя файла сети без .json (по умолчанию network)
                         Основная сеть сохраняется после каждого чанка и по завершении.
 
@@ -86,16 +99,23 @@ GomokuGame Trainer
     demo:1|0            Показывать демо-партию после каждого чанка (по умолчанию 1)
 
 
-РЕЖИМЫ ОБУЧЕНИЯ (mode)
-----------------------
-    A — LineLengthOnly: reward = длина линии после хода, без учёта исхода партии.
-    B — DiscountedOutcome: reward = дисконт от победы. Ходы победителя —
-        0.5 + 0.5*gamma^dist, остальные — 0.5.
-    C — DiscountedWithShaping: дисконт + shaping за длину линии. По умолчанию.
-    D — AttackDefenseShaping: дисконт + shaping за потенциальную длину линии.
-    E — LocalTactical (LTT): локальная тактическая оценка хода.
+РЕЖИМЫ ОБУЧЕНИЯ (plugin)
+------------------------
+    Режим задаётся плагином обучения (ключ plugin:); буквы A–E — историческое
+    обозначение режимов, соответствие букв и имён плагинов отдаёт команда cards.
 
-    Неизвестная буква трактуется как C.
+    A — plugin:LineLengthOnly: reward = длина линии после хода, без учёта
+        исхода партии.
+    B — plugin:DiscountedOutcome: reward = дисконт от победы. Ходы победителя —
+        0.5 + 0.5*gamma^dist, остальные — 0.5.
+    C — plugin:DiscountedWithShaping: дисконт + shaping за длину линии.
+        По умолчанию.
+    D — plugin:AttackDefenseShaping: дисконт + shaping за потенциальную длину
+        линии (веса attackweight/defenseweight).
+    E — plugin:LocalTactical (LTT): локальная тактическая оценка хода.
+
+    Неизвестное имя плагина — ошибка конфигурации (exit 1) со списком
+    загруженных плагинов.
 
 
 РЕЖИМЫ КОРРЕКЦИИ (correction)
@@ -114,13 +134,13 @@ GomokuGame Trainer
 Принимает все "общие аргументы обучения".
 
     Пример:
-        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:20000 mode:A save:network_a_2
+        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:20000 plugin:LineLengthOnly save:network_a_2
 
     Пример (режим E, без коррекции):
-        GomokuGame.Trainer.exe train algorithm:standard width:9 height:9 win:5 games:20000 mode:E correction:Off save:network_e
+        GomokuGame.Trainer.exe train algorithm:standard width:9 height:9 win:5 games:20000 plugin:LocalTactical correction:Off save:network_e
 
     Короткий тестовый прогон с логом в файл:
-        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:10 chunk:2 mode:A correction:Full save:network_a_test consolelog:c:\logs\network_a_test.txt
+        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:10 chunk:2 plugin:LineLengthOnly correction:Full save:network_a_test consolelog:c:\logs\network_a_test.txt
 
 
 КОМАНДА train algorithm:opponent
@@ -182,7 +202,8 @@ snapshotEvery партий. Learner чередует игру за X и за O �
     width:N / height:N  Размер доски по осям (по умолчанию 9x9; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
     chunk:N             Число партий обучения на особь за цикл (по умолчанию 500)
-    mode:A|B|C|D|E      Режим обучения (по умолчанию C)
+    plugin:<Имя плагина>
+                        Режим обучения (по умолчанию DiscountedWithShaping — режим C)
     population:N        Размер популяции (по умолчанию — число ядер процессора)
     eliteCount:N        Сколько лучших особей переживает цикл без мутации
                         (по умолчанию population/2, минимум 1)
@@ -217,6 +238,31 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 
     Пример (длинный прогон без ограничения циклов):
         GomokuGame.Trainer.exe train algorithm:genetic width:9 height:9 win:5 population:8 eliteCount:4 mutationSigma:0.03 gamesPerPair:100 save:network_genetic
+
+
+КОМАНДА cards
+-------------
+Карта того, чем можно запустить обучение — JSON в stdout. Нужна внешним
+агентам (например LocalTrainAgent), которые собирают командную строку
+тренера по-человечески: пользователь говорит «режим A» или «против бота»,
+а тренеру нужны plugin:<Имя> и opponent:<Имя>.
+
+    Поля:
+        modes[]          режимы обучения: letter (A–E), plugin, canTrain,
+                         hasNetworks, networks[], defaultNetwork
+        opponents[]      плагины-соперники: plugin, isBot, networks[],
+                         defaultNetwork
+        networks[]       сохранённые сети в корне хранилища (save:-файлы)
+        algorithms[]     доступные алгоритмы
+        trainerPath      путь к GomokuGame.Trainer.exe (или null)
+        networksDirectory  хранилище сетей (Документы\My Games\GomokuGame)
+        pluginsDirectory   папка плагинов (Deploy\Plugins)
+
+    Источник имён — реальные DLL из Deploy\Plugins, поэтому карта не
+    устаревает при добавлении плагина.
+
+    Пример:
+        GomokuGame.Trainer.exe cards
 
 
 КОМАНДА match
@@ -330,12 +376,13 @@ snapshotEvery партий. Learner чередует игру за X и за O �
     width           9             9       9       15        9
     height          9             9       9       15        9
     win             5             5       5       5         5
+    progress        0             0       —       —         (не поддерживается)
     games           10000 (0=∞)   10000   1000    —         —
     lr              0.001         0.001   —       —         (0.01 из AiPlayer)
     epsilon         0.3 (прод. 0.1) 0.3    —       0.0       (0.3 из AiPlayer)
     decay           0.9995 / авто 0.9995  —       —         (0.995 из AiPlayer)
     decayTarget     0.85          0.85    —       —         —
-    mode            C             C       —       —         C
+    plugin          DiscountedWithShaping (C) для всех обучающих алгоритмов; в match/matchlog не используется
     correction      Full          Full    —       —         (Full из AiPlayer)
     chunk           500           500     —       —         500
     save            network       network —       —         network
@@ -354,7 +401,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 ПРИМЕРЫ
 -------
     Обучение на доске 15, режим A, 20 000 партий:
-        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:20000 mode:A save:network_a_2
+        GomokuGame.Trainer.exe train algorithm:standard width:15 height:15 win:5 games:20000 plugin:LineLengthOnly save:network_a_2
 
     Обучение в лиге:
         GomokuGame.Trainer.exe train algorithm:league width:9 height:9 win:5 games:50000 warmup:1000 snapshotEvery:200 save:network_league

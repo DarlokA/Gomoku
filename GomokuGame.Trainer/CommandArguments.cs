@@ -27,6 +27,13 @@ namespace GomokuGame.Trainer
         public string Algorithm { get; set; }
         public string SaveName { get; set; }
         public int Chunk { get; set; }
+
+        /// <summary>
+        /// Как часто печатать прогресс внутри чанка, в партиях (ключ
+        /// <c>progress:</c>). 0 — печатать только итог чанка.
+        /// </summary>
+        public int ProgressEvery { get; set; }
+
         public int Seed { get; set; }
 
         public NetworkTopology Topology { get; set; }

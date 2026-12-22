@@ -240,7 +240,15 @@ namespace GomokuGame.AI
             Directory.CreateDirectory(dir);
 
             long safeStart = startGames < 0 ? 0 : startGames;
-            string path = Path.Combine(dir, $"pattern_log_{networkName}_{safeStart}.csv");
+
+            // Имя сети может содержать подпапку плагина ("LineLengthOnly\default") —
+            // в имя файла CSV разделители путей не годятся (получилась бы
+            // несуществующая вложенная папка и ошибка записи).
+            string safeName = networkName
+                .Replace('\\', '_')
+                .Replace('/', '_');
+
+            string path = Path.Combine(dir, $"pattern_log_{safeName}_{safeStart}.csv");
 
             bool isNew = !File.Exists(path);
 

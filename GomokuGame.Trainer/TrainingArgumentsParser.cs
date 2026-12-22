@@ -163,6 +163,7 @@ namespace GomokuGame.Trainer
                 Algorithm = algorithm,              // алгоритм обучения
                 SaveName = GetArgString(args, "save", "network"),  // имя файла сохранения
                 Chunk = GetArg(args, "chunk", 500), // размер чанка для обучения
+                ProgressEvery = GetArg(args, "progress", 0), // прогресс внутри чанка (0 — выкл)
 
                 Seed = GetArg(args, "seed", 0),     // seed для случайной инициализации
 

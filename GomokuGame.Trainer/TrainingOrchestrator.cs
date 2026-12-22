@@ -81,6 +81,7 @@ namespace GomokuGame.Trainer
             bool showDemo = options.ShowDemo;
             string algorithm = arguments.Algorithm;
             int chunk = arguments.Chunk;
+            int progressEvery = arguments.ProgressEvery;
             
             if (chunk <= 0)
             {
@@ -187,6 +188,8 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"Epsilon: {ai.Epsilon} (min 0.1, decay {decay})");
             Console.WriteLine($"Correction: {ai.Correction}");
             Console.WriteLine($"Chunk:    {chunk}");
+            if (progressEvery > 0)
+                Console.WriteLine($"Progress: каждые {progressEvery:N0} партий");
             Console.WriteLine($"Algorithm: {algorithm}");
             Console.WriteLine($"Plugin:   {trainingPlugin.Name} (обучение по записи партии)");
             if (arguments.Opponent is { } opponentArgs)
@@ -235,7 +238,11 @@ namespace GomokuGame.Trainer
                     algorithm: algorithm,
                     game: arguments.Game,
                     games: currentChunkSize,
-                    league: new LeagueTrainingSettings(warmupLeft, snapshotEvery));
+                    league: new LeagueTrainingSettings(warmupLeft, snapshotEvery),
+                    progressEvery: progressEvery,
+                    sessionGamesBefore: sessionGames,
+                    totalSessionGames: infinite ? 0 : games,
+                    lifetimeGamesBefore: gamesDoneBeforeThisSession);
 
                 // Видимость для оператора: этот чанк ещё прогрев или уже лига.
                 if (leagueMode)
@@ -424,12 +431,17 @@ namespace GomokuGame.Trainer
             int boardHeight = arguments.Game.BoardHeight;
             int winLength = arguments.Game.WinLength;
             int chunk = arguments.Chunk;
-            
+
             if (chunk <= 0)
             {
                 Console.WriteLine("Размер чанка должен быть больше нуля.");
                 return;
             }
+
+            if (arguments.ProgressEvery > 0)
+                Console.WriteLine(
+                    $"!! Алгоритм genetic не поддерживает прогресс внутри чанка " +
+                    $"(ключ progress: проигнорирован): особи обучаются параллельно.");
 
             string saveName = arguments.SaveName;
             string pluginName = arguments.Plugin;

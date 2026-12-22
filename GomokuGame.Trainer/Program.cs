@@ -38,7 +38,7 @@ namespace GomokuGame.Trainer
             {
                 Console.WriteLine(
                     "Использование: GomokuGame.Trainer.exe " +
-                    "<train|match|matchlog> ключ:значение ...");
+                    "<train|match|matchlog|cards> ключ:значение ...");
                 return;
             }
 
@@ -90,10 +90,14 @@ namespace GomokuGame.Trainer
                         RunMatchLog(ParseMatchLogArguments(arguments)));
                     break;
 
+                case "cards":
+                    PrintCards();
+                    break;
+
                 default:
                     Console.WriteLine(
                         $"!! Неизвестная команда: \"{command}\". " +
-                        "Ожидалась train, match или matchlog.");
+                        "Ожидалась train, match, matchlog или cards.");
                     break;
             }
             } // конец try
@@ -102,6 +106,19 @@ namespace GomokuGame.Trainer
                 s_logTee?.Dispose(); // нормальный выход: закрыть файл, вернуть исходную консоль
                 s_logTee = null;
             }
+        }
+
+        // ============ CARDS ============
+
+        /// <summary>
+        /// Команда "cards" — карта того, чем можно запустить обучение: буквы
+        /// режимов A–E и имена плагинов, сети плагинов, сохранённые сети,
+        /// алгоритмы и путь кexe. Вывод — JSON (<see cref="TrainerCards.ToJson"/>).
+        /// Нужен внешним агентам, которые собирают командную строку тренера.
+        /// </summary>
+        private static void PrintCards()
+        {
+            Console.WriteLine(TrainerCards.ToJson(TrainerCards.Build()));
         }
 
         // ============ MATCH ============
