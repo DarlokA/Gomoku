@@ -49,10 +49,11 @@ namespace GomokuGame.Tests
             AssertNoErrors(TrainingPluginSettingsValidator.Validate(s));
 
             // Служебные имена файлов плагина (settings/training) — не имена сетей.
+            // Текст ошибки задаёт PluginNetworkStore.TryValidateName: «служебным именем».
             s.Common.SaveName = "settings";
-            AssertHasError(TrainingPluginSettingsValidator.Validate(s), "служебное имя");
+            AssertHasError(TrainingPluginSettingsValidator.Validate(s), "служебным именем");
             s.Common.SaveName = "training";
-            AssertHasError(TrainingPluginSettingsValidator.Validate(s), "служебное имя");
+            AssertHasError(TrainingPluginSettingsValidator.Validate(s), "служебным именем");
         }
 
         [TestMethod]
