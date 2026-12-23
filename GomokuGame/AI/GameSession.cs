@@ -1064,14 +1064,18 @@ namespace GomokuGame.AI
         }
 
         /// <summary>
-        /// Демо-партия между двумя сетями. Без обучения, без записи истории.
-        /// Возвращает финальную доску, победителя, число ходов и выигрышную линию (если есть).
+        /// Демо-партия между двумя участниками. Без обучения, без записи
+        /// истории. Участники — <see cref="IGameParticipant"/>: и сети
+        /// (AiPlayer), и плагины без нейросети (GamePluginParticipant),
+        /// чтобы демо в режиме opponent играло против настоящего соперника,
+        /// а не self-play. Возвращает финальную доску, победителя, число
+        /// ходов и выигрышную линию (если есть).
         /// </summary>
         public static (GameBoard Board, CellState Winner, int Moves,
                        IReadOnlyList<(int Row, int Col)>? WinLine)
             PlayDemoGame(
-                AiPlayer aiX,
-                AiPlayer aiO,
+                IGameParticipant participantX,
+                IGameParticipant participantO,
                 int boardWidth, int boardHeight,
                 int winLength)
         {
@@ -1081,8 +1085,8 @@ namespace GomokuGame.AI
 
             while (true)
             {
-                var ai = current == CellState.Own ? aiX : aiO;
-                var move = ai.ChooseMove(board, current);
+                var participant = current == CellState.Own ? participantX : participantO;
+                var move = participant.ChooseMove(board, current);
                 if (move == null) break;
 
                 var (row, col) = move.Value;

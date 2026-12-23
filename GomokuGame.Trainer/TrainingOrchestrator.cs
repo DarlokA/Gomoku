@@ -57,9 +57,17 @@ namespace GomokuGame.Trainer
         /// <summary>
         /// Запускает градиентное обучение (gradient descent).
         /// </summary>
+        /// <param name="arguments">Аргументы обучения.</param>
+        /// <param name="trainChunk">Выполнитель чанка обучения.</param>
+        /// <param name="demoOpponent">
+        /// Соперник для демо-партий (алгоритм opponent): демо играется против
+        /// настоящего соперника, а не self-play. Null — демо в режиме
+        /// self-play (клон сети).
+        /// </param>
         public static void RunGradientTraining(
             TrainingArguments arguments,
-            Func<AiPlayer, TrainingChunkOptions, TrainingStats> trainChunk)
+            Func<AiPlayer, TrainingChunkOptions, TrainingStats> trainChunk,
+            IGameParticipant? demoOpponent = null)
         {
             GradientTrainingArguments options = arguments.Gradient;
 
@@ -321,11 +329,54 @@ namespace GomokuGame.Trainer
 
                 if (showDemo)
                 {
-                    var demoO = ai.Clone(seed: 111 + b);
-                    demoO.Epsilon = 0.1;
-                    var (board, winner, demMoves, winLine) = GameSession.PlayDemoGame(ai, demoO, boardWidth, boardHeight, winLength);
+                    // Демо-партия: в режиме opponent — learner против того же
+                    // соперника, что и обучающие партии (иначе демо показывало
+                    // бы self-play, не соответствующий обучению); в остальных
+                    // режимах — self-play (клон сети). Имена сторон печатаются,
+                    // чтобы из лога было видно, кто за X и кто за O.
+                    string learnerLabel = $"{trainingPlugin.Name} [{saveName}]";
+
+                    IGameParticipant demoX, demoO;
+                    string xLabel, oLabel;
+
+                    if (demoOpponent != null && arguments.Opponent is { } demoOpponentArgs)
+                    {
+                        string opponentLabel = string.IsNullOrWhiteSpace(demoOpponentArgs.NetworkName)
+                            ? demoOpponentArgs.PluginName
+                            : $"{demoOpponentArgs.PluginName} [{demoOpponentArgs.NetworkName}]";
+
+                        if (demoOpponentArgs.LearnerPlays == CellState.Own)
+                        {
+                            // Learner за X, соперник за O.
+                            demoX = ai;
+                            demoO = demoOpponent;
+                            xLabel = learnerLabel;
+                            oLabel = opponentLabel;
+                        }
+                        else
+                        {
+                            // Learner за O, соперник за X.
+                            demoX = demoOpponent;
+                            demoO = ai;
+                            xLabel = opponentLabel;
+                            oLabel = learnerLabel;
+                        }
+                    }
+                    else
+                    {
+                        var demoOClone = ai.Clone(seed: 111 + b);
+                        demoOClone.Epsilon = 0.1;
+                        demoX = ai;
+                        demoO = demoOClone;
+                        xLabel = learnerLabel;
+                        oLabel = $"{learnerLabel} (клон)";
+                    }
+
+                    var (board, winner, demMoves, winLine) = GameSession.PlayDemoGame(
+                        demoX, demoO, boardWidth, boardHeight, winLength);
                     Console.WriteLine();
                     Console.WriteLine($"=== Demo game (chunk {b + 1}, after {done:N0} games) ===");
+                    Console.WriteLine($"X: {xLabel}  vs  O: {oLabel}");
                     Console.WriteLine(board.ToAsciiString(winLine));
                     Console.WriteLine($"Winner: {winner switch { CellState.Own => "X", CellState.Enemy => "O", _ => "Draw" }}, moves: {demMoves}");
                     Console.WriteLine();
@@ -420,7 +471,10 @@ namespace GomokuGame.Trainer
             RunGradientTraining(
                 arguments,
                 (ai, options) => TrainingExecutors.TrainOpponentChunk(
-                    ai, options, opponent, opponentArguments.LearnerPlays));
+                    ai, options, opponent, opponentArguments.LearnerPlays),
+                // Демо-партии — против того же соперника, что и обучение
+                // (не self-play): стороны демо определяет side:.
+                demoOpponent: opponent);
         }
 
         public static void RunGeneticTraining(TrainingArguments arguments)
