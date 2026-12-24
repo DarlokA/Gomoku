@@ -354,6 +354,37 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
+        public void Correction_FollowsAlgorithm_OpponentDefaultsToOff()
+        {
+            var (vm, _, _) = CreateViewModel();
+            Assert.AreEqual("FULL", vm.Correction, "Дефолт коррекции для standard — FULL");
+
+            vm.Algorithm = "opponent";
+
+            Assert.AreEqual("OFF", vm.Correction,
+                "Против оппонента коррекция по умолчанию OFF (как в CLI-тренере)");
+            Assert.IsTrue(vm.CommandPreview.Contains("algorithm:opponent"), vm.CommandPreview);
+            Assert.IsTrue(vm.CommandPreview.Contains("correction:OFF"), vm.CommandPreview);
+
+            // Обратный переход: коррекция возвращается к дефолту standard.
+            vm.Algorithm = "standard";
+            Assert.AreEqual("FULL", vm.Correction);
+            Assert.IsTrue(vm.CommandPreview.Contains("correction:FULL"), vm.CommandPreview);
+        }
+
+        [TestMethod]
+        public void Correction_ExplicitChoice_KeptWhenAlgorithmChanges()
+        {
+            var settings = new GameSettings { TrainerCommand = "", TrainerCorrection = "ALL" };
+            var vm = new TrainerViewModel(settings, new[] { new FakeDescriptor() });
+
+            vm.Algorithm = "opponent";
+
+            Assert.AreEqual("ALL", vm.Correction,
+                "Явный выбор коррекции пользователя не переопределяется дефолтом алгоритма");
+        }
+
+        [TestMethod]
         public void Algorithm_IsAppliedToSettingsControl_OnCreateAndChange()
         {
             var settings = new GameSettings { TrainerCommand = "", TrainerAlgorithm = "league" };

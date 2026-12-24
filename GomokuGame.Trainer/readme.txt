@@ -60,7 +60,7 @@ GomokuGame Trainer
     width:N / height:N  Размер доски по осям (по умолчанию 9x9; board:N — алиас квадрата)
     win:N               Длина выигрышной линии (по умолчанию 5)
     plugin:<Имя плагина>
-                        Плагин обучения = режим обучения A–E (по умолчанию
+                        Плагин обучения = режим обучения A–F (по умолчанию
                         DiscountedWithShaping — режим C). Соответствие букв и
                         имён плагинов — в карте команды cards. Неизвестное имя —
                         ошибка конфигурации (exit 1) со списком загруженных плагинов.
@@ -103,7 +103,7 @@ GomokuGame Trainer
 
 РЕЖИМЫ ОБУЧЕНИЯ (plugin)
 ------------------------
-    Режим задаётся плагином обучения (ключ plugin:); буквы A–E — историческое
+    Режим задаётся плагином обучения (ключ plugin:); буквы A–F — историческое
     обозначение режимов, соответствие букв и имён плагинов отдаёт команда cards.
 
     A — plugin:LineLengthOnly: reward = длина линии после хода, без учёта
@@ -115,6 +115,9 @@ GomokuGame Trainer
     D — plugin:AttackDefenseShaping: дисконт + shaping за потенциальную длину
         линии (веса attackweight/defenseweight).
     E — plugin:LocalTactical (LTT): локальная тактическая оценка хода.
+    F — plugin:OutcomeCorrection: вознаграждение только за победу. Ходы победителя —
+        полный дисконт gamma^dist, остальные — 0. Коррекция e_t = y_t − y1_t
+        (y1_t — оценка сети выбранного хода).
 
     Неизвестное имя плагина — ошибка конфигурации (exit 1) со списком
     загруженных плагинов.
@@ -126,6 +129,10 @@ GomokuGame Trainer
     ONCE — коррекция один раз
     OFF  — коррекция отключена
     ALL  — коррекция всех весов сразу
+
+    Дефолт зависит от алгоритма: standard / league / genetic — FULL,
+    opponent (против соперника) — OFF (форс-коррекция не подменяет
+    цель режима). Явный ключ correction: переопределяет дефолт.
 
     Регистр не важен. Неизвестное значение трактуется как Full.
 
@@ -252,7 +259,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
 а тренеру нужны plugin:<Имя> и opponent:<Имя>.
 
     Поля:
-        modes[]          режимы обучения: letter (A–E), plugin, canTrain,
+        modes[]          режимы обучения: letter (A–F), plugin, canTrain,
                          hasNetworks, networks[], defaultNetwork
         opponents[]      плагины-соперники: plugin, isBot, networks[],
                          defaultNetwork
@@ -398,7 +405,7 @@ snapshotEvery партий. Learner чередует игру за X и за O �
     decay           0.9995 / авто 0.9995  —       —         (0.995 из AiPlayer)
     decayTarget     0.85          0.85    —       —         —
     plugin          DiscountedWithShaping (C) для всех обучающих алгоритмов; в match/matchlog не используется
-    correction      Full          Full    —       —         (Full из AiPlayer)
+    correction      Full / Off    Full    —       —         (Full из AiPlayer)
     chunk           500           500     —       —         500
     save            network       network —       —         network
     demo            1             1       —       —         —

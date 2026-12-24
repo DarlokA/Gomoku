@@ -10,6 +10,7 @@ using GomokuGame.Plugins.DiscountedOutcome;
 using GomokuGame.Plugins.DiscountedWithShaping;
 using GomokuGame.Plugins.LineLengthOnly;
 using GomokuGame.Plugins.LocalTactical;
+using GomokuGame.Plugins.OutcomeCorrection;
 using GomokuGame.Trainer;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -30,7 +31,8 @@ namespace GomokuGame.Tests
             "DiscountedOutcome",
             "DiscountedWithShaping",
             "AttackDefenseShaping",
-            "LocalTactical"
+            "LocalTactical",
+            "OutcomeCorrection"
         };
 
         private static GradeMainPluginBase CreatePlugin(string name, NeuralNetwork network)
@@ -42,6 +44,7 @@ namespace GomokuGame.Tests
                 "DiscountedWithShaping" => new DiscountedWithShapingPlugin(network),
                 "AttackDefenseShaping" => new AttackDefenseShapingPlugin(network),
                 "LocalTactical" => new LocalTacticalPlugin(network),
+                "OutcomeCorrection" => new OutcomeCorrectionPlugin(network),
                 _ => throw new ArgumentOutOfRangeException(nameof(name))
             };
         }
@@ -55,6 +58,7 @@ namespace GomokuGame.Tests
                 "DiscountedWithShaping" => new DiscountedWithShapingDescriptor(),
                 "AttackDefenseShaping" => new AttackDefenseShapingDescriptor(),
                 "LocalTactical" => new LocalTacticalDescriptor(),
+                "OutcomeCorrection" => new OutcomeCorrectionDescriptor(),
                 _ => throw new ArgumentOutOfRangeException(nameof(name))
             };
         }
@@ -65,6 +69,7 @@ namespace GomokuGame.Tests
         [DataRow("DiscountedWithShaping", typeof(DiscountedWithShapingTarget), AiPlayer.LearningMode.DiscountedWithShaping)]
         [DataRow("AttackDefenseShaping", typeof(AttackDefenseTarget), AiPlayer.LearningMode.AttackDefenseShaping)]
         [DataRow("LocalTactical", typeof(LocalTacticalTarget), AiPlayer.LearningMode.LocalTactical)]
+        [DataRow("OutcomeCorrection", typeof(OutcomeCorrectionTarget), AiPlayer.LearningMode.OutcomeCorrection)]
         public void Plugin_Sets_Its_Own_Target_And_Mode(
             string pluginName,
             Type expectedTargetType,

@@ -85,6 +85,7 @@ namespace GomokuGame.AI
             public bool IsForcedCorrection { get; init; }
             public bool MissedWin { get; init; }
             public double PlayedCriticality { get; init; }
+            public double SampleNetworkValue { get; init; }
             public MoveCandidate? MostCritical { get; init; }
         }
 
@@ -165,6 +166,7 @@ namespace GomokuGame.AI
                     IsForcedCorrection = isForcedCorrection,
                     MissedWin = missedWin,
                     PlayedCriticality = bestCandidate.Criticality,
+                    SampleNetworkValue = sampleToRecord?.Value ?? 0.0,
                     MostCritical = mostCritical
                 };
             }
@@ -210,6 +212,7 @@ namespace GomokuGame.AI
                     {
                         X = sp.SampleToRecord.Col,
                         Y = sp.SampleToRecord.Row,
+                        NetworkValue = sp.SampleNetworkValue,
                         Criticality = sp.SampleToRecord.Criticality,
                         Weight = sp.Weight,
                         IsForcedCorrection = sp.IsForcedCorrection,
@@ -444,6 +447,7 @@ namespace GomokuGame.AI
                             {
                                 X = col,
                                 Y = row,
+                                NetworkValue = learner!.LastBestCandidate?.Value ?? 0.0,
                                 Criticality = 0.0,
                                 Weight = 1.0,
                                 IsForcedCorrection = false,

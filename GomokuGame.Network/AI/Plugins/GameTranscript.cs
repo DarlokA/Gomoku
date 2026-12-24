@@ -119,7 +119,13 @@ namespace GomokuGame.AI.Plugins
         /// <summary>Строка клетки, записанной для обучения.</summary>
         public required int Y { get; init; }
 
-        /// <summary>Критичность записанного семпла (0..1).</summary>
+        /// <summary>
+        /// Оценка сети выбранного хода (y1_t) на момент выбора.
+        /// 0, если оценка недоступна (случайный ход).
+        /// </summary>
+        public double NetworkValue { get; init; }
+
+        /// <summary>Критичность сэмпла (0..1) по правилам движка.</summary>
         public double Criticality { get; init; }
 
         /// <summary>Вес семпла, который применил движок.</summary>

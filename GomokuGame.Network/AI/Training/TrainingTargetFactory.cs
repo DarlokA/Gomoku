@@ -19,6 +19,9 @@ namespace GomokuGame.AI.Training
         private static readonly ITrainingTarget _localTactical =
             new LocalTacticalTarget();
 
+        private static readonly ITrainingTarget _outcomeCorrection =
+            new OutcomeCorrectionTarget();
+
         public static ITrainingTarget? Get(AiPlayer.LearningMode mode)
         {
             return mode switch
@@ -37,6 +40,9 @@ namespace GomokuGame.AI.Training
 
                 AiPlayer.LearningMode.LocalTactical =>
                     _localTactical,
+
+                AiPlayer.LearningMode.OutcomeCorrection =>
+                    _outcomeCorrection,
 
                 _ => null
             };

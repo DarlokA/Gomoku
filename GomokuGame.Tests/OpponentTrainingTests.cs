@@ -47,6 +47,43 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
+        public void Parser_OpponentAlgorithm_CorrectionDefaultsToOff()
+        {
+            var parsed = TrainingArgumentsParser.ParseTrainingArguments(
+                Args(("algorithm", "opponent"), ("opponent", "ThreatBlockBot")));
+
+            Assert.AreEqual(GomokuGame.AI.AiPlayer.CorrectionMode.Off, parsed.Gradient.Correction,
+                "Против оппонента коррекция по умолчанию OFF (без форс-коррекции)");
+        }
+
+        [TestMethod]
+        public void Parser_OpponentAlgorithm_ExplicitCorrection_OverridesDefault()
+        {
+            var parsed = TrainingArgumentsParser.ParseTrainingArguments(
+                Args(
+                    ("algorithm", "opponent"),
+                    ("opponent", "ThreatBlockBot"),
+                    ("correction", "Full")));
+
+            Assert.AreEqual(GomokuGame.AI.AiPlayer.CorrectionMode.Full, parsed.Gradient.Correction,
+                "Явный correction: переопределяет дефолт для opponent");
+        }
+
+        [TestMethod]
+        public void Parser_StandardAlgorithm_CorrectionStillDefaultsToFull()
+        {
+            var standard = TrainingArgumentsParser.ParseTrainingArguments(
+                Args(("algorithm", "standard")));
+            var league = TrainingArgumentsParser.ParseTrainingArguments(
+                Args(("algorithm", "league")));
+
+            Assert.AreEqual(GomokuGame.AI.AiPlayer.CorrectionMode.Full, standard.Gradient.Correction,
+                "standard: дефолт коррекции не изменился");
+            Assert.AreEqual(GomokuGame.AI.AiPlayer.CorrectionMode.Full, league.Gradient.Correction,
+                "league: дефолт коррекции не изменился");
+        }
+
+        [TestMethod]
         public void Parser_OpponentNetwork_IsRead()
         {
             var parsed = TrainingArgumentsParser.ParseTrainingArguments(

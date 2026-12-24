@@ -25,6 +25,9 @@ namespace GomokuGame.Tests
         [DataRow(
             AiPlayer.LearningMode.LocalTactical,
             typeof(LocalTacticalTarget))]
+        [DataRow(
+            AiPlayer.LearningMode.OutcomeCorrection,
+            typeof(OutcomeCorrectionTarget))]
         public void Get_ReturnsCalculatorForRequestedMode(
             AiPlayer.LearningMode mode,
             Type expectedType)
@@ -41,6 +44,7 @@ namespace GomokuGame.Tests
         [DataRow(AiPlayer.LearningMode.DiscountedWithShaping, 2)]
         [DataRow(AiPlayer.LearningMode.AttackDefenseShaping, 3)]
         [DataRow(AiPlayer.LearningMode.LocalTactical, 4)]
+        [DataRow(AiPlayer.LearningMode.OutcomeCorrection, 5)]
         public void LearningMode_NumericValuesRemainStable(
             AiPlayer.LearningMode mode,
             int expectedValue)

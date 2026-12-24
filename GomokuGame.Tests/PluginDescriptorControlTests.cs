@@ -64,7 +64,8 @@ namespace GomokuGame.Tests
                          "DiscountedOutcome",
                          "DiscountedWithShaping",
                          "AttackDefenseShaping",
-                         "LocalTactical"
+                         "LocalTactical",
+                         "OutcomeCorrection"
                      })
             {
                 var net = descriptors.Single(d => d.Name == name);

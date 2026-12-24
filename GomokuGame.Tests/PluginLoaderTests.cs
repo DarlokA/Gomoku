@@ -25,7 +25,8 @@ namespace GomokuGame.Tests
             "DiscountedOutcome",
             "DiscountedWithShaping",
             "AttackDefenseShaping",
-            "LocalTactical"
+            "LocalTactical",
+            "OutcomeCorrection"
         };
 
         [TestMethod]

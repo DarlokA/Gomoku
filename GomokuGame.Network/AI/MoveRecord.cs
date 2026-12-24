@@ -35,6 +35,12 @@ namespace GomokuGame.AI
         /// <summary>true только для редких критичных ходов (вес ≥ 5.0) — идёт в постоянный CriticalBuffer.</summary>
         public bool IsCritical { get; set; } = false;
 
+        /// <summary>
+        /// Оценка сети выбранного хода (y1_t) на момент выбора.
+        /// Используется режимом F: коррекция e_t = y_t − y1_t.
+        /// </summary>
+        public double NetworkValue { get; set; } = 0.0;
+
         public MoveRecord(double[] state, int row, int col, CellState player)
         {
             State = state;

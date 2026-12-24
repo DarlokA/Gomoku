@@ -34,6 +34,7 @@
     <ProjectReference Include="..\GomokuGame.Plugins.DiscountedWithShaping\GomokuGame.Plugins.DiscountedWithShaping.csproj" />
     <ProjectReference Include="..\GomokuGame.Plugins.AttackDefenseShaping\GomokuGame.Plugins.AttackDefenseShaping.csproj" />
     <ProjectReference Include="..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj" />
+    <ProjectReference Include="..\GomokuGame.Plugins.OutcomeCorrection\GomokuGame.Plugins.OutcomeCorrection.csproj" />
   </ItemGroup>
 
   <ItemGroup>

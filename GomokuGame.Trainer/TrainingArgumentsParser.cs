@@ -179,9 +179,18 @@ namespace GomokuGame.Trainer
             }
             else
             {
-                result.Gradient = ParseGradientTrainingArguments(args);
+                // Дефолт correction: зависит от алгоритма. Для opponent (против
+                // соперника) — Off: форс-коррекция (пропущенная победа / видимая
+                // угроза) подменяет таргет режима критичностью движка, что для
+                // «чистого» режима по исходу (F) ломает сигнал. Для standard/league
+                // — Full (как и было). Явный correction: в командной строке
+                // переопределяет дефолт.
+                bool isOpponent = algorithm.Equals("opponent", StringComparison.OrdinalIgnoreCase);
+                string defaultCorrection = isOpponent ? "Off" : "Full";
 
-                if (algorithm.Equals("opponent", StringComparison.OrdinalIgnoreCase))
+                result.Gradient = ParseGradientTrainingArguments(args, defaultCorrection);
+
+                if (isOpponent)
                     result.Opponent = ParseOpponentArguments(args);
             }
 
@@ -237,7 +246,9 @@ namespace GomokuGame.Trainer
         /// </summary>
         /// <param name="args">Словарь с параметрами градиентного обучения.</param>
         /// <returns>Объект GradientTrainingArguments.</returns>
-        internal static GradientTrainingArguments ParseGradientTrainingArguments(Dictionary<string, string> args)
+        internal static GradientTrainingArguments ParseGradientTrainingArguments(
+            Dictionary<string, string> args,
+            string defaultCorrection = "Full")
         {
             return new GradientTrainingArguments
             {
@@ -253,7 +264,7 @@ namespace GomokuGame.Trainer
                 ShowDemo = GetArg(args, "demo", 1) == 1,      // показывать демо-партию после каждого чанка
 
                 Correction = ParseCorrectionMode(
-                    GetArgString(args, "correction", "Full")),// режим коррекции весов (FULL/ONCE/OFF/ALL)
+                    GetArgString(args, "correction", defaultCorrection)),// режим коррекции весов (FULL/ONCE/OFF/ALL)
 
                 Discount = GetArgDouble(args, "discount", 0.9),       // дисконт награды
                 AttackWeight = GetArgDouble(args, "attackweight", 0.4),   // α

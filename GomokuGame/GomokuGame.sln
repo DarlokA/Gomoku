@@ -29,6 +29,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.AttackDe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.LocalTactical", "..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj", "{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.OutcomeCorrection", "..\GomokuGame.Plugins.OutcomeCorrection\GomokuGame.Plugins.OutcomeCorrection.csproj", "{B1C2D3E4-F5A6-4B7C-8D9E-0F1A2B3C4D77}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -86,6 +88,10 @@ Global
 		{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}.Debug|x64.Build.0 = Debug|x64
 		{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}.Release|x64.ActiveCfg = Release|x64
 		{A9D6F2B7-0C8E-4F3D-E1B6-7E2C5A3D9F66}.Release|x64.Build.0 = Release|x64
+		{B1C2D3E4-F5A6-4B7C-8D9E-0F1A2B3C4D77}.Debug|x64.ActiveCfg = Debug|x64
+		{B1C2D3E4-F5A6-4B7C-8D9E-0F1A2B3C4D77}.Debug|x64.Build.0 = Debug|x64
+		{B1C2D3E4-F5A6-4B7C-8D9E-0F1A2B3C4D77}.Release|x64.ActiveCfg = Release|x64
+		{B1C2D3E4-F5A6-4B7C-8D9E-0F1A2B3C4D77}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

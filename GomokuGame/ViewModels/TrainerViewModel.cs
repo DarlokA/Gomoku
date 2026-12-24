@@ -63,6 +63,13 @@ namespace GomokuGame.ViewModels
         public IReadOnlyList<string> Corrections { get; } =
             new[] { "FULL", "ONCE", "OFF", "ALL" };
 
+        /// <summary>
+        /// Режим коррекции по умолчанию для алгоритма. Согласовано с CLI-тренером
+        /// (TrainingArgumentsParser): для opponent — OFF, для остальных — FULL.
+        /// </summary>
+        private static string DefaultCorrectionFor(string algorithm) =>
+            string.Equals(algorithm, "opponent", StringComparison.OrdinalIgnoreCase) ? "OFF" : "FULL";
+
         /// <summary>Выбранный алгоритм обучения (сохраняется в настройках).</summary>
         public string Algorithm
         {
@@ -70,14 +77,39 @@ namespace GomokuGame.ViewModels
             set
             {
                 if (string.IsNullOrWhiteSpace(value) || _settings.TrainerAlgorithm == value) return;
+                string previous = _settings.TrainerAlgorithm;
                 _settings.TrainerAlgorithm = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsOpponentAlgorithm));
-                // Контрол плагина показывает/проверяет настройки выбранного алгоритма.
+
+                // Коррекция следует за алгоритмом, пока пользователь её не менял:
+                // если текущее значение равно дефолту прежнего алгоритма, ставим
+                // дефолт нового (opponent → OFF, остальные → FULL).
+                ApplyDefaultCorrectionIfUntouched(previous, value);
+
+                // Контроль плагина показывает/проверяет настройки выбранного алгоритма.
                 _trainingSettingsControl?.ApplyAlgorithm(value);
                 UpdatePreview();
                 SettingsService.Save(_settings);
             }
+        }
+
+        /// <summary>
+        /// Если режим коррекции не менялся вручную (равен дефолту прежнего алгоритма)
+        /// — переключает его на дефолт нового алгоритма. Явный выбор пользователя
+        /// сохраняется.
+        /// </summary>
+        private void ApplyDefaultCorrectionIfUntouched(string previousAlgorithm, string newAlgorithm)
+        {
+            string previousDefault = DefaultCorrectionFor(previousAlgorithm);
+            string newDefault = DefaultCorrectionFor(newAlgorithm);
+
+            if (previousDefault == newDefault) return;
+            if (!string.Equals(_settings.TrainerCorrection, previousDefault, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            _settings.TrainerCorrection = newDefault;
+            OnPropertyChanged(nameof(Correction));
         }
 
         /// <summary>Выбранный режим коррекции (сохраняется в настройках).</summary>
