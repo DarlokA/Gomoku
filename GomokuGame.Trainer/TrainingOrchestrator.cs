@@ -104,8 +104,24 @@ namespace GomokuGame.Trainer
                 "league",
                 StringComparison.OrdinalIgnoreCase);
 
-            string savePath = GetSavePath(saveName);
+            // Сеть тренера хранится в папке обучающего плагина:
+            // ...\GomokuGame\[Плагин]\{save}.json — там же она доступна
+            // игре и матчу как сеть плагина.
+            string savePath = GetSavePath(arguments.Plugin, saveName);
             bool continuing = File.Exists(savePath);
+
+            // Legacy: сети, сохранённые в корень хранилища до разделения по
+            // плагинам, автоматически НЕ продолжаются — только предупреждаем,
+            // чтобы пользователь мог перенести файл вручную.
+            if (!continuing)
+            {
+                string legacyPath = GetSavePath(saveName);
+                if (File.Exists(legacyPath))
+                    Console.WriteLine(
+                        $"!! Найдена старая сеть в корне хранилища: {legacyPath}\n" +
+                        $"   Обучение пойдёт с новой сети в {savePath}.\n" +
+                        $"   Чтобы перенести прогресс, переместите файл в папку плагина.");
+            }
 
             if (!decayExplicit && !infinite && games > 0)
             {
@@ -215,7 +231,7 @@ namespace GomokuGame.Trainer
                 Console.WriteLine($"WarmUp:   {warmupGames}");
                 Console.WriteLine($"Snapshot: {snapshotEvery}");
             }
-            Console.WriteLine($"Save as: {saveName}.json");
+            Console.WriteLine($"Save as: {savePath}");
             Console.WriteLine();
 
             double lastLoss = ai.LastAverageLoss, avg_movies = 0;
@@ -384,7 +400,7 @@ namespace GomokuGame.Trainer
 
                 if (done - lastSnapshotAt >= SnapshotInterval)
                 {
-                    SaveSnapshotAtomic(ai, saveName, done);
+                    SaveSnapshotAtomic(ai, arguments.Plugin, saveName, done);
                     lastSnapshotAt = done;
                 }
 
@@ -413,7 +429,7 @@ namespace GomokuGame.Trainer
                 
                 lock (SaveLock)
                 {
-                    string checkpointPath = GetSavePath(saveName);
+                    string checkpointPath = GetSavePath(arguments.Plugin, saveName);
                     ai.NetworkPath = checkpointPath;
                     ai.Save();
                 }
@@ -507,7 +523,7 @@ namespace GomokuGame.Trainer
             int maxCycles = options.MaxCycles;
             bool infiniteCycles = maxCycles <= 0;
 
-            string savePath = GetSavePath(saveName);
+            string savePath = GetSavePath(arguments.Plugin, saveName);
             string? existingPath = File.Exists(savePath) ? savePath : null;
 
             Console.WriteLine("=== GomokuGame Trainer / TRAIN (genetic) ===");
@@ -521,7 +537,7 @@ namespace GomokuGame.Trainer
             Console.WriteLine($"Games/pair:    {gamesPerPair}");
             Console.WriteLine($"Cycles:        {(infiniteCycles ? "∞ (стоп — Ctrl+C)" : maxCycles.ToString())}");
             Console.WriteLine($"Seed:          {arguments.Seed}");
-            Console.WriteLine($"Save as:       {saveName}.json");
+            Console.WriteLine($"Save as:       {savePath}");
             Console.WriteLine();
 
             var trainer = new GeneticTrainer(
@@ -575,14 +591,16 @@ namespace GomokuGame.Trainer
         }
 
         /// <summary>
-        /// Сохраняет чекпоинт атомарно в отдельный файл {saveName}_ep{done}.json:
-        /// модель пишется во временный файл, затем он атомарно перемещается на место снимка.
-        /// Основной файл модели при этом не перезаписывается, ai.NetworkPath восстанавливается.
-        /// Ошибка снимка не прерывает обучение.
+        /// Сохраняет чекпоинт атомарно в отдельный файл {saveName}_ep{done}.json
+        /// в папке плагина: модель пишется во временный файл, затем он
+        /// атомарно перемещается на место снимка.
+        /// Основной файл модели при этом не перезаписывается, ai.NetworkPath
+        /// восстанавливается. Ошибка снимка не прерывает обучение.
         /// </summary>
-        private static void SaveSnapshotAtomic(AiPlayer ai, string saveName, long done)
+        private static void SaveSnapshotAtomic(
+            AiPlayer ai, string pluginName, string saveName, long done)
         {
-            string finalPath = GetSavePath($"{saveName}_ep{done}");
+            string finalPath = GetSavePath(pluginName, $"{saveName}_ep{done}");
             string tempPath = finalPath + ".tmp";
 
             lock (SaveLock)

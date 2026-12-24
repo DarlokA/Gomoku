@@ -29,7 +29,11 @@ namespace GomokuGame.Trainer
         /// <summary>Защита сохранения сети на диск (Ctrl+C и обычное сохранение).</summary>
         public readonly object SaveLock = new object();
 
-        public string SavePath => PathHelper.GetSavePath(_saveName);
+        /// <summary>
+        /// Путь сохранения лучшей особи — в папке обучающего плагина
+        /// (...\GomokuGame\[Плагин]\{save}.json), как и у градиентного обучения.
+        /// </summary>
+        public string SavePath => PathHelper.GetSavePath(_pluginName, _saveName);
 
         private Individual[] _individuals = null!;
 

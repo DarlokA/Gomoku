@@ -30,9 +30,11 @@ namespace GomokuGame.Trainer
         string? DefaultNetwork);
 
     /// <summary>
-    /// Описание одной сохранённой сети вне плагинов (корень хранилища
-    /// <c>Документы\My Games\GomokuGame</c>) — то, что тренер продолжает
-    /// по ключу <c>save:</c>.
+    /// Описание одной сохранённой сети в КОРНЕ хранилища
+    /// <c>Документы\My Games\GomokuGame</c> — legacy-файлы, сохранённые
+    /// тренером до разделения хранилища по плагинам. Новые сети тренер
+    /// пишет в папки плагинов (<c>networks[]</c> у режимов и соперников);
+    /// продолжение обучения (<c>save:</c>) теперь ищется в папке плагина.
     /// </summary>
     public sealed record SavedNetworkCard(string Name, bool Exists);
 
@@ -181,9 +183,10 @@ namespace GomokuGame.Trainer
         }
 
         /// <summary>
-        /// Сети в корне хранилища (<c>save:</c>-файлы тренера). Имя — без
-        /// <c>.json</c>; снимки <c>{имя}_ep{N}.json</c> и служебные файлы
-        /// пропускаются.
+        /// Сети в корне хранилища (legacy-файлы до разделения по плагинам).
+        /// Имя — без <c>.json</c>; снимки <c>{имя}_ep{N}.json</c> и служебные
+        /// файлы пропускаются. Новые сети тренера лежат в папках плагинов —
+        /// см. <c>networks[]</c> у режимов и соперников.
         /// </summary>
         private static IReadOnlyList<SavedNetworkCard> ReadSavedNetworks()
         {
