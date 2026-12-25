@@ -7,13 +7,17 @@ namespace GomokuGame.AI.Training
     {
         public const string GradeMainName = "Оценка позиции";
 
+        /// <summary>Имя Q-кодировщика (вся доска 9×9 → 81 Q-значение по клетке).</summary>
+        public const string QBoardName = "Q-оценка клеток";
+
         private static readonly
             IReadOnlyDictionary<string, Func<IBoardNetworkTrainer>>
             Factories =
                 new Dictionary<string, Func<IBoardNetworkTrainer>>(
                     StringComparer.OrdinalIgnoreCase)
                 {
-                    [GradeMainName] = () => new GradeMain()
+                    [GradeMainName] = () => new GradeMain(),
+                    [QBoardName] = () => new QBoardTrainer()
                 };
 
         public static IBoardNetworkTrainer Create(string name)

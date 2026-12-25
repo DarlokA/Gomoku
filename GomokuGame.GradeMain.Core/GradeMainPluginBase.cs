@@ -218,7 +218,8 @@ namespace GomokuGame.GradeMainCore
                     IsForcedCorrection = sample.IsForcedCorrection,
                     AllOrientationStates = allOrientationStates,
                     IsCritical = sample.IsCritical,
-                    NetworkValue = sample.NetworkValue
+                    NetworkValue = sample.NetworkValue,
+                    IsRandom = sample.IsRandom
                 });
             }
 

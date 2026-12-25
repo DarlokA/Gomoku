@@ -139,5 +139,11 @@ namespace GomokuGame.AI.Plugins
 
         /// <summary>true, если семпл попал в постоянный буфер критичных позиций.</summary>
         public bool IsCritical { get; init; }
+
+        /// <summary>
+        /// true, если ход выбран ε-greedy случайно: NetworkValue недоступно (0),
+        /// такой ход не обучается, а bootstrap на нём обрывается.
+        /// </summary>
+        public bool IsRandom { get; init; }
     }
 }

@@ -41,6 +41,9 @@ namespace GomokuGame.AI
         /// </summary>
         public double NetworkValue { get; set; } = 0.0;
 
+        /// <summary>true — ход был ε-greedy случайным (не обучается, bootstrap обрывается).</summary>
+        public bool IsRandom { get; set; } = false;
+
         public MoveRecord(double[] state, int row, int col, CellState player)
         {
             State = state;

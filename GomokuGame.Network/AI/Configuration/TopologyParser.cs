@@ -39,10 +39,15 @@ namespace GomokuGame.AI.Configuration
                 stages[i] = ParseStage(parts[i], i + 1);
             }
 
-            if (stages[stages.Length - 1].OutputSize != 1)
+            if (stages[stages.Length - 1].OutputSize != 1
+                && !string.Equals(
+                    stages[stages.Length - 1].TrainerName,
+                    GomokuGame.AI.Training.BoardTrainerFactory.QBoardName,
+                    StringComparison.OrdinalIgnoreCase))
             {
                 throw new FormatException(
-                    "Последняя сеть должна иметь ровно один выход.");
+                    "Последняя сеть должна иметь ровно один выход " +
+                    "(кроме Q-сети: у неё по выходу на клетку).");
             }
 
             return new NetworkTopology(stages);

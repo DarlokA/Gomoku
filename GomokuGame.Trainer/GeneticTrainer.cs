@@ -136,7 +136,11 @@ namespace GomokuGame.Trainer
 
             var best = _individuals.OrderByDescending(p => p.Score).First();
 
-            var patternValues = PatternProbe.EvaluateAll(best.Ai, _boardWidth, _boardHeight, _winLength);
+            // Проба работает только с GradeMain-кодировкой (окно 9×9×4): для
+            // сетей с другой кодировкой (например Q-сеть G) пропускаем.
+            var patternValues = PatternProbe.IsCompatible(best.Ai)
+                ? PatternProbe.EvaluateAll(best.Ai, _boardWidth, _boardHeight, _winLength)
+                : new Dictionary<string, double>();
             int gamesFrom = _cycleCounter * _chunkGames;
             int gamesTo = (_cycleCounter + 1) * _chunkGames;
             PatternProbe.LogToConsole(gamesFrom, gamesTo, patternValues);

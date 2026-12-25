@@ -30,11 +30,12 @@ namespace GomokuGame.AI.Configuration
                     $"а в топологии указано {stage.InputSize}.");
             }
 
-            if (stage.OutputSize != 1)
+            if (stage.OutputSize != trainer.OutputSize)
             {
                 throw new FormatException(
-                    $"Обработчик '{stage.TrainerName}' " +
-                    "поддерживает ровно один выход.");
+                    $"Обработчик '{stage.TrainerName}' формирует " +
+                    $"{trainer.OutputSize} выходных значений, " +
+                    $"а в топологии указано {stage.OutputSize}.");
             }
 
             return stage;

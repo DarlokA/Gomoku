@@ -13,6 +13,8 @@ namespace GomokuGame.AI.Training
     {
         public int InputSize => StateEncoder.InputSize;
 
+        public int OutputSize => 1;
+
         public double[] Encode(
             GameBoard board,
             int row,

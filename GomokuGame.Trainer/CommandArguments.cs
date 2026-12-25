@@ -38,6 +38,9 @@ namespace GomokuGame.Trainer
 
         public NetworkTopology Topology { get; set; }
 
+        /// <summary>true, если topology задана явно (ключ topology: или файл настроек).</summary>
+        public bool TopologyExplicit { get; set; }
+
         /// <summary>Имя плагина обучения (ключ plugin:), задаёт режим/цель обучения.</summary>
         public string Plugin { get; set; }
 
@@ -61,6 +64,9 @@ namespace GomokuGame.Trainer
         public bool ShowDemo { get; set; }
         public CorrectionMode Correction { get; set; }
         public double Discount { get; set; }
+
+        /// <summary>true, если discount задан явно (ключ discount: или файл настроек).</summary>
+        public bool DiscountExplicit { get; set; }
         public double AttackWeight { get; set; }
         public double DefenseWeight { get; set; }
         public LeagueTrainingSettings League { get; set; }

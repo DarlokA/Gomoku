@@ -1,6 +1,7 @@
 using GomokuGame.AI;
 using GomokuGame.AI.Configuration;
 using GomokuGame.Models;
+using GomokuGame.Services;
 using System.Diagnostics;
 using static GomokuGame.AI.AiPlayer;
 using static GomokuGame.Trainer.PathHelper;
@@ -22,6 +23,15 @@ namespace GomokuGame.Trainer
         /// </summary>
         public static void RunTraining(TrainingArguments arguments)
         {
+            // Топология по умолчанию может принадлежать плагину (например, Q-сеть
+            // плагина G): если ключ topology: не задан — берём её из дескриптора.
+            if (!arguments.TopologyExplicit)
+            {
+                var descriptor = PluginLoader.FindPlugin(arguments.Plugin);
+                if (descriptor?.DefaultTopology != null)
+                    arguments.Topology = descriptor.DefaultTopology;
+            }
+
             SingleNetworkFactory.ValidateTopology(arguments.Topology);
 
             PrintRequestedTopology(arguments.Topology);
@@ -204,6 +214,15 @@ namespace GomokuGame.Trainer
             // бит-в-бит совпадает с прежним прямым путём.
             var trainingPlugin = TrainingPluginFactory.AttachTo(ai, arguments.Plugin);
 
+            // Дисконт по умолчанию может принадлежать плагину (например, γ=0.95
+            // у плагина G): применяем, только если discount: не задан явно.
+            if (!options.DiscountExplicit)
+            {
+                var descriptor = PluginLoader.FindPlugin(arguments.Plugin);
+                if (descriptor?.DefaultDiscount is double defaultDiscount)
+                    ai.Discount = defaultDiscount;
+            }
+
             Console.WriteLine("=== GomokuGame Trainer / TRAIN ===");
             Console.WriteLine($"Board:   {boardWidth}x{boardHeight}");
             Console.WriteLine($"Win len: {winLength}");
@@ -339,9 +358,14 @@ namespace GomokuGame.Trainer
                     $"CriticalSamplesLearnedCount {ai.CriticalBuffer.LearnedSamplesCount,10:N0} {deltaCriticalSamplesLearnedCount,10:+#,##0;-#,##0;0} | " +
                     $"AverageAttemptsToLearn {ai.CriticalBuffer.AverageAttemptsToLearn,10:F2}");
 
-                var patternValues = PatternProbe.EvaluateAll(ai, boardWidth, boardHeight, winLength);
-                PatternProbe.LogToConsole(b + 1, done, patternValues);
-                PatternProbe.AppendCsv(saveName, gamesDoneBeforeThisSession, done, stats, lastLoss, ai.Epsilon, sw.Elapsed.TotalSeconds, (after - before).TotalMilliseconds / playedInChunk, avg_movies, ai.CriticalBuffer.BufferSize, ai.CriticalBuffer.LearnedSamplesCount, ai.CriticalBuffer.AverageAttemptsToLearn, patternValues);
+                // Проба работает только с GradeMain-кодировкой (окно 9×9×4): для
+                // сетей с другой кодировкой (например Q-сеть G) пропускаем.
+                if (PatternProbe.IsCompatible(ai))
+                {
+                    var patternValues = PatternProbe.EvaluateAll(ai, boardWidth, boardHeight, winLength);
+                    PatternProbe.LogToConsole(b + 1, done, patternValues);
+                    PatternProbe.AppendCsv(saveName, gamesDoneBeforeThisSession, done, stats, lastLoss, ai.Epsilon, sw.Elapsed.TotalSeconds, (after - before).TotalMilliseconds / playedInChunk, avg_movies, ai.CriticalBuffer.BufferSize, ai.CriticalBuffer.LearnedSamplesCount, ai.CriticalBuffer.AverageAttemptsToLearn, patternValues);
+                }
 
                 if (showDemo)
                 {

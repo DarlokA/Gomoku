@@ -451,7 +451,8 @@ namespace GomokuGame.AI
                                 Criticality = 0.0,
                                 Weight = 1.0,
                                 IsForcedCorrection = false,
-                                IsCritical = false
+                                IsCritical = false,
+                                IsRandom = isRandom
                             }
                             : null
                     });

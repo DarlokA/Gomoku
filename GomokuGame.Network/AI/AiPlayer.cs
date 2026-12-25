@@ -34,7 +34,14 @@ namespace GomokuGame.AI
             /// полный дисконт γ^dist, остальные — 0 (наказание).
             /// Коррекция e_t = y_t − y1_t (y1_t — оценка выбранного хода сетью).
             /// </summary>
-            OutcomeCorrection
+            OutcomeCorrection,
+
+            /// <summary>
+            /// Вариант G: Q-сеть «вся доска → оценка каждой клетки» (плагин TdOutcome).
+            /// TD-цель: терминал 1.0/0.0/0.5, иначе V_t = 0.5 + γ·(V_{t+1} − 0.5)
+            /// (negamax для хода соперника), α-демпфирование 0.3.
+            /// </summary>
+            TdOutcome
 
         }
 
@@ -564,7 +571,12 @@ namespace GomokuGame.AI
                     // Значение сети для выбранной клетки — то же, что в прямом
                     // пути: та же сеть, та же кодировка, та же ротация
                     // (плагин строится с тем же флагом UseRotatingEvaluation).
-                    candidate.Value = EvaluateMoveStateless(board, chosenRow, chosenCol, me);
+                    // Значение сети для выбранной клетки. Плагин со своей архитектурой
+                    // (IMoveValueSource, например Q-сеть плагина G) отдаёт его сам;
+                    // для GradeMain-плагинов — прежний пересчёт EvaluateMoveStateless.
+                    candidate.Value = MovePlugin is IMoveValueSource valueSource
+                        ? valueSource.LastMoveValue
+                        : EvaluateMoveStateless(board, chosenRow, chosenCol, me);
                     best = candidate;
                 }
 

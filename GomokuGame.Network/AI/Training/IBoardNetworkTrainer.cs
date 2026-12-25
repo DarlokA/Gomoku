@@ -14,6 +14,12 @@ namespace GomokuGame.AI.Training
     {
         int InputSize { get; }
 
+        /// <summary>
+        /// Число выходов сети, которое ждёт этот кодировщик: 1 — общая оценка позиции
+        /// (GradeMain-плагины), N — по значению на клетку (Q-сеть).
+        /// </summary>
+        int OutputSize { get; }
+
         double[] Encode(
             GameBoard board,
             int row,

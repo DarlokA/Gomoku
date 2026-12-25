@@ -175,6 +175,14 @@ namespace GomokuGame.AI
         // ===== Оценка =====
 
         /// <summary>
+        /// Совместима ли сеть с пробой: проба кодирует окно 9×9×4 (GradeMain).
+        /// Для сетей с другой кодировкой (например Q-сеть 9×9×3 = 243) проба
+        /// не применима — вызывающий код должен её пропускать.
+        /// </summary>
+        public static bool IsCompatible(AiPlayer ai) =>
+            ai.Network.InputSize == StateEncoder.InputSize;
+
+        /// <summary>
         /// Прогон одного паттерна через сеть.
         /// Возвращает выход сети на центральную клетку (me = X).
         /// </summary>

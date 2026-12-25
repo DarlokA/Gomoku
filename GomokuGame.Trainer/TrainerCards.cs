@@ -74,6 +74,7 @@ namespace GomokuGame.Trainer
             ("D", "AttackDefenseShaping", "дисконт + shaping за атаку/защиту"),
             ("E", "LocalTactical", "локальная тактическая оценка хода"),
             ("F", "OutcomeCorrection", "вознаграждение только за победу, коррекция e_t = y_t − y1_t"),
+            ("G", "TdOutcome", "Q-сеть: вся доска → оценка каждой клетки, TD-цель (γ=0.95, α=0.3)"),
         };
 
         /// <summary>Алгоритмы обучения, которые понимает тренер.</summary>

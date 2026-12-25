@@ -18,7 +18,7 @@ namespace GomokuGame.Tests
     {
         private const string BotPluginName = "ThreatBlockBot";
 
-        /// <summary>Пять плагинов-режимов GradeMain (имя = режим обучения).</summary>
+        /// <summary>Плагины-режимы обучения (имя = режим обучения).</summary>
         private static readonly string[] TrainingPluginNames =
         {
             "LineLengthOnly",
@@ -26,7 +26,8 @@ namespace GomokuGame.Tests
             "DiscountedWithShaping",
             "AttackDefenseShaping",
             "LocalTactical",
-            "OutcomeCorrection"
+            "OutcomeCorrection",
+            "TdOutcome"
         };
 
         [TestMethod]

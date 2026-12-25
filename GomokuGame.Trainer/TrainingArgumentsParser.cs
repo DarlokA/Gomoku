@@ -168,6 +168,7 @@ namespace GomokuGame.Trainer
                 Seed = GetArg(args, "seed", 0),     // seed для случайной инициализации
 
                 Topology = topology,                 // топология нейросети
+                TopologyExplicit = args.ContainsKey("topology"), // топология задана явно
 
                 Plugin = GetArgString(args, "plugin", "DiscountedWithShaping") // плагин обучения (имя = режим)
             };
@@ -267,6 +268,7 @@ namespace GomokuGame.Trainer
                     GetArgString(args, "correction", defaultCorrection)),// режим коррекции весов (FULL/ONCE/OFF/ALL)
 
                 Discount = GetArgDouble(args, "discount", 0.9),       // дисконт награды
+                DiscountExplicit = args.ContainsKey("discount"),     // дисконт задан явно
                 AttackWeight = GetArgDouble(args, "attackweight", 0.4),   // α
                 DefenseWeight = GetArgDouble(args, "defenseweight", 0.6), // β
 

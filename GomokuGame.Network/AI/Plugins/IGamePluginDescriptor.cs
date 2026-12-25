@@ -101,5 +101,17 @@ namespace GomokuGame.AI.Plugins
         /// не поддерживает обучение.
         /// </summary>
         string? TrainingSettingsPath => null;
+
+        /// <summary>
+        /// Топология сети по умолчанию для этого плагина (CLI-тренер без ключа
+        /// <c>topology:</c>). Null — стандартная GradeMain-топология.
+        /// </summary>
+        GomokuGame.AI.Configuration.NetworkTopology? DefaultTopology => null;
+
+        /// <summary>
+        /// Значение Discount по умолчанию для этого плагина (CLI-тренер без ключа
+        /// <c>discount:</c>). Null — стандартное 0.9.
+        /// </summary>
+        double? DefaultDiscount => null;
     }
 }
