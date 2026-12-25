@@ -41,6 +41,10 @@ namespace GomokuGame.AI.Training
             // Индекс последнего хода победителя (если есть победитель)
             int lastWinnerIdx = TrainingTargetCalculator.FindLastWinnerIndex(history, winner);
 
+            // Индекс первого из последних двух ходов проигравшей стороны
+            // (хвост партии — источник ошибки для режима F).
+            int loserTailStart = TrainingTargetCalculator.FindLoserTailStart(history, winner);
+
             int criticalCountThisGame = 0;
             bool reverseOrder = (settings.EpisodesTrained % 2) == 1;
 
@@ -54,7 +58,8 @@ namespace GomokuGame.AI.Training
                     winLength,
                     settings.Discount,
                     settings.AttackWeight,
-                    settings.DefenseWeight);
+                    settings.DefenseWeight,
+                    loserTailStart);
 
                 double target = TrainingTargetCalculator.ComputeTarget(
                     settings, move, i, context);

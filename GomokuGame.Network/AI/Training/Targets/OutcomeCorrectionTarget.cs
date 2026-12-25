@@ -4,9 +4,16 @@ using GomokuGame.Models;
 namespace GomokuGame.AI.Training.Targets
 {
     /// <summary>
-    /// Режим F (OutcomeCorrection): вознаграждение только за победу.
-    /// Цель по исходу y_t: ходы победителя — полный дисконт γ^dist,
-    /// остальные ходы и ничья — 0 (наказание).
+    /// Режим F (OutcomeCorrection): обучение по исходу партии с локальным
+    /// кредитным присвоением.
+    ///
+    /// Цель по исходу y_t:
+    /// - победа learner'а — ходы победителя с дисконтом γ^dist (dist — расстояние
+    ///   до последнего хода победителя), как и раньше;
+    /// - ничья — все ходы правильные (y = 1.0): сеть играла на уровне соперника;
+    /// - поражение — последние два хода проигравшей стороны неправильные (y = 0),
+    ///   остальные ходы проигравшего нейтральные (y = 0.5): они не определили исход.
+    ///
     /// Коррекция e_t = y_t − y1_t, где y1_t — оценка сети выбранного хода
     /// (<see cref="MoveRecord.NetworkValue"/>). Обучение идёт к скорректированной
     /// оценке y1_t + α·e_t (α — <see cref="Alpha"/>), то есть оценка сети
@@ -15,32 +22,55 @@ namespace GomokuGame.AI.Training.Targets
     public sealed class OutcomeCorrectionTarget : ITrainingTarget
     {
         /// <summary>
-        /// Демпфирование шага коррекции α ∈ (0, 1]. При α = 1 target = y_t (тождество,
-        /// режим F совпадает с абсолютной целью); при α &lt; 1 оценка сети подтягивается
-        /// к исходу на часть коррекции e_t = y_t − y1_t.
+        /// Демпфирование шага коррекции α ∈ (0, 1]. При α = 1 target = y_t (тождество);
+        /// при α &lt; 1 оценка сети подтягивается к исходу на часть коррекции.
         /// </summary>
         public const double Alpha = 0.3;
+
+        /// <summary>Нейтральная цель: ход не определил исход партии.</summary>
+        public const double NeutralTarget = 0.5;
+
+        /// <summary>Цель правильного хода при ничьей (игры на уровне соперника).</summary>
+        public const double DrawTarget = 1.0;
 
         public double Compute(
             MoveRecord move,
             int index,
             TrainingContext context)
         {
-            // Цель по исходу партии: только победа даёт ненулевое вознаграждение.
-            double y = 0.0;
+            double y;
 
-            if (context.Winner != CellState.Empty
-                && move.Player == context.Winner
-                && context.LastWinnerIndex >= 0)
+            if (context.Winner == CellState.Empty)
             {
-                int dist = context.LastWinnerIndex - index;
-                y = Math.Pow(context.Discount, dist);
+                // Ничья — все ходы правильные: сеть играла на уровне соперника.
+                y = DrawTarget;
+            }
+            else if (move.Player == context.Winner)
+            {
+                // Ход победителя — правильный, с дисконтом по расстоянию до победы.
+                // Если индекс победного хода неизвестен (страховка), считаем
+                // максимальной наградой: победа есть.
+                if (context.LastWinnerIndex >= 0)
+                {
+                    int dist = context.LastWinnerIndex - index;
+                    y = Math.Pow(context.Discount, dist);
+                }
+                else
+                {
+                    y = 1.0;
+                }
+            }
+            else
+            {
+                // Поражение: последние два хода проигравшего — неправильные,
+                // остальные нейтральные (исход они не определили).
+                bool isMistakeTail = context.LoserTailStart >= 0
+                    && index >= context.LoserTailStart;
+                y = isMistakeTail ? 0.0 : NeutralTarget;
             }
 
-            // Коррекция e_t = y_t − y1_t, где y1_t — оценка сети выбранного хода.
-            // Шаг подтягивания с демпфированием α: target = y1_t + α·e_t.
-            // При α = 1 это тождество (target = y_t), при α < 1 оценка сети
-            // подтягивается к исходу на часть коррекции — y1_t не сокращается.
+            // Коррекция e_t = y_t − y1_t с демпфированием α:
+            // target = y1_t + α·e_t (при α = 1 — тождество target = y_t).
             double y1 = move.NetworkValue;
             double e = y - y1;
 

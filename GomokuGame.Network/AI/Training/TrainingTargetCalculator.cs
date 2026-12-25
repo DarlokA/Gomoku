@@ -30,6 +30,31 @@ namespace GomokuGame.AI.Training
         }
 
         /// <summary>
+        /// Индекс первого из последних двух ходов проигравшей стороны
+        /// (Player != winner). -1 — ничья или ходов проигравшего нет.
+        /// Если ходов проигравшего меньше двух, возвращается индекс самого
+        /// раннего из них (все его ходы считаются ошибочными).
+        /// </summary>
+        public static int FindLoserTailStart(List<MoveRecord> history, CellState winner)
+        {
+            if (winner == CellState.Empty) return -1;
+
+            int found = 0;
+            int earliest = -1;
+
+            for (int i = history.Count - 1; i >= 0; i--)
+            {
+                if (history[i].Player == winner) continue;
+
+                found++;
+                earliest = i;
+                if (found == 2) return i;
+            }
+
+            return earliest;
+        }
+
+        /// <summary>
         /// Целевое значение для одного хода истории. Приоритет — цель,
         /// заданная плагином в <see cref="TrainingRunSettings.Target"/>;
         /// иначе (прямой путь и старые тесты) — цель по режиму
