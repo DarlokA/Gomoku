@@ -388,7 +388,20 @@ namespace GomokuGame.ViewModels
 
             // Ход выбирает плагин (контракт IMovePlugin): вход — поле только
             // для чтения, выход — координаты. ε-greedy/обвязка — внутри плагина.
-            var move = plugin.ChooseMove(fieldBefore);
+            PluginMove? move;
+            try
+            {
+                move = plugin.ChooseMove(fieldBefore);
+            }
+            catch (Exception ex)
+            {
+                // Исключение плагина не должно ронять UI: партию останавливаем,
+                // диагностику показываем в статусе.
+                IsGameOver = true;
+                StatusText = $"Ошибка плагина: {ex.Message}";
+                return;
+            }
+
             if (move == null) return;
 
             var (row, col) = (move.Value.Y, move.Value.X);

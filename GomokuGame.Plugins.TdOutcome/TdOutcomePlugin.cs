@@ -12,6 +12,11 @@ namespace GomokuGame.Plugins.TdOutcome
     /// Режим G (TdOutcome): самостоятельный плагин со своей Q-сетью
     /// «вся доска 9×9 → 81 Q-значение (по клетке)».
     ///
+    /// Поле произвольного размера обходится окнами 9×9 (см. <see cref="QBoardEncoder"/>,
+    /// <see cref="QBoardSearch"/>): для 9×9 это одна доска, для большего/меньшего поля —
+    /// окно с центром на клетке (прижатое к границам; клетки вне поля — стена).
+    /// Обучение кодирует такое же окно вокруг клетки хода.
+    ///
     /// Выбор хода: прямой проход сети по всей доске, обход клеток row-major
     /// (сверху вниз, слева направо), занятые клетки маскируются, берётся строгий
     /// argmax (при равенстве — первая клетка обхода).
@@ -59,54 +64,14 @@ namespace GomokuGame.Plugins.TdOutcome
         {
             if (field == null) throw new ArgumentNullException(nameof(field));
 
-            if (field.Width != QBoardEncoder.BoardSize
-                || field.Height != QBoardEncoder.BoardSize)
-            {
-                throw new FormatException(
-                    $"Плагин TdOutcome рассчитан на поле " +
-                    $"{QBoardEncoder.BoardSize}×{QBoardEncoder.BoardSize}, " +
-                    $"а получено {field.Width}×{field.Height}.");
-            }
-
-            var input = QBoardEncoder.Encode(field);
-            var output = _network.ForwardStateless(input);
-
-            PluginMove? best = null;
-            double bestValue = double.NegativeInfinity;
-
-            // Обход доски row-major; занятые клетки маскируются.
-            for (int y = 0; y < field.Height; y++)
-            {
-                for (int x = 0; x < field.Width; x++)
-                {
-                    if (field.CellAt(x, y) != PlayfieldCell.Empty)
-                        continue;
-
-                    double q = output[QBoardEncoder.CellIndex(x, y)];
-                    if (q > bestValue)
-                    {
-                        bestValue = q;
-                        best = new PluginMove(x, y);
-                    }
-                }
-            }
-
-            LastMoveValue = best != null ? bestValue : 0.0;
-            return best;
+            var best = QBoardSearch.ChooseMove(_network, field);
+            LastMoveValue = best != null ? best.Value.Value : 0.0;
+            return best?.Move;
         }
 
         public double LearnFromGame(GameTranscript game)
         {
             if (game == null) throw new ArgumentNullException(nameof(game));
-
-            if (game.Width != QBoardEncoder.BoardSize
-                || game.Height != QBoardEncoder.BoardSize)
-            {
-                throw new FormatException(
-                    $"Плагин TdOutcome рассчитан на поле " +
-                    $"{QBoardEncoder.BoardSize}×{QBoardEncoder.BoardSize}, " +
-                    $"а получено {game.Width}×{game.Height}.");
-            }
 
             var history = BuildHistory(game);
 
@@ -128,7 +93,9 @@ namespace GomokuGame.Plugins.TdOutcome
                     move, next, game.Winner, gamma);
 
                 var y = _network.Forward(move.State);
-                int chosenIndex = QBoardEncoder.CellIndex(move.Col, move.Row);
+                int chosenIndex = move.StateCellIndex >= 0
+                    ? move.StateCellIndex
+                    : QBoardEncoder.CellIndex(move.Col, move.Row);
                 double targetValue = TdOutcomeTarget.ApplyDamping(
                     y[chosenIndex], v);
 
@@ -162,7 +129,12 @@ namespace GomokuGame.Plugins.TdOutcome
                 var sample = move.Sample;
                 if (sample == null) continue;
 
-                var state = QBoardEncoder.Encode(move.Field);
+                // Окно 9×9 с центром на клетке хода (для поля 9×9 — вся доска).
+                var (originX, originY) = QBoardEncoder.WindowOrigin(
+                    sample.X, sample.Y, move.Field.Width, move.Field.Height);
+                var state = QBoardEncoder.EncodeWindow(move.Field, originX, originY);
+                int stateIndex = QBoardEncoder.WindowCellIndex(
+                    sample.X, sample.Y, originX, originY);
 
                 history.Add(new MoveRecord(
                     state,
@@ -170,6 +142,7 @@ namespace GomokuGame.Plugins.TdOutcome
                     sample.X,
                     move.Player)
                 {
+                    StateCellIndex = stateIndex,
                     Criticality = sample.Criticality,
                     CriticalityWeight = sample.Weight,
                     IsForcedCorrection = sample.IsForcedCorrection,

@@ -85,12 +85,16 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void ChooseMove_NonSquareField_Throws()
+        public void ChooseMove_15x15Field_ReturnsLegalMove()
         {
             var plugin = CreatePlugin(out _);
-            var field = Playfield.Create(9, 7, 5, (_, _) => PlayfieldCell.Empty);
+            var field = Playfield.Create(15, 15, 5, (_, _) => PlayfieldCell.Empty);
 
-            Assert.ThrowsException<FormatException>(() => plugin.ChooseMove(field));
+            var move = plugin.ChooseMove(field);
+
+            Assert.IsNotNull(move);
+            Assert.IsTrue(move!.Value.X >= 0 && move.Value.X < 15);
+            Assert.IsTrue(move.Value.Y >= 0 && move.Value.Y < 15);
         }
 
         // ===== TD-цель =====
@@ -194,12 +198,31 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void LearnFromGame_NonSquareBoard_Throws()
+        public void LearnFromGame_15x15Board_LearnsWithoutThrowing()
         {
             var plugin = CreatePlugin(out _);
-            var transcript = new GameTranscript(9, 7, 5);
+            var transcript = new GameTranscript(15, 15, 5);
 
-            Assert.ThrowsException<FormatException>(() => plugin.LearnFromGame(transcript));
+            transcript.AddMove(new TranscriptMove
+            {
+                Field = Playfield.Create(15, 15, 5, (_, _) => PlayfieldCell.Empty),
+                Player = CellState.Own,
+                X = 10,
+                Y = 12,
+                Sample = new TranscriptSample
+                {
+                    X = 10,
+                    Y = 12,
+                    NetworkValue = 0.5,
+                    Weight = 1.0
+                }
+            });
+            transcript.Complete(CellState.Own);
+
+            double loss = plugin.LearnFromGame(transcript);
+
+            Assert.IsTrue(loss >= 0.0);
+            Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
         }
 
         // ===== Контракт дескриптора =====

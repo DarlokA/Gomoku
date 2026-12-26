@@ -10,6 +10,11 @@ namespace GomokuGame.Plugins.OpponentMoves
     /// Режим H (OpponentMoves): самостоятельный плагин со своей Q-сетью
     /// «вся доска 9×9 → 81 оценка клетки» (та же архитектура, что у плагина G).
     ///
+    /// Поле произвольного размера обходится окнами 9×9 (см. <see cref="QBoardEncoder"/>,
+    /// <see cref="QBoardSearch"/>): для 9×9 это одна доска, для большего/меньшего поля —
+    /// окно с центром на клетке (прижатое к границам; клетки вне поля — стена).
+    /// ObserveMove кодирует такое же окно вокруг клетки хода.
+    ///
     /// Идея: сеть учится на ходах сильного противника. Ход противника
     /// считается правильным: позиция ДО хода (Playfield уже закодирован
     /// со стороны ходившего) оценивается сетью, и клетка этого хода получает
@@ -65,39 +70,8 @@ namespace GomokuGame.Plugins.OpponentMoves
         {
             if (field == null) throw new ArgumentNullException(nameof(field));
 
-            if (field.Width != QBoardEncoder.BoardSize
-                || field.Height != QBoardEncoder.BoardSize)
-            {
-                throw new FormatException(
-                    $"Плагин OpponentMoves рассчитан на поле " +
-                    $"{QBoardEncoder.BoardSize}×{QBoardEncoder.BoardSize}, " +
-                    $"а получено {field.Width}×{field.Height}.");
-            }
-
-            var input = QBoardEncoder.Encode(field);
-            var output = _network.ForwardStateless(input);
-
-            PluginMove? best = null;
-            double bestValue = double.NegativeInfinity;
-
-            // Обход доски row-major; занятые клетки маскируются.
-            for (int y = 0; y < field.Height; y++)
-            {
-                for (int x = 0; x < field.Width; x++)
-                {
-                    if (field.CellAt(x, y) != PlayfieldCell.Empty)
-                        continue;
-
-                    double q = output[QBoardEncoder.CellIndex(x, y)];
-                    if (q > bestValue)
-                    {
-                        bestValue = q;
-                        best = new PluginMove(x, y);
-                    }
-                }
-            }
-
-            return best;
+            var best = QBoardSearch.ChooseMove(_network, field);
+            return best?.Move;
         }
 
         /// <summary>
@@ -112,10 +86,13 @@ namespace GomokuGame.Plugins.OpponentMoves
 
             if (move.IsRandom) return;
 
-            // QBoardEncoder.Encode проверяет поле 9×9 (FormatException).
-            var state = QBoardEncoder.Encode(move.Field);
-
-            int chosenIndex = QBoardEncoder.CellIndex(move.X, move.Y);
+            // Окно 9×9 с центром на клетке хода (для поля 9×9 — вся доска).
+            var field = move.Field;
+            var (originX, originY) = QBoardEncoder.WindowOrigin(
+                move.X, move.Y, field.Width, field.Height);
+            var state = QBoardEncoder.EncodeWindow(field, originX, originY);
+            int chosenIndex = QBoardEncoder.WindowCellIndex(
+                move.X, move.Y, originX, originY);
             var y = _network.Forward(state);
 
             // Остальные клетки не имеют смысла: цель = текущий выход сети.

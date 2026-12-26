@@ -110,12 +110,29 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void ChooseMove_NonSquareField_Throws()
+        public void ChooseMove_NonSquareField_ReturnsLegalMove()
         {
             var plugin = CreatePlugin(out _);
             var field = Playfield.Create(9, 7, 5, (_, _) => PlayfieldCell.Empty);
 
-            Assert.ThrowsException<FormatException>(() => plugin.ChooseMove(field));
+            var move = plugin.ChooseMove(field);
+
+            Assert.IsNotNull(move);
+            Assert.IsTrue(move!.Value.X >= 0 && move.Value.X < 9);
+            Assert.IsTrue(move.Value.Y >= 0 && move.Value.Y < 7);
+        }
+
+        [TestMethod]
+        public void ChooseMove_15x15Field_ReturnsLegalMove()
+        {
+            var plugin = CreatePlugin(out _);
+            var field = Playfield.Create(15, 15, 5, (_, _) => PlayfieldCell.Empty);
+
+            var move = plugin.ChooseMove(field);
+
+            Assert.IsNotNull(move);
+            Assert.IsTrue(move!.Value.X >= 0 && move.Value.X < 15);
+            Assert.IsTrue(move.Value.Y >= 0 && move.Value.Y < 15);
         }
 
         // ===== Онлайн-обучение (ObserveMove) =====
@@ -181,13 +198,26 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void ObserveMove_NonSquareField_Throws()
+        public void ObserveMove_15x15Field_TrainsWindowAroundMove()
         {
-            var plugin = CreatePlugin(out _);
-            var field = Playfield.Create(9, 7, 5, (_, _) => PlayfieldCell.Empty);
+            var plugin = CreatePlugin(out var network);
+            var field = Playfield.Create(15, 15, 5, (_, _) => PlayfieldCell.Empty);
 
-            Assert.ThrowsException<FormatException>(
-                () => plugin.ObserveMove(MakeMove(1, 1, field)));
+            var (ox, oy) = QBoardEncoder.WindowOrigin(10, 12, 15, 15);
+            var state = QBoardEncoder.EncodeWindow(field, ox, oy);
+            int idx = QBoardEncoder.WindowCellIndex(10, 12, ox, oy);
+
+            double before = network.ForwardStateless(state)[idx];
+
+            for (int i = 0; i < 300; i++)
+                plugin.ObserveMove(MakeMove(10, 12, field));
+
+            double after = network.ForwardStateless(state)[idx];
+
+            Assert.IsTrue(
+                Math.Abs(after - 1.0) < Math.Abs(before - 1.0),
+                $"выход клетки хода в окне должен приближаться к 1.0: было {before}, стало {after}");
+            Assert.AreEqual(300, plugin.TotalTrainedMoves);
         }
 
         // ===== Завершение эпизода =====

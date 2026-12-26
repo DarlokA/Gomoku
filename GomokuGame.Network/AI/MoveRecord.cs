@@ -9,6 +9,9 @@ namespace GomokuGame.AI
         public int Col { get; }
         public CellState Player { get; }
 
+        /// <summary>Индекс клетки хода в State (в окне 9×9 для Q-сети); -1 — не задан (тогда CellIndex(Col, Row)).</summary>
+        public int StateCellIndex { get; set; } = -1;
+
         public int LineLengthAfter { get; set; }
         public double AttackPotential { get; set; }
         public double OpponentPotential { get; set; }

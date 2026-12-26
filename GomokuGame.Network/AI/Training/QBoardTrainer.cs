@@ -1,3 +1,4 @@
+using System;
 using GomokuGame.Models;
 
 namespace GomokuGame.AI.Training
@@ -5,7 +6,8 @@ namespace GomokuGame.AI.Training
     /// <summary>
     /// Кодировщик-тренер для Q-сети (плагин G): вход — вся доска 9×9 × 3 канала
     /// (свои/чужие/пусто), выход — 81 Q-значение (по клетке).
-    /// Параметры row/col/orientation игнорируются: состояние — это вся доска.
+    /// Поле 9×9 кодируется целиком; большее/меньшее поле — окно 9×9 с центром на клетке
+    /// (col, row), прижатое к границам. Orientation не используется.
     /// </summary>
     public sealed class QBoardTrainer : IBoardNetworkTrainer
     {
@@ -20,7 +22,12 @@ namespace GomokuGame.AI.Training
             CellState player,
             int orientation = 0)
         {
-            return QBoardEncoder.Encode(board, player);
+            if (board == null) throw new ArgumentNullException(nameof(board));
+
+            // Окно 9×9 с центром на клетке (col, row): для поля 9×9 — вся доска.
+            var (originX, originY) = QBoardEncoder.WindowOrigin(
+                col, row, board.Width, board.Height);
+            return QBoardEncoder.EncodeWindow(board, player, originX, originY);
         }
     }
 }
