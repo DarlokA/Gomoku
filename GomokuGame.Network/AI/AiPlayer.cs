@@ -41,7 +41,14 @@ namespace GomokuGame.AI
             /// TD-цель: терминал 1.0/0.0/0.5, иначе V_t = 0.5 + γ·(V_{t+1} − 0.5)
             /// (negamax для хода соперника), α-демпфирование 0.3.
             /// </summary>
-            TdOutcome
+            TdOutcome,
+
+            /// <summary>
+            /// Вариант H: Q-сеть, онлайн-обучение на ходе соперника (плагин
+            /// OpponentMoves). Ход соперника считается правильным: позиция до
+            /// хода со стороны ходившего, цель — клетка хода = OpponentMoveValue.
+            /// </summary>
+            OpponentMoves
 
         }
 
@@ -134,6 +141,14 @@ namespace GomokuGame.AI
         {
             get => ActiveTraining?.DefenseWeight ?? _defenseWeight;
             set { var t = ActiveTraining; if (t != null) t.DefenseWeight = value; else _defenseWeight = value; }
+        }
+
+        // Цель обучения на ходе соперника (плагин H): «ход соперника правильный».
+        private double _opponentMoveValue = 1.0;
+        public double OpponentMoveValue
+        {
+            get => ActiveTraining?.OpponentMoveValue ?? _opponentMoveValue;
+            set { var t = ActiveTraining; if (t != null) t.OpponentMoveValue = value; else _opponentMoveValue = value; }
         }
 
         // Метаданные обучения (для диагностики) — тоже фасад: их ведёт
@@ -652,6 +667,18 @@ namespace GomokuGame.AI
         /// </summary>
         public void ResetForNewGame()
         {
+        }
+
+        /// <summary>
+        /// Член контракта <see cref="IGameParticipant"/>: наблюдение сыгранного
+        /// хода в ходе партии. Передаёт ход обучающему плагину
+        /// (<see cref="ITrainingPlugin.ObserveMove"/>); без плагина — ничего.
+        /// </summary>
+        public void ObserveMove(TranscriptMove move)
+        {
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            if (MovePlugin is ITrainingPlugin trainingPlugin)
+                trainingPlugin.ObserveMove(move);
         }
     }
 }

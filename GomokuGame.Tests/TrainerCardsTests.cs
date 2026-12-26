@@ -18,7 +18,7 @@ namespace GomokuGame.Tests
     [TestClass]
     public class TrainerCardsTests
     {
-        /// <summary>Режимы обучения в порядке букв A–G.</summary>
+        /// <summary>Режимы обучения в порядке букв A–H.</summary>
         private static readonly (string Letter, string Plugin)[] ExpectedModes =
         {
             ("A", "LineLengthOnly"),
@@ -28,6 +28,7 @@ namespace GomokuGame.Tests
             ("E", "LocalTactical"),
             ("F", "OutcomeCorrection"),
             ("G", "TdOutcome"),
+            ("H", "OpponentMoves"),
         };
 
         /// <summary>Плагин обучения с сетями (режим A–E).</summary>
@@ -75,7 +76,7 @@ namespace GomokuGame.Tests
         {
             var cards = TrainerCards.Build(Fakes());
 
-            Assert.AreEqual(7, cards.Modes.Count);
+            Assert.AreEqual(8, cards.Modes.Count);
             for (int i = 0; i < ExpectedModes.Length; i++)
             {
                 Assert.AreEqual(ExpectedModes[i].Letter, cards.Modes[i].Letter);
@@ -110,7 +111,7 @@ namespace GomokuGame.Tests
                 },
             });
 
-            Assert.AreEqual(7, cards.Modes.Count);
+            Assert.AreEqual(8, cards.Modes.Count);
             Assert.AreEqual("LineLengthOnly", cards.Modes[0].PluginName);
 
             var b = cards.Modes[1];
@@ -177,8 +178,8 @@ namespace GomokuGame.Tests
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            Assert.AreEqual(7, root.GetProperty("modes").GetArrayLength());
-            Assert.AreEqual(8, root.GetProperty("opponents").GetArrayLength());
+            Assert.AreEqual(8, root.GetProperty("modes").GetArrayLength());
+            Assert.AreEqual(9, root.GetProperty("opponents").GetArrayLength());
             Assert.AreEqual(4, root.GetProperty("algorithms").GetArrayLength());
             Assert.IsTrue(root.TryGetProperty("networks", out _));
             Assert.IsTrue(root.TryGetProperty("networksDirectory", out _));

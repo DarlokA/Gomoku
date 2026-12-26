@@ -302,6 +302,7 @@ namespace GomokuGame.AI
             AiPlayer? learner,
             CellState learnerPlays,
             TranscriptMoveFactory createTranscript,
+            Action<TranscriptMove>? observeMove,
             Func<CellState, double> learn)
         {
             var current = CellState.Own; // X всегда ходит первым
@@ -328,14 +329,16 @@ namespace GomokuGame.AI
                     {
                         // Случайный ход в запись входит — он реально был сыгран,
                         // просто обучающего семпла у него нет.
-                        transcript.AddMove(new TranscriptMove
+                        var randomRecord = new TranscriptMove
                         {
                             Field = fieldBefore,
                             Player = current,
                             X = col,
                             Y = row,
                             IsRandom = true
-                        });
+                        };
+                        transcript.AddMove(randomRecord);
+                        observeMove?.Invoke(randomRecord);
 
                         board[row, col] = current;
                         moves++;
@@ -380,7 +383,7 @@ namespace GomokuGame.AI
                     if (spResult?.MissedWin == true) missedWinsCount++;
 
                     // Transcript-запись
-                    transcript.AddMove(spResult != null
+                    var playedRecord = spResult != null
                         ? createTranscript(fieldBefore, current, col, row, spResult)
                         : new TranscriptMove
                         {
@@ -388,7 +391,9 @@ namespace GomokuGame.AI
                             Player = current,
                             X = col,
                             Y = row
-                        });
+                        };
+                    transcript.AddMove(playedRecord);
+                    observeMove?.Invoke(playedRecord);
 
                     // Реальный ход
                     board[row, col] = current;
@@ -435,7 +440,7 @@ namespace GomokuGame.AI
                     // Transcript-запись (fixed/bot): семпл = сыгранный ход
                     // learner, вес 1.0 — единственный источник обучения.
                     bool isRandom = isLearner && learner!.LastBestCandidate == null;
-                    transcript.AddMove(new TranscriptMove
+                    var moveRecord = new TranscriptMove
                     {
                         Field = fieldBefore,
                         Player = current,
@@ -455,7 +460,9 @@ namespace GomokuGame.AI
                                 IsRandom = isRandom
                             }
                             : null
-                    });
+                    };
+                    transcript.AddMove(moveRecord);
+                    observeMove?.Invoke(moveRecord);
 
                     var winLine = board.GetWinningLine(row, col, current);
                     if (winLine != null)
@@ -606,6 +613,13 @@ namespace GomokuGame.AI
                 learner: aiX,
                 learnerPlays: CellState.Empty,
                 createTranscript: CreateSelfPlayTranscriptMove,
+                observeMove: move =>
+                {
+                    // Онлайн-обучение в self-play: ход передаётся участнику,
+                    // который его сыграл (обе стороны — одна и та же сеть).
+                    var participant = move.Player == CellState.Own ? x : o;
+                    participant.ObserveMove(move);
+                },
                 learn: Learn);
         }
 
@@ -888,6 +902,13 @@ namespace GomokuGame.AI
                 learner: learner,
                 learnerPlays: learnerPlays,
                 createTranscript: null!, // fixed/bot: transcript создаётся inline в loop
+                observeMove: move =>
+                {
+                    // Онлайн-обучение: ход СОПЕРНИКА передаётся обучающемуся
+                    // игроку сразу после хода — до его собственного хода.
+                    if (move.Player != learnerPlays)
+                        learner.ObserveMove(move);
+                },
                 learn: Learn);
         }
 

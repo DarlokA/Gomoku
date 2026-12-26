@@ -33,6 +33,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.OutcomeC
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.TdOutcome", "..\GomokuGame.Plugins.TdOutcome\GomokuGame.Plugins.TdOutcome.csproj", "{8404DC04-4369-45A2-801B-9249EC207B00}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GomokuGame.Plugins.OpponentMoves", "..\GomokuGame.Plugins.OpponentMoves\GomokuGame.Plugins.OpponentMoves.csproj", "{9B7E3A51-2C4D-4F86-A1E2-6D5C8B9F0A13}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -98,6 +100,10 @@ Global
                 {8404DC04-4369-45A2-801B-9249EC207B00}.Debug|x64.Build.0 = Debug|x64
                 {8404DC04-4369-45A2-801B-9249EC207B00}.Release|x64.ActiveCfg = Release|x64
                 {8404DC04-4369-45A2-801B-9249EC207B00}.Release|x64.Build.0 = Release|x64
+                {9B7E3A51-2C4D-4F86-A1E2-6D5C8B9F0A13}.Debug|x64.ActiveCfg = Debug|x64
+                {9B7E3A51-2C4D-4F86-A1E2-6D5C8B9F0A13}.Debug|x64.Build.0 = Debug|x64
+                {9B7E3A51-2C4D-4F86-A1E2-6D5C8B9F0A13}.Release|x64.ActiveCfg = Release|x64
+                {9B7E3A51-2C4D-4F86-A1E2-6D5C8B9F0A13}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -43,6 +43,8 @@
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\GomokuGame.Plugins.TdOutcome\GomokuGame.Plugins.TdOutcome.csproj"
                       ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GomokuGame.Plugins.OpponentMoves\GomokuGame.Plugins.OpponentMoves.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- Общая библиотека GradeMain-плагинов: выкладывается рядом с exe (Deploy). -->
@@ -66,6 +68,7 @@
     <PluginProjects Include="..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj" />
     <PluginProjects Include="..\GomokuGame.Plugins.OutcomeCorrection\GomokuGame.Plugins.OutcomeCorrection.csproj" />
     <PluginProjects Include="..\GomokuGame.Plugins.TdOutcome\GomokuGame.Plugins.TdOutcome.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.OpponentMoves\GomokuGame.Plugins.OpponentMoves.csproj" />
   </ItemGroup>
 
   <!--

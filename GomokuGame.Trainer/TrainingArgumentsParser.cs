@@ -70,6 +70,7 @@ namespace GomokuGame.Trainer
             Put("discount", gradient.Discount.ToString(ci));
             Put("attackweight", gradient.AttackWeight.ToString(ci));
             Put("defenseweight", gradient.DefenseWeight.ToString(ci));
+            Put("opponentmovevalue", gradient.OpponentMoveValue.ToString(ci));
             Put("epsilon", gradient.Epsilon.ToString(ci));
 
             // Затухание epsilon: явное decay ИЛИ авто по decayTarget (как в UI).
@@ -271,6 +272,7 @@ namespace GomokuGame.Trainer
                 DiscountExplicit = args.ContainsKey("discount"),     // дисконт задан явно
                 AttackWeight = GetArgDouble(args, "attackweight", 0.4),   // α
                 DefenseWeight = GetArgDouble(args, "defenseweight", 0.6), // β
+                OpponentMoveValue = GetArgDouble(args, "opponentmovevalue", 1.0), // цель на ходе соперника (плагин H)
 
                 League = new LeagueTrainingSettings(
                     GetArg(args, "warmup", 500),              // количество партий warmup в лиге

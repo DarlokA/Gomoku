@@ -27,6 +27,12 @@ namespace GomokuGame.AI.Training
 
         public double DefenseWeight { get; set; } = 0.6;  // β
 
+        /// <summary>
+        /// Цель обучения на ходе соперника (плагин H): ход соперника считается
+        /// правильным, клетка хода получает эту оценку (по умолчанию 1.0).
+        /// </summary>
+        public double OpponentMoveValue { get; set; } = 1.0;
+
         /// <summary>Постоянный буфер критичных семплов этого прогона обучения.</summary>
         public required CriticalSampleBuffer Buffer { get; init; }
 
@@ -60,6 +66,7 @@ namespace GomokuGame.AI.Training
             Discount = player.Discount;
             AttackWeight = player.AttackWeight;
             DefenseWeight = player.DefenseWeight;
+            OpponentMoveValue = player.OpponentMoveValue;
             EpisodesTrained = player.EpisodesTrained;
             LastAverageLoss = player.LastAverageLoss;
         }

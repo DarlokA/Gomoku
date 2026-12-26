@@ -49,5 +49,12 @@ namespace GomokuGame.AI
 
         /// <summary>Сброс состояния перед новой партией.</summary>
         void ResetForNewGame();
+
+        /// <summary>
+        /// Наблюдение сыгранного хода в ходе партии (онлайн-обучение).
+        /// По умолчанию — пусто; AiPlayer и GamePluginParticipant передают
+        /// ход обучающему плагину (<see cref="ITrainingPlugin.ObserveMove"/>).
+        /// </summary>
+        void ObserveMove(TranscriptMove move) { }
     }
 }

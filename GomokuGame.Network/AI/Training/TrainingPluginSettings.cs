@@ -75,6 +75,12 @@ namespace GomokuGame.AI.Training
         /// <summary>Вес защиты (β) в режиме AttackDefenseShaping.</summary>
         public double DefenseWeight { get; set; } = 0.6;
 
+        /// <summary>
+        /// Цель обучения на ходе соперника (плагин H): ход соперника считается
+        /// правильным, клетка хода получает эту оценку (по умолчанию 1.0).
+        /// </summary>
+        public double OpponentMoveValue { get; set; } = 1.0;
+
         /// <summary>Стартовый epsilon исследования.</summary>
         public double Epsilon { get; set; } = 0.3;
 

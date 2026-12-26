@@ -204,6 +204,7 @@ namespace GomokuGame.Trainer
             ai.Discount = options.Discount;
             ai.AttackWeight = options.AttackWeight;
             ai.DefenseWeight = options.DefenseWeight;
+            ai.OpponentMoveValue = options.OpponentMoveValue;
 
             // Обучение идёт через плагин (чистый API IGamePlugin): выбор хода,
             // цель режима и буфер критичных семплов — внутри плагина; партии

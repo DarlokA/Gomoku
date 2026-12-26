@@ -49,5 +49,12 @@ namespace GomokuGame.AI.Plugins
         {
             // Состояние плагина — часть его обучающего решения; сброса нет.
         }
+
+        /// <summary>Онлайн-обучение: ход передаётся обучающему плагину.</summary>
+        public void ObserveMove(TranscriptMove move)
+        {
+            if (_plugin is ITrainingPlugin trainingPlugin)
+                trainingPlugin.ObserveMove(move);
+        }
     }
 }

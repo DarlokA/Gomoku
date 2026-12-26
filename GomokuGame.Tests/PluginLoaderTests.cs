@@ -27,7 +27,8 @@ namespace GomokuGame.Tests
             "AttackDefenseShaping",
             "LocalTactical",
             "OutcomeCorrection",
-            "TdOutcome"
+            "TdOutcome",
+            "OpponentMoves"
         };
 
         [TestMethod]
