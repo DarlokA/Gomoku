@@ -615,8 +615,9 @@ namespace GomokuGame.AI
                 createTranscript: CreateSelfPlayTranscriptMove,
                 observeMove: move =>
                 {
-                    // Онлайн-обучение в self-play: ход передаётся участнику,
-                    // который его сыграл (обе стороны — одна и та же сеть).
+                    // Наблюдение хода в self-play: ход передаётся участнику,
+                    // который его сыграл (обе стороны — одна и та же сеть);
+                    // плагин сам решает — учиться сразу или копить до конца партии.
                     var participant = move.Player == CellState.Own ? x : o;
                     participant.ObserveMove(move);
                 },
@@ -904,10 +905,11 @@ namespace GomokuGame.AI
                 createTranscript: null!, // fixed/bot: transcript создаётся inline в loop
                 observeMove: move =>
                 {
-                    // Онлайн-обучение: ход СОПЕРНИКА передаётся обучающемуся
-                    // игроку сразу после хода — до его собственного хода.
-                    if (move.Player != learnerPlays)
-                        learner.ObserveMove(move);
+                    // Наблюдение хода: обучающийся игрок получает КАЖДЫЙ ход
+                    // партии (и свой, и соперника) сразу после хода. Плагин сам
+                    // решает, что с ним делать: учиться онлайн или копить до
+                    // конца партии и учиться на ходах победителя (плагин H).
+                    learner.ObserveMove(move);
                 },
                 learn: Learn);
         }

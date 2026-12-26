@@ -101,8 +101,8 @@ namespace GomokuGame.AI.Training
                     errors.Add($"Вес атаки (α): {Format(gradient.AttackWeight)} — допустимо от 0 до 1.");
                 if (!double.IsFinite(gradient.DefenseWeight) || gradient.DefenseWeight < 0 || gradient.DefenseWeight > 1)
                     errors.Add($"Вес защиты (β): {Format(gradient.DefenseWeight)} — допустимо от 0 до 1.");
-                if (!double.IsFinite(gradient.OpponentMoveValue) || gradient.OpponentMoveValue < 0 || gradient.OpponentMoveValue > 1)
-                    errors.Add($"Цель на ходе соперника (opponentmovevalue): {Format(gradient.OpponentMoveValue)} — допустимо от 0 до 1.");
+                if (!double.IsFinite(gradient.WinnerMoveValue) || gradient.WinnerMoveValue < 0 || gradient.WinnerMoveValue > 1)
+                    errors.Add($"Цель на ходе победителя (winnermovevalue): {Format(gradient.WinnerMoveValue)} — допустимо от 0 до 1.");
 
                 if (gradient.DecayExplicit)
                 {

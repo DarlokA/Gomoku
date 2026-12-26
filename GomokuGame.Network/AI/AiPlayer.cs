@@ -44,11 +44,11 @@ namespace GomokuGame.AI
             TdOutcome,
 
             /// <summary>
-            /// Вариант H: Q-сеть, онлайн-обучение на ходе соперника (плагин
-            /// OpponentMoves). Ход соперника считается правильным: позиция до
-            /// хода со стороны ходившего, цель — клетка хода = OpponentMoveValue.
+            /// Вариант H: Q-сеть, обучение по завершению партии на ходах победителя
+            /// (плагин WinnerMoves). Позиция до хода со стороны ходившего, цель —
+            /// клетка хода: последний ход = WinnerMoveValue, первый — 0.5.
             /// </summary>
-            OpponentMoves
+            WinnerMoves
 
         }
 
@@ -143,12 +143,12 @@ namespace GomokuGame.AI
             set { var t = ActiveTraining; if (t != null) t.DefenseWeight = value; else _defenseWeight = value; }
         }
 
-        // Цель обучения на ходе соперника (плагин H): «ход соперника правильный».
-        private double _opponentMoveValue = 1.0;
-        public double OpponentMoveValue
+        // Цель обучения на ходе победителя (плагин H): последний ход победителя.
+        private double _winnerMoveValue = 1.0;
+        public double WinnerMoveValue
         {
-            get => ActiveTraining?.OpponentMoveValue ?? _opponentMoveValue;
-            set { var t = ActiveTraining; if (t != null) t.OpponentMoveValue = value; else _opponentMoveValue = value; }
+            get => ActiveTraining?.WinnerMoveValue ?? _winnerMoveValue;
+            set { var t = ActiveTraining; if (t != null) t.WinnerMoveValue = value; else _winnerMoveValue = value; }
         }
 
         // Метаданные обучения (для диагностики) — тоже фасад: их ведёт

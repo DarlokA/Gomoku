@@ -43,7 +43,7 @@
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\GomokuGame.Plugins.TdOutcome\GomokuGame.Plugins.TdOutcome.csproj"
                       ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\GomokuGame.Plugins.OpponentMoves\GomokuGame.Plugins.OpponentMoves.csproj"
+    <ProjectReference Include="..\GomokuGame.Plugins.WinnerMoves\GomokuGame.Plugins.WinnerMoves.csproj"
                       ReferenceOutputAssembly="false" />
   </ItemGroup>
 
@@ -68,7 +68,7 @@
     <PluginProjects Include="..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj" />
     <PluginProjects Include="..\GomokuGame.Plugins.OutcomeCorrection\GomokuGame.Plugins.OutcomeCorrection.csproj" />
     <PluginProjects Include="..\GomokuGame.Plugins.TdOutcome\GomokuGame.Plugins.TdOutcome.csproj" />
-    <PluginProjects Include="..\GomokuGame.Plugins.OpponentMoves\GomokuGame.Plugins.OpponentMoves.csproj" />
+    <PluginProjects Include="..\GomokuGame.Plugins.WinnerMoves\GomokuGame.Plugins.WinnerMoves.csproj" />
   </ItemGroup>
 
   <!--

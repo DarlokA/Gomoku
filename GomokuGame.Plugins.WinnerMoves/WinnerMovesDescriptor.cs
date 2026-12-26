@@ -6,23 +6,23 @@ using GomokuGame.AI.Configuration;
 using GomokuGame.AI.Plugins;
 using GomokuGame.Services;
 
-namespace GomokuGame.Plugins.OpponentMoves
+namespace GomokuGame.Plugins.WinnerMoves
 {
     /// <summary>
-    /// Дескриптор плагина режима H (OpponentMoves): самостоятельный плагин
+    /// Дескриптор плагина режима H (WinnerMoves): самостоятельный плагин
     /// со своей Q-сетью (топология <see cref="QBoardTopology"/>:
     /// 243 → 128 → 64 → 81). Сети хранятся в
-    /// Documents\My Games\GomokuGame\OpponentMoves\.
+    /// Documents\My Games\GomokuGame\WinnerMoves\.
     /// </summary>
-    public sealed class OpponentMovesDescriptor : IGamePluginDescriptor
+    public sealed class WinnerMovesDescriptor : IGamePluginDescriptor
     {
-        public const string PluginName = "OpponentMoves";
+        public const string PluginName = "WinnerMoves";
 
         public const string DefaultNetwork = "default";
 
         public string Name => PluginName;
 
-        public bool Owns(IGamePlugin plugin) => plugin is OpponentMovesPlugin;
+        public bool Owns(IGamePlugin plugin) => plugin is WinnerMovesPlugin;
 
         public bool HasNetworks => true;
 
@@ -48,7 +48,7 @@ namespace GomokuGame.Plugins.OpponentMoves
             if (isNew)
                 player.Save();
 
-            var plugin = new OpponentMovesPlugin(
+            var plugin = new WinnerMovesPlugin(
                 player.Network,
                 false,
                 player.CriticalBuffer);
@@ -61,7 +61,7 @@ namespace GomokuGame.Plugins.OpponentMoves
             NeuralNetwork network,
             bool useRotatingEvaluation,
             CriticalSampleBuffer criticalBuffer) =>
-            new OpponentMovesPlugin(network, useRotatingEvaluation, criticalBuffer);
+            new WinnerMovesPlugin(network, useRotatingEvaluation, criticalBuffer);
 
         public void SavePlugin(IGamePlugin plugin, string? networkName)
         {

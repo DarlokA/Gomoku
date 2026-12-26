@@ -70,8 +70,8 @@ namespace GomokuGame.Trainer
         public double AttackWeight { get; set; }
         public double DefenseWeight { get; set; }
 
-        /// <summary>Цель на ходе соперника для плагина H (ключ opponentmovevalue:).</summary>
-        public double OpponentMoveValue { get; set; }
+        /// <summary>Цель на ходе победителя для плагина H (ключ winnermovevalue:).</summary>
+        public double WinnerMoveValue { get; set; }
         public LeagueTrainingSettings League { get; set; }
     }
 

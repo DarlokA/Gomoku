@@ -36,7 +36,7 @@
     <ProjectReference Include="..\GomokuGame.Plugins.LocalTactical\GomokuGame.Plugins.LocalTactical.csproj" />
     <ProjectReference Include="..\GomokuGame.Plugins.OutcomeCorrection\GomokuGame.Plugins.OutcomeCorrection.csproj" />
     <ProjectReference Include="..\GomokuGame.Plugins.TdOutcome\GomokuGame.Plugins.TdOutcome.csproj" />
-    <ProjectReference Include="..\GomokuGame.Plugins.OpponentMoves\GomokuGame.Plugins.OpponentMoves.csproj" />
+    <ProjectReference Include="..\GomokuGame.Plugins.WinnerMoves\GomokuGame.Plugins.WinnerMoves.csproj" />
   </ItemGroup>
 
   <ItemGroup>

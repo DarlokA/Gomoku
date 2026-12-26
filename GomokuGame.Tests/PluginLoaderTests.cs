@@ -28,7 +28,7 @@ namespace GomokuGame.Tests
             "LocalTactical",
             "OutcomeCorrection",
             "TdOutcome",
-            "OpponentMoves"
+            "WinnerMoves"
         };
 
         [TestMethod]

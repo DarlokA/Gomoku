@@ -28,7 +28,7 @@ namespace GomokuGame.Tests
             ("E", "LocalTactical"),
             ("F", "OutcomeCorrection"),
             ("G", "TdOutcome"),
-            ("H", "OpponentMoves"),
+            ("H", "WinnerMoves"),
         };
 
         /// <summary>Плагин обучения с сетями (режим A–E).</summary>
