@@ -164,5 +164,55 @@ namespace GomokuGame.Tests
                 File.Delete(path);
             }
         }
+
+        [TestMethod]
+        public void WinnerMoves_DefaultLearningRate_IsRaised()
+        {
+            // Плагин H по умолчанию получает LR 0.01 (общий CLI-дефолт 0.001 ему мал).
+            var args = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["plugin"] = "WinnerMoves",
+                ["algorithm"] = "opponent",
+                ["opponent"] = "ThreatBlockBot"
+            };
+
+            var parsed = TrainingArgumentsParser.ParseTrainingArguments(args);
+
+            Assert.AreEqual(
+                TrainingArgumentsParser.WinnerMovesDefaultLearningRate,
+                parsed.Gradient.LearningRate, 1e-12);
+            Assert.AreEqual(0.01, parsed.Gradient.LearningRate, 1e-12);
+        }
+
+        [TestMethod]
+        public void WinnerMoves_ExplicitLearningRate_OverridesDefault()
+        {
+            var args = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["plugin"] = "WinnerMoves",
+                ["algorithm"] = "opponent",
+                ["opponent"] = "ThreatBlockBot",
+                ["lr"] = "0.05"
+            };
+
+            var parsed = TrainingArgumentsParser.ParseTrainingArguments(args);
+
+            Assert.AreEqual(0.05, parsed.Gradient.LearningRate, 1e-12);
+        }
+
+        [TestMethod]
+        public void OtherPlugin_KeepsCommonDefaultLearningRate()
+        {
+            var args = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["plugin"] = "TdOutcome",
+                ["algorithm"] = "opponent",
+                ["opponent"] = "ThreatBlockBot"
+            };
+
+            var parsed = TrainingArgumentsParser.ParseTrainingArguments(args);
+
+            Assert.AreEqual(0.001, parsed.Gradient.LearningRate, 1e-12);
+        }
     }
 }

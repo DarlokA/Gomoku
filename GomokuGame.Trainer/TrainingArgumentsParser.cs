@@ -190,7 +190,15 @@ namespace GomokuGame.Trainer
                 bool isOpponent = algorithm.Equals("opponent", StringComparison.OrdinalIgnoreCase);
                 string defaultCorrection = isOpponent ? "Off" : "Full";
 
-                result.Gradient = ParseGradientTrainingArguments(args, defaultCorrection);
+                // Плагин H (WinnerMoves) учится по одному примеру на ход победителя — ему нужен
+                // шаг побольше общего CLI-дефолта 0.001. Явный ключ lr: всегда перекрывает.
+                bool isWinnerMoves = result.Plugin.Equals(
+                    "WinnerMoves", StringComparison.OrdinalIgnoreCase);
+                double defaultLr = isWinnerMoves
+                    ? WinnerMovesDefaultLearningRate
+                    : DefaultLearningRate;
+
+                result.Gradient = ParseGradientTrainingArguments(args, defaultCorrection, defaultLr);
 
                 if (isOpponent)
                     result.Opponent = ParseOpponentArguments(args);
@@ -248,14 +256,24 @@ namespace GomokuGame.Trainer
         /// </summary>
         /// <param name="args">Словарь с параметрами градиентного обучения.</param>
         /// <returns>Объект GradientTrainingArguments.</returns>
+        /// <summary>Общий дефолт скорости обучения для градиентных режимов.</summary>
+        public const double DefaultLearningRate = 0.001;
+
+        /// <summary>
+        /// Дефолт скорости обучения для плагина H (WinnerMoves): цель линейный градиент
+        /// 0.5 → WinnerMoveValue на один пример, поэтому шаг больше общего.
+        /// </summary>
+        public const double WinnerMovesDefaultLearningRate = 0.01;
+
         internal static GradientTrainingArguments ParseGradientTrainingArguments(
             Dictionary<string, string> args,
-            string defaultCorrection = "Full")
+            string defaultCorrection = "Full",
+            double defaultLearningRate = DefaultLearningRate)
         {
             return new GradientTrainingArguments
             {
                 Games = GetArg(args, "games", 10_000),        // общее количество партий
-                LearningRate = GetArgDouble(args, "lr", 0.001), // скорость обучения
+                LearningRate = GetArgDouble(args, "lr", defaultLearningRate), // скорость обучения
                 Epsilon = GetArgDouble(args, "epsilon", 0.3), // epsilon для exploration
 
                 DecayExplicit = args.ContainsKey("decay"),     // явное затухание или автоматическое

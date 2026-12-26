@@ -3,54 +3,61 @@ using System.Collections.Generic;
 using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.AI.Training;
+using GomokuGame.GradeMainCore;
 using GomokuGame.Models;
+using GradeMainEncoder = GomokuGame.AI.Training.GradeMain.StateEncoder;
 
 namespace GomokuGame.Plugins.WinnerMoves
 {
     /// <summary>
-    /// Режим H (WinnerMoves): самостоятельный плагин со своей Q-сетью
-    /// «вся доска 9×9 → 81 оценка клетки» (та же архитектура, что у плагина G).
+    /// Плагин H (WinnerMoves): GradeMain-сеть «окно 9×9×4 вокруг клетки-кандидата → вес хода».
     ///
-    /// Поле произвольного размера обходится окнами 9×9 (см. <see cref="QBoardEncoder"/>,
-    /// <see cref="QBoardSearch"/>): для 9×9 это одна доска, для большего/меньшего поля —
-    /// окно с центром на клетке (прижатое к границам; клетки вне поля — стена).
-    /// Обучение кодирует такое же окно вокруг клетки хода.
-    ///
-    /// Идея: сеть учится на ходах сильного противника — но только на ходах,
-    /// которые привели к победе. Ход победителя считается правильным: позиция
-    /// ДО хода (Playfield уже закодирован со стороны ходившего) оценивается сетью,
-    /// и клетка этого хода получает цель, остальные клетки — текущий выход сети
-    /// (нулевой градиент).
-    ///
-    /// Обучение по ЗАВЕРШЕНИЮ ПАРТИИ: <see cref="ObserveMove"/> только копит ходы
-    /// партии (и свои, и соперника; случайные ε-greedy ходы пропускаются).
-    /// <see cref="LearnFromGame"/> берёт накопленные ходы ПОБЕДИТЕЛЯ — и чужие
-    /// (соперник выиграл), и свои (мы выиграли) — и обучает их с линейным градиентом
-    /// цели: последний ход победителя получает WinnerMoveValue (по умолчанию 1.0),
-    /// каждый предыдущий — меньше, первый ход получает нейтральное значение
-    /// <see cref="NeutralValue"/> (0.5). При ничьей обучение не выполняется.
-    ///
-    /// Выбор хода: прямой проход сети по всей доске, обход клеток row-major
-    /// (сверху вниз, слева направо), занятые клетки маскируются, берётся
-    /// строгий argmax (при равенстве — первая клетка обхода).
+    /// Обучение оффлайн, по завершении партии:
+    /// - <see cref="ObserveMove"/> копит все неслучайные ходы партии, ничего не обучая;
+    /// - <see cref="LearnFromGame"/> берёт ходы победителя и обучает их с линейным градиентом
+    ///   цели: первый ход победителя → <see cref="NeutralValue"/> (0.5), последний →
+    ///   <see cref="TrainingRunSettings.WinnerMoveValue"/> (по умолчанию 1.0).
+    ///   При ничьей обучения нет; при своей победе обучаются свои ходы, при чужой — ходы
+    ///   соперника (сеть всегда смотрит на поле с точки зрения ходящего).
     /// </summary>
     public sealed class WinnerMovesPlugin : IGamePlugin, ITrainingPlugin
     {
-        /// <summary>Нейтральное значение цели у первого хода победителя (середина sigmoid Q-сети).</summary>
+        /// <summary>Цель первого хода победителя (нейтральная оценка).</summary>
         public const double NeutralValue = 0.5;
+
+        /// <summary>Число ориентаций GradeMain-энкодера (гориз, верт, две диагонали).</summary>
+        private const int OrientationCount = 4;
 
         private readonly NeuralNetwork _network;
         private readonly bool _useRotatingEvaluation;
-
-        // Ходы текущей партии, накопленные ObserveMove (уже без случайных).
         private readonly List<TranscriptMove> _pending = new();
 
+        /// <param name="network">Сеть с входом 324 (окно 9×9×4) и одним выходом.</param>
+        /// <param name="useRotatingEvaluation">TTA: усреднение оценки по 4 ориентациям.</param>
+        /// <param name="criticalBuffer">Внешний буфер критических семплов (для эквивалентности игроку).</param>
         public WinnerMovesPlugin(
             NeuralNetwork network,
             bool useRotatingEvaluation = false,
             CriticalSampleBuffer? criticalBuffer = null)
         {
-            _network = network ?? throw new ArgumentNullException(nameof(network));
+            if (network == null)
+                throw new ArgumentNullException(nameof(network));
+
+            if (network.InputSize != GradeMainEncoder.InputSize)
+                throw new ArgumentException(
+                    $"Плагин ожидает сеть с входом {GradeMainEncoder.InputSize} " +
+                    $"(окно {GradeMainEncoder.WindowSize}×{GradeMainEncoder.WindowSize} " +
+                    $"x {GradeMainEncoder.Channels} канала), " +
+                    $"получена сеть с входом {network.InputSize}.",
+                    nameof(network));
+
+            if (network.OutputSize != 1)
+                throw new ArgumentException(
+                    $"Плагин ожидает один числовой выход, " +
+                    $"получено выходов: {network.OutputSize}.",
+                    nameof(network));
+
+            _network = network;
             _useRotatingEvaluation = useRotatingEvaluation;
 
             TrainingSettings = new TrainingRunSettings
@@ -60,53 +67,56 @@ namespace GomokuGame.Plugins.WinnerMoves
             };
         }
 
+        /// <summary>Параметры и состояние обучения плагина.</summary>
         public TrainingRunSettings TrainingSettings { get; }
 
+        /// <summary>Буфер критических семплов, в который плагин кладёт редкие позиции.</summary>
         public CriticalSampleBuffer CriticalBuffer => TrainingSettings.Buffer;
 
-        /// <summary>Читаемое имя плагина (для логов и диагностики).</summary>
         public string Name => _useRotatingEvaluation
-            ? WinnerMovesDescriptor.PluginName + " (Q, ротация)"
-            : WinnerMovesDescriptor.PluginName + " (Q)";
+            ? WinnerMovesDescriptor.PluginName + " (GradeMain, TTA)"
+            : WinnerMovesDescriptor.PluginName + " (GradeMain)";
 
-        /// <summary>Всего обученных ходов с момента создания плагина (по завершению партий).</summary>
+        /// <summary>Сколько ходов победителя обучено за всё время.</summary>
         public long TotalTrainedMoves { get; private set; }
 
+        /// <summary>
+        /// Выбор хода: обход свободных клеток GradeMain, оценка окном 9×9×4 вокруг клетки,
+        /// строгий argmax (первый максимум выигрывает).
+        /// </summary>
         public PluginMove? ChooseMove(Playfield field)
         {
-            if (field == null) throw new ArgumentNullException(nameof(field));
+            if (field == null)
+                throw new ArgumentNullException(nameof(field));
 
-            var best = QBoardSearch.ChooseMove(_network, field);
-            return best?.Move;
+            return GradeMainBoard.ChooseMove(_network, field, _useRotatingEvaluation);
         }
 
         /// <summary>
-        /// Копит ход текущей партии — и свой, и соперника (обучение — по завершению
-        /// партии в <see cref="LearnFromGame"/>). Случайные (ε-greedy) ходы пропускаются.
+        /// Копит ход партии для обучения по её завершении. Случайные ходы пропускаются.
         /// </summary>
         public void ObserveMove(TranscriptMove move)
         {
-            if (move == null) throw new ArgumentNullException(nameof(move));
+            if (move == null)
+                throw new ArgumentNullException(nameof(move));
 
-            if (move.IsRandom) return;
+            if (move.IsRandom)
+                return;
 
             _pending.Add(move);
         }
 
         /// <summary>
-        /// Обучение по завершению партии: берутся ходы ПОБЕДИТЕЛЯ (соперника, если
-        /// выиграл он; свои, если выиграли мы — так сеть закрепляет свои победные
-        /// ходы). Цель на клетке k-го хода из n: линейный градиент от
-        /// <see cref="NeutralValue"/> (первый ход) до WinnerMoveValue (последний).
-        /// При ничьей обучение не выполняется.
+        /// Обучение по завершении партии: только ходы победителя, цель линейно растёт
+        /// от 0.5 (первый ход) до WinnerMoveValue (последний ход). При ничьей — без обучения.
         /// </summary>
         public double LearnFromGame(GameTranscript game)
         {
-            if (game == null) throw new ArgumentNullException(nameof(game));
+            if (game == null)
+                throw new ArgumentNullException(nameof(game));
 
             var winner = game.Winner;
 
-            // Ходы победителя: при ничьей winner = Empty — таких ходов нет.
             var winnerMoves = new List<TranscriptMove>();
             foreach (var move in _pending)
                 if (move.Player == winner && !move.IsRandom)
@@ -115,6 +125,7 @@ namespace GomokuGame.Plugins.WinnerMoves
             _pending.Clear();
 
             double totalLoss = 0.0;
+            int examples = 0;
             int n = winnerMoves.Count;
 
             if (n > 0)
@@ -125,30 +136,28 @@ namespace GomokuGame.Plugins.WinnerMoves
 
                 for (int k = 0; k < n; k++)
                 {
-                    // Линейный градиент: последний ход — final, первый — neutral.
+                    // n = 1: единственный ход — последний (цель = WinnerMoveValue).
                     double w = n == 1 ? 1.0 : (double)k / (n - 1);
                     double target = neutral + (final - neutral) * w;
 
                     var move = winnerMoves[k];
-                    var field = move.Field;
-                    var (originX, originY) = QBoardEncoder.WindowOrigin(
-                        move.X, move.Y, field.Width, field.Height);
-                    var state = QBoardEncoder.EncodeWindow(field, originX, originY);
-                    int chosenIndex = QBoardEncoder.WindowCellIndex(
-                        move.X, move.Y, originX, originY);
+                    var board = GradeMainBoard.ToGameBoard(move.Field);
 
-                    var y = _network.Forward(state);
-                    var targets = (double[])y.Clone();
-                    targets[chosenIndex] = target;
-
-                    totalLoss += _network.TrainOnExample(state, targets, lr);
+                    // GradeMain-энкодер: 4 ориентации одной позиции (семпл убран с доски,
+                    // центр окна — клетка хода, «свои» = ходящий).
+                    for (int orientation = 0; orientation < OrientationCount; orientation++)
+                    {
+                        var state = GradeMainEncoder.Encode(
+                            board, move.Y, move.X, CellState.Own, orientation);
+                        totalLoss += _network.TrainOnExample(state, new[] { target }, lr);
+                        examples++;
+                    }
                 }
 
                 TotalTrainedMoves += n;
             }
 
-            double averageLoss = n > 0 ? totalLoss / n : 0.0;
-
+            double averageLoss = examples > 0 ? totalLoss / examples : 0.0;
             TrainingSettings.LastAverageLoss = averageLoss;
             TrainingSettings.EpisodesTrained++;
             TrainingSettings.OnEpisodeCompleted?.Invoke();

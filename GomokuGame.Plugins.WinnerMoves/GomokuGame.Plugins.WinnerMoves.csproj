@@ -7,10 +7,13 @@
     <Platforms>x64</Platforms>
     <!-- Плагин — отдельная DLL, грузимая в рантайме из Deploy\Plugins -->
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- Контролы настроек плагина (WPF UserControl) живут в DLL плагина -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\GomokuGame.Network\GomokuGame.Network.csproj" />
+    <ProjectReference Include="..\GomokuGame.GradeMain.Core\GomokuGame.GradeMain.Core.csproj" />
   </ItemGroup>
 
   <!-- Выкладка плагина в папку установки: Deploy\Plugins -->

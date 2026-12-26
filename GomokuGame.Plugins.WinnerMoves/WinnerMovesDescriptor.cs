@@ -1,80 +1,26 @@
-using System.Collections.Generic;
-using System.IO;
-using System.Runtime.CompilerServices;
 using GomokuGame.AI;
-using GomokuGame.AI.Configuration;
 using GomokuGame.AI.Plugins;
-using GomokuGame.Services;
+using GomokuGame.GradeMainCore;
 
 namespace GomokuGame.Plugins.WinnerMoves
 {
     /// <summary>
-    /// Дескриптор плагина режима H (WinnerMoves): самостоятельный плагин
-    /// со своей Q-сетью (топология <see cref="QBoardTopology"/>:
-    /// 243 → 128 → 64 → 81). Сети хранятся в
-    /// Documents\My Games\GomokuGame\WinnerMoves\.
+    /// Дескриптор плагина режима H (WinnerMoves): GradeMain-сеть
+    /// (окно 9×9×4 вокруг клетки → одна оценка, 324 → 128 → 64 → 1).
+    /// Сети хранятся в Documents\My Games\GomokuGame\WinnerMoves\.
     /// </summary>
-    public sealed class WinnerMovesDescriptor : IGamePluginDescriptor
+    public sealed class WinnerMovesDescriptor : GradeMainPluginDescriptorBase
     {
         public const string PluginName = "WinnerMoves";
 
-        public const string DefaultNetwork = "default";
+        public override string Name => PluginName;
 
-        public string Name => PluginName;
+        public override bool Owns(IGamePlugin plugin) => plugin is WinnerMovesPlugin;
 
-        public bool Owns(IGamePlugin plugin) => plugin is WinnerMovesPlugin;
-
-        public bool HasNetworks => true;
-
-        public bool SupportsTraining => true;
-
-        public IReadOnlyList<string> GetAvailableNetworks() =>
-            PluginNetworkStore.GetNetworkNames(Name);
-
-        public IGamePlugin CreatePlugin(string? networkName)
-        {
-            var name = string.IsNullOrWhiteSpace(networkName)
-                ? DefaultNetwork
-                : networkName;
-
-            var path = PluginNetworkStore.NetworkPath(Name, name);
-            bool isNew = !File.Exists(path);
-
-            // Новая сеть создаётся сразу с Q-топологией; существующая проверяется
-            // на совпадение с ней (AiPlayer.LoadOrCreate).
-            var player = PluginNetworkStore.LoadOrCreate(
-                Name, name, topology: QBoardTopology.Create());
-
-            if (isNew)
-                player.Save();
-
-            var plugin = new WinnerMovesPlugin(
-                player.Network,
-                false,
-                player.CriticalBuffer);
-
-            _players.Add(plugin, player);
-            return plugin;
-        }
-
-        public IGamePlugin? CreateTrainingPlugin(
+        protected override IGamePlugin CreatePluginCore(
             NeuralNetwork network,
             bool useRotatingEvaluation,
             CriticalSampleBuffer criticalBuffer) =>
             new WinnerMovesPlugin(network, useRotatingEvaluation, criticalBuffer);
-
-        public void SavePlugin(IGamePlugin plugin, string? networkName)
-        {
-            if (plugin == null) return;
-            if (_players.TryGetValue(plugin, out var player))
-                player.Save();
-        }
-
-        public string? TrainingSettingsPath =>
-            PluginNetworkStore.TrainingSettingsPath(Name);
-
-        public NetworkTopology? DefaultTopology => QBoardTopology.Create();
-
-        private readonly ConditionalWeakTable<IGamePlugin, AiPlayer> _players = new();
     }
 }

@@ -4,7 +4,6 @@ using GomokuGame.AI.Configuration;
 using GomokuGame.AI.Plugins;
 using GomokuGame.AI.Training;
 using GomokuGame.Models;
-using GomokuGame.Plugins.WinnerMoves;
 using GomokuGame.Plugins.OutcomeCorrection;
 using GomokuGame.Plugins.TdOutcome;
 
@@ -287,39 +286,6 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void WinnerMoves_5x5_ObserveMove_TrainsCell()
-        {
-            var network = CreateQNetwork();
-            var plugin = new WinnerMovesPlugin(network);
-            var field = Playfield.Create(5, 5, 3, (_, _) => PlayfieldCell.Empty);
-
-            int idx = QBoardEncoder.CellIndex(1, 4);
-            double before = network.ForwardStateless(
-                QBoardEncoder.EncodeWindow(field, 0, 0))[idx];
-
-            for (int i = 0; i < 300; i++)
-            {
-                plugin.ObserveMove(new TranscriptMove
-                {
-                    Field = field,
-                    Player = CellState.Enemy,
-                    X = 1,
-                    Y = 4
-                });
-                var transcript = new GameTranscript(5, 5, 3);
-                transcript.Complete(CellState.Enemy);
-                plugin.LearnFromGame(transcript);
-            }
-
-            double after = network.ForwardStateless(
-                QBoardEncoder.EncodeWindow(field, 0, 0))[idx];
-
-            Assert.IsTrue(Math.Abs(after - 1.0) < Math.Abs(before - 1.0),
-                $"выход клетки хода соперника должен приближаться к 1.0: было {before}, стало {after}");
-            Assert.AreEqual(300, plugin.TotalTrainedMoves);
-        }
-
-        [TestMethod]
         public void OutcomeCorrection_5x5_ChooseAndLearn()
         {
             var network = AiPlayer.CreateFresh(42).Network;
@@ -345,53 +311,6 @@ namespace GomokuGame.Tests
             double loss = plugin.LearnFromGame(transcript);
 
             Assert.IsTrue(loss >= 0.0);
-            Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
-        }
-
-        [TestMethod]
-        public void SelfPlay_5x5_win3_WinnerMoves_CompletesGame()
-        {
-            var ai = AiPlayer.CreateFresh(7, QBoardTopology.Create());
-            ai.Epsilon = 0.0;
-            var plugin = new WinnerMovesPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
-            ai.MovePlugin = plugin;
-
-            var result = GameSession.PlayOneGame(ai, boardWidth: 5, boardHeight: 5, winLength: 3);
-
-            var transcript = result.Transcript!;
-            int winnerMoves = 0;
-            if (transcript.Winner != CellState.Empty)
-                foreach (var move in transcript.Moves)
-                    if (move.Player == transcript.Winner && !move.IsRandom)
-                        winnerMoves++;
-
-            Assert.IsNotNull(result.Transcript);
-            Assert.AreEqual(winnerMoves, plugin.TotalTrainedMoves);
-            Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
-        }
-
-        [TestMethod]
-        public void OpponentGame_5x5_win3_WinnerMoves_TrainsOnWinnerMoves()
-        {
-            var ai = AiPlayer.CreateFresh(7, QBoardTopology.Create());
-            ai.Epsilon = 0.0;
-            var plugin = new WinnerMovesPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
-            ai.MovePlugin = plugin;
-            var opponent = new GamePluginParticipant(new FirstFreeCellPlugin());
-
-            var result = GameSession.PlayOneGameAgainstFixed(
-                ai, opponent, learnerPlays: CellState.Own,
-                boardWidth: 5, boardHeight: 5, winLength: 3);
-
-            var transcript = result.Transcript!;
-            int winnerMoves = 0;
-            if (transcript.Winner != CellState.Empty)
-                foreach (var move in transcript.Moves)
-                    if (move.Player == transcript.Winner && !move.IsRandom)
-                        winnerMoves++;
-
-            Assert.IsTrue(transcript.Moves.Count > 0);
-            Assert.AreEqual(winnerMoves, plugin.TotalTrainedMoves);
             Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
         }
 
@@ -509,51 +428,5 @@ namespace GomokuGame.Tests
 
         // ===== Интеграция с движком на 15×15 =====
 
-        [TestMethod]
-        public void SelfPlay_15x15_WinnerMoves_CompletesGame()
-        {
-            var ai = AiPlayer.CreateFresh(7, QBoardTopology.Create());
-            ai.Epsilon = 0.0;
-            var plugin = new WinnerMovesPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
-            ai.MovePlugin = plugin;
-
-            var result = GameSession.PlayOneGame(ai, boardWidth: 15, boardHeight: 15, winLength: 5);
-
-            var transcript = result.Transcript!;
-            int winnerMoves = 0;
-            if (transcript.Winner != CellState.Empty)
-                foreach (var move in transcript.Moves)
-                    if (move.Player == transcript.Winner && !move.IsRandom)
-                        winnerMoves++;
-
-            Assert.IsNotNull(result.Transcript);
-            Assert.AreEqual(winnerMoves, plugin.TotalTrainedMoves);
-            Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
-        }
-
-        [TestMethod]
-        public void OpponentGame_15x15_WinnerMoves_TrainsOnWinnerMoves()
-        {
-            var ai = AiPlayer.CreateFresh(7, QBoardTopology.Create());
-            ai.Epsilon = 0.0;
-            var plugin = new WinnerMovesPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
-            ai.MovePlugin = plugin;
-            var opponent = new GamePluginParticipant(new FirstFreeCellPlugin());
-
-            var result = GameSession.PlayOneGameAgainstFixed(
-                ai, opponent, learnerPlays: CellState.Own,
-                boardWidth: 15, boardHeight: 15, winLength: 5);
-
-            var transcript = result.Transcript!;
-            int winnerMoves = 0;
-            if (transcript.Winner != CellState.Empty)
-                foreach (var move in transcript.Moves)
-                    if (move.Player == transcript.Winner && !move.IsRandom)
-                        winnerMoves++;
-
-            Assert.IsTrue(transcript.Moves.Count > 0);
-            Assert.AreEqual(winnerMoves, plugin.TotalTrainedMoves);
-            Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
-        }
     }
 }

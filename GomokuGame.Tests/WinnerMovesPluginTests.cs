@@ -3,27 +3,28 @@ using GomokuGame.AI;
 using GomokuGame.AI.Configuration;
 using GomokuGame.AI.Plugins;
 using GomokuGame.AI.Training;
+using GomokuGame.GradeMainCore;
 using GomokuGame.Models;
 using GomokuGame.Plugins.WinnerMoves;
 using GomokuGame.Plugins.TdOutcome;
+using GradeMainEncoder = GomokuGame.AI.Training.GradeMain.StateEncoder;
 
 namespace GomokuGame.Tests
 {
     /// <summary>
-    /// Плагин H (WinnerMoves): Q-сеть «вся доска 9×9 → 81 оценка клетки»
+    /// Плагин H (WinnerMoves): GradeMain-сеть «окно 9×9×4 вокруг клетки → одна оценка»
     /// с обучением по ЗАВЕРШЕНИЮ ПАРТИИ на ходах победителя. Проверяются выбор хода
-    /// (обход доски, маскирование занятых, строгий argmax), накопление ходов в
+    /// (обход свободных клеток, маскирование занятых, строгий argmax), накопление ходов в
     /// ObserveMove без обучения, линейный градиент цели в LearnFromGame
     /// (последний ход победителя — WinnerMoveValue, первый — NeutralValue 0.5,
-    /// остальные — пропорционально; остальные клетки — нулевой градиент; случайные
-    /// ходы пропускаются; при победе learner/ничьей обучение не выполняется),
-    /// интеграция с движком и контракт дескриптора.
+    /// остальные — пропорционально; случайные ходы пропускаются; при победе learner/ничьей
+    /// обучение не выполняется), интеграция с движком и контракт дескриптора.
     /// </summary>
     [TestClass]
     public class WinnerMovesPluginTests
     {
         private static NeuralNetwork CreateNetwork(int seed = 42) =>
-            SingleNetworkFactory.Create(QBoardTopology.Create(), new Random(seed));
+            SingleNetworkFactory.Create(TopologyParser.Parse(null), new Random(seed));
 
         private static WinnerMovesPlugin CreatePlugin(
             out NeuralNetwork network,
@@ -52,11 +53,19 @@ namespace GomokuGame.Tests
 
         private static AiPlayer CreateAi(out WinnerMovesPlugin plugin, int seed = 42)
         {
-            var ai = AiPlayer.CreateFresh(seed, QBoardTopology.Create());
+            var ai = AiPlayer.CreateFresh(seed);
             ai.Epsilon = 0.0;
             plugin = new WinnerMovesPlugin(ai.Network, criticalBuffer: ai.CriticalBuffer);
             ai.MovePlugin = plugin;
             return ai;
+        }
+
+        /// <summary>Оценка сети для клетки (x, y) на поле (ориентация 0).</summary>
+        private static double Evaluate(NeuralNetwork network, Playfield field, int x, int y)
+        {
+            var board = GradeMainBoard.ToGameBoard(field);
+            var state = GradeMainEncoder.Encode(board, y, x, CellState.Own, 0);
+            return network.ForwardStateless(state)[0];
         }
 
         // ===== Выбор хода =====
@@ -70,14 +79,24 @@ namespace GomokuGame.Tests
             var move = plugin.ChooseMove(field);
 
             Assert.IsNotNull(move);
-            var output = network.ForwardStateless(QBoardEncoder.Encode(field));
-            int bestIndex = 0;
-            for (int i = 1; i < output.Length; i++)
-                if (output[i] > output[bestIndex])
-                    bestIndex = i;
+            var board = GradeMainBoard.ToGameBoard(field);
+            double bestValue = double.NegativeInfinity;
+            int bestX = -1, bestY = -1;
+            for (int y = 0; y < 9; y++)
+                for (int x = 0; x < 9; x++)
+                {
+                    double v = GradeMainBoard.EvaluateStateless(
+                        network, board, y, x, CellState.Own, false);
+                    if (v > bestValue)
+                    {
+                        bestValue = v;
+                        bestX = x;
+                        bestY = y;
+                    }
+                }
 
-            Assert.AreEqual(bestIndex % 9, move!.Value.X);
-            Assert.AreEqual(bestIndex / 9, move!.Value.Y);
+            Assert.AreEqual(bestX, move!.Value.X);
+            Assert.AreEqual(bestY, move.Value.Y);
         }
 
         [TestMethod]
@@ -136,6 +155,14 @@ namespace GomokuGame.Tests
             Assert.IsTrue(move.Value.Y >= 0 && move.Value.Y < 15);
         }
 
+        [TestMethod]
+        public void Constructor_RejectsQNetwork()
+        {
+            var qNetwork = SingleNetworkFactory.Create(QBoardTopology.Create(), new Random(42));
+
+            Assert.ThrowsException<ArgumentException>(() => new WinnerMovesPlugin(qNetwork));
+        }
+
         // ===== Обучение по завершению партии (ObserveMove копит, LearnFromGame учит) =====
 
         [TestMethod]
@@ -143,26 +170,22 @@ namespace GomokuGame.Tests
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
-            var before = (double[])network.ForwardStateless(state).Clone();
+            double before = Evaluate(network, field, 4, 4);
 
             plugin.ObserveMove(MakeMove(4, 4));
 
-            var after = network.ForwardStateless(state);
+            double after = Evaluate(network, field, 4, 4);
             Assert.AreEqual(0, plugin.TotalTrainedMoves, "ObserveMove только копит ходы");
-            for (int i = 0; i < before.Length; i++)
-                Assert.AreEqual(before[i], after[i], 1e-12, "веса не должны меняться до конца партии");
+            Assert.AreEqual(before, after, 1e-12, "веса не должны меняться до конца партии");
         }
 
         [TestMethod]
-        public void LearnFromGame_SingleWinnerMove_PullsCellValueToTarget()
+        public void LearnFromGame_SingleWinnerMove_PullsValueToTarget()
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
-            int idx = QBoardEncoder.CellIndex(4, 4);
 
-            double before = network.ForwardStateless(state)[idx];
+            double before = Evaluate(network, field, 4, 4);
 
             for (int i = 0; i < 300; i++)
             {
@@ -172,7 +195,7 @@ namespace GomokuGame.Tests
                 plugin.LearnFromGame(transcript);
             }
 
-            double after = network.ForwardStateless(state)[idx];
+            double after = Evaluate(network, field, 4, 4);
 
             Assert.IsTrue(
                 Math.Abs(after - 1.0) < Math.Abs(before - 1.0),
@@ -189,10 +212,7 @@ namespace GomokuGame.Tests
             plugin.TrainingSettings.WinnerMoveValue = 0.2;
 
             var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
-            int idx = QBoardEncoder.CellIndex(2, 7);
-
-            double before = network.ForwardStateless(state)[idx];
+            double before = Evaluate(network, field, 2, 7);
 
             for (int i = 0; i < 300; i++)
             {
@@ -202,7 +222,7 @@ namespace GomokuGame.Tests
                 plugin.LearnFromGame(transcript);
             }
 
-            double after = network.ForwardStateless(state)[idx];
+            double after = Evaluate(network, field, 2, 7);
 
             Assert.IsTrue(
                 Math.Abs(after - 0.2) < Math.Abs(before - 0.2),
@@ -214,19 +234,17 @@ namespace GomokuGame.Tests
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
-            var before = (double[])network.ForwardStateless(state).Clone();
+            double before = Evaluate(network, field, 4, 4);
 
             plugin.ObserveMove(MakeMove(4, 4, isRandom: true));
             var transcript = new GameTranscript(9, 9, 5);
             transcript.Complete(CellState.Own);
             double loss = plugin.LearnFromGame(transcript);
 
-            var after = network.ForwardStateless(state);
+            double after = Evaluate(network, field, 4, 4);
             Assert.AreEqual(0.0, loss);
             Assert.AreEqual(0, plugin.TotalTrainedMoves, "случайный ход не обучается");
-            for (int i = 0; i < before.Length; i++)
-                Assert.AreEqual(before[i], after[i], 1e-12, "веса не должны меняться");
+            Assert.AreEqual(before, after, 1e-12, "веса не должны меняться");
         }
 
         [TestMethod]
@@ -235,11 +253,7 @@ namespace GomokuGame.Tests
             var plugin = CreatePlugin(out var network);
             var field = Playfield.Create(15, 15, 5, (_, _) => PlayfieldCell.Empty);
 
-            var (ox, oy) = QBoardEncoder.WindowOrigin(10, 12, 15, 15);
-            var state = QBoardEncoder.EncodeWindow(field, ox, oy);
-            int idx = QBoardEncoder.WindowCellIndex(10, 12, ox, oy);
-
-            double before = network.ForwardStateless(state)[idx];
+            double before = Evaluate(network, field, 10, 12);
 
             for (int i = 0; i < 300; i++)
             {
@@ -249,7 +263,7 @@ namespace GomokuGame.Tests
                 plugin.LearnFromGame(transcript);
             }
 
-            double after = network.ForwardStateless(state)[idx];
+            double after = Evaluate(network, field, 10, 12);
 
             Assert.IsTrue(
                 Math.Abs(after - 1.0) < Math.Abs(before - 1.0),
@@ -261,35 +275,44 @@ namespace GomokuGame.Tests
         public void LearnFromGame_LinearGradient_FirstNeutralLastFull()
         {
             var plugin = CreatePlugin(out var network);
-            var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
 
-            int first = QBoardEncoder.CellIndex(2, 2);
-            int middle = QBoardEncoder.CellIndex(4, 4);
-            int last = QBoardEncoder.CellIndex(6, 6);
+            // Три разных позиции (15×15, окна 9×9 целиком в поле): у клетки хода (7,7)
+            // своя линия длиной 1, 2 и 3 — входы GradeMain различимы.
+            Playfield FieldWithLine(int count) =>
+                Playfield.Create(15, 15, 5, (x, y) =>
+                    y == 7 && x > 7 && x <= 7 + count ? PlayfieldCell.Own : PlayfieldCell.Empty);
 
-            var before = network.ForwardStateless(state);
-            double bFirst = before[first], bMiddle = before[middle], bLast = before[last];
+            var fieldFirst = FieldWithLine(1);
+            var fieldMiddle = FieldWithLine(2);
+            var fieldLast = FieldWithLine(3);
+
+            double bFirst = Evaluate(network, fieldFirst, 7, 7);
+            double bMiddle = Evaluate(network, fieldMiddle, 7, 7);
+            double bLast = Evaluate(network, fieldLast, 7, 7);
 
             for (int i = 0; i < 500; i++)
             {
-                plugin.ObserveMove(MakeMove(2, 2, player: CellState.Own));
-                plugin.ObserveMove(MakeMove(4, 4, player: CellState.Own));
-                plugin.ObserveMove(MakeMove(6, 6, player: CellState.Own));
-                var transcript = new GameTranscript(9, 9, 5);
+                plugin.ObserveMove(MakeMove(7, 7, fieldFirst, player: CellState.Own));
+                plugin.ObserveMove(MakeMove(7, 7, fieldMiddle, player: CellState.Own));
+                plugin.ObserveMove(MakeMove(7, 7, fieldLast, player: CellState.Own));
+                var transcript = new GameTranscript(15, 15, 5);
                 transcript.Complete(CellState.Own);
                 plugin.LearnFromGame(transcript);
             }
 
-            var after = network.ForwardStateless(state);
+            double aFirst = Evaluate(network, fieldFirst, 7, 7);
+            double aMiddle = Evaluate(network, fieldMiddle, 7, 7);
+            double aLast = Evaluate(network, fieldLast, 7, 7);
 
             // n = 3: цели 0.5 (первый), 0.75 (средний), 1.0 (последний).
-            Assert.IsTrue(Math.Abs(after[first] - 0.5) < Math.Abs(bFirst - 0.5),
-                $"первый ход победителя должен сдвинуться к нейтральному 0.5: было {bFirst}, стало {after[first]}");
-            Assert.IsTrue(Math.Abs(after[middle] - 0.75) < Math.Abs(bMiddle - 0.75),
-                $"средний ход победителя должен сдвинуться к 0.75: было {bMiddle}, стало {after[middle]}");
-            Assert.IsTrue(Math.Abs(after[last] - 1.0) < Math.Abs(bLast - 1.0),
-                $"последний ход победителя должен сдвинуться к 1.0: было {bLast}, стало {after[last]}");
+            Assert.IsTrue(Math.Abs(aLast - 1.0) < Math.Abs(bLast - 1.0),
+                $"последний ход победителя должен сдвинуться к 1.0: было {bLast}, стало {aLast}");
+            Assert.IsTrue(Math.Abs(aMiddle - 0.75) < Math.Abs(bMiddle - 0.75),
+                $"средний ход победителя должен сдвинуться к 0.75: было {bMiddle}, стало {aMiddle}");
+            Assert.IsTrue(aLast > aMiddle && aMiddle > aFirst,
+                $"цели линейны: последний ({aLast}) > средний ({aMiddle}) > первый ({aFirst})");
+            Assert.IsTrue(Math.Abs(aFirst - 0.5) < 0.15,
+                $"первый ход победителя остаётся около нейтрали 0.5: стало {aFirst}");
             Assert.AreEqual(1500, plugin.TotalTrainedMoves);
         }
 
@@ -298,8 +321,7 @@ namespace GomokuGame.Tests
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
-            var before = (double[])network.ForwardStateless(state).Clone();
+            double before = Evaluate(network, field, 4, 4);
 
             // Ходы соперника (Enemy), но выиграл learner (Own) — мы сыграли хорошо.
             plugin.ObserveMove(MakeMove(4, 4, player: CellState.Enemy));
@@ -309,11 +331,10 @@ namespace GomokuGame.Tests
 
             double loss = plugin.LearnFromGame(transcript);
 
-            var after = network.ForwardStateless(state);
+            double after = Evaluate(network, field, 4, 4);
             Assert.AreEqual(0.0, loss);
             Assert.AreEqual(0, plugin.TotalTrainedMoves, "ходы проигравшего не обучаются");
-            for (int i = 0; i < before.Length; i++)
-                Assert.AreEqual(before[i], after[i], 1e-12, "веса не должны меняться");
+            Assert.AreEqual(before, after, 1e-12, "веса не должны меняться");
             Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
         }
 
@@ -322,12 +343,8 @@ namespace GomokuGame.Tests
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
 
-            int own = QBoardEncoder.CellIndex(4, 4);
-
-            var before = network.ForwardStateless(state);
-            double bOwn = before[own];
+            double bOwn = Evaluate(network, field, 4, 4);
 
             for (int i = 0; i < 300; i++)
             {
@@ -338,13 +355,12 @@ namespace GomokuGame.Tests
                 plugin.LearnFromGame(transcript);
             }
 
-            var after = network.ForwardStateless(state);
+            double aOwn = Evaluate(network, field, 4, 4);
 
-            Assert.IsTrue(Math.Abs(after[own] - 1.0) < Math.Abs(bOwn - 1.0),
-                $"свой победный ход должен сдвинуться к 1.0: было {bOwn}, стало {after[own]}");
+            Assert.IsTrue(Math.Abs(aOwn - 1.0) < Math.Abs(bOwn - 1.0),
+                $"свой победный ход должен сдвинуться к 1.0: было {bOwn}, стало {aOwn}");
             // Обучено ровно 300 ходов (по одному своему за партию), а не 600:
-            // ходы соперника при нашей победе не обучаются (выход enemy может
-            // сдвинуться косвенно — веса сети общие).
+            // ходы соперника при нашей победе не обучаются.
             Assert.AreEqual(300, plugin.TotalTrainedMoves);
         }
 
@@ -353,8 +369,7 @@ namespace GomokuGame.Tests
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
-            var state = QBoardEncoder.Encode(field);
-            var before = (double[])network.ForwardStateless(state).Clone();
+            double before = Evaluate(network, field, 4, 4);
 
             plugin.ObserveMove(MakeMove(4, 4, player: CellState.Own));
             var transcript = new GameTranscript(9, 9, 5);
@@ -362,11 +377,10 @@ namespace GomokuGame.Tests
 
             double loss = plugin.LearnFromGame(transcript);
 
-            var after = network.ForwardStateless(state);
+            double after = Evaluate(network, field, 4, 4);
             Assert.AreEqual(0.0, loss);
             Assert.AreEqual(0, plugin.TotalTrainedMoves, "при ничьей обучение не выполняется");
-            for (int i = 0; i < before.Length; i++)
-                Assert.AreEqual(before[i], after[i], 1e-12, "веса не должны меняться");
+            Assert.AreEqual(before, after, 1e-12, "веса не должны меняться");
         }
 
         [TestMethod]
@@ -482,11 +496,11 @@ namespace GomokuGame.Tests
             Assert.AreEqual("WinnerMoves", descriptor.Name);
             Assert.IsTrue(descriptor.HasNetworks);
             Assert.IsTrue(descriptor.SupportsTraining);
-            Assert.IsNotNull(descriptor.DefaultTopology);
             Assert.IsNull(((IGamePluginDescriptor)descriptor).DefaultDiscount,
                 "дисконт плагин H не использует");
 
-            SingleNetworkFactory.ValidateTopology(descriptor.DefaultTopology!);
+            // Плагин H использует стандартную GradeMain-топологию (324 → 128 → 64 → 1).
+            SingleNetworkFactory.ValidateTopology(TopologyParser.Parse(null));
 
             var plugin = new WinnerMovesPlugin(CreateNetwork());
             Assert.IsTrue(descriptor.Owns(plugin), "дескриптор должен узнавать свой плагин");
