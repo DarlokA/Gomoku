@@ -218,7 +218,14 @@ namespace GomokuGame.AI
             Console.WriteLine();
             Console.WriteLine($"==== Pattern probe (after chunk {chunkNumber}, done {done:N0}) ====");
             foreach (var p in AllPatterns)
-                Console.WriteLine($"{p.Name,-26} - {values[p.Name]:F4}");
+            {
+                // Для несовместимых сетей (например, Q-сеть плагина G) проба
+                // не считается — словарь пуст, печатаем n/a вместо падения.
+                string text = values.TryGetValue(p.Name, out var v)
+                    ? v.ToString("F4")
+                    : "n/a";
+                Console.WriteLine($"{p.Name,-26} - {text}");
+            }
             Console.WriteLine("==================================================");
             Console.WriteLine();
         }
@@ -294,7 +301,9 @@ namespace GomokuGame.AI
             foreach (var p in AllPatterns)
             {
                 sb.Append(';');
-                sb.Append(patternValues[p.Name].ToString("F4", ci));
+                // Несовместимая сеть — проба не считается, ячейка пустая.
+                if (patternValues.TryGetValue(p.Name, out var v))
+                    sb.Append(v.ToString("F4", ci));
             }
             sb.AppendLine();
 

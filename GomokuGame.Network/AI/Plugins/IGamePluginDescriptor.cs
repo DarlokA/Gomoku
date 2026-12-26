@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using GomokuGame.AI;
 
 namespace GomokuGame.AI.Plugins
@@ -72,6 +72,13 @@ namespace GomokuGame.AI.Plugins
             NeuralNetwork network,
             bool useRotatingEvaluation,
             CriticalSampleBuffer criticalBuffer) => null;
+
+        /// <summary>
+        /// Создан ли плагин этим дескриптором. Используется сериализацией состояния
+        /// (клонирование/сохранение сети): по имени дескриптора плагин восстанавливается
+        /// поверх новой сети и буфера.
+        /// </summary>
+        bool Owns(IGamePlugin plugin) => false;
 
         /// <summary>
         /// Сохранить состояние плагина (например, обученную сеть) в его

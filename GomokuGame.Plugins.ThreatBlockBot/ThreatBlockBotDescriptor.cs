@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -23,6 +23,8 @@ namespace GomokuGame.Plugins.ThreatBlockBot
         public const string PluginName = "ThreatBlockBot";
 
         public string Name => PluginName;
+
+        public bool Owns(IGamePlugin plugin) => plugin is BotPlugin;
 
         /// <summary>Правиловый бот — сетей нет.</summary>
         public bool HasNetworks => false;

@@ -79,13 +79,25 @@ namespace GomokuGame.Tests
         [TestMethod]
         public void Loader_Does_Not_Throw_On_Missing_Directory()
         {
-            PluginLoader.PluginsDirectory =
-                Path.Combine(Path.GetTempPath(), "no_such_plugins_dir_" + System.Guid.NewGuid());
-            PluginLoader.Refresh();
+            // Папка задаётся глобально (PluginLoader.PluginsDirectory) —
+            // восстанавливаем её в finally, иначе параллельные тесты,
+            // зависящие от реального загрузчика, получают пустой кэш.
+            var previous = PluginLoader.PluginsDirectory;
+            try
+            {
+                PluginLoader.PluginsDirectory =
+                    Path.Combine(Path.GetTempPath(), "no_such_plugins_dir_" + System.Guid.NewGuid());
+                PluginLoader.Refresh();
 
-            var plugins = PluginLoader.LoadPlugins();   // не должен бросить
+                var plugins = PluginLoader.LoadPlugins();   // не должен бросить
 
-            Assert.AreEqual(0, plugins.Count, "Нет папки — пустой список");
+                Assert.AreEqual(0, plugins.Count, "Нет папки — пустой список");
+            }
+            finally
+            {
+                PluginLoader.PluginsDirectory = previous;
+                PluginLoader.Refresh();
+            }
         }
 
         /// <summary>

@@ -84,6 +84,13 @@ namespace GomokuGame.GradeMainCore
             CriticalSampleBuffer criticalBuffer) =>
             CreatePluginCore(network, useRotatingEvaluation, criticalBuffer);
 
+        /// <summary>
+        /// Создан ли плагин этим дескриптором (см. <see cref="IGamePluginDescriptor.Owns"/>).
+        /// Виртуальный, чтобы наследники переопределяли реализацию интерфейса:
+        /// новый метод в наследнике не попадает в карту интерфейса базового класса.
+        /// </summary>
+        public virtual bool Owns(IGamePlugin plugin) => false;
+
         public void SavePlugin(IGamePlugin plugin, string? networkName)
         {
             if (plugin == null) return;

@@ -1,4 +1,4 @@
-using GomokuGame.AI;
+﻿using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.GradeMainCore;
 
@@ -10,6 +10,8 @@ namespace GomokuGame.Plugins.DiscountedOutcome
         public const string PluginName = "DiscountedOutcome";
 
         public override string Name => PluginName;
+
+        public override bool Owns(IGamePlugin plugin) => plugin is DiscountedOutcomePlugin;
 
         protected override bool ShowDiscount => true;
 

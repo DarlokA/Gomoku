@@ -1,4 +1,4 @@
-using GomokuGame.AI;
+﻿using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.GradeMainCore;
 
@@ -10,6 +10,8 @@ namespace GomokuGame.Plugins.LocalTactical
         public const string PluginName = "LocalTactical";
 
         public override string Name => PluginName;
+
+        public override bool Owns(IGamePlugin plugin) => plugin is LocalTacticalPlugin;
 
         protected override IGamePlugin CreatePluginCore(
             NeuralNetwork network,

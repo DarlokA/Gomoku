@@ -1,4 +1,4 @@
-using GomokuGame.AI;
+﻿using GomokuGame.AI;
 using GomokuGame.AI.Plugins;
 using GomokuGame.GradeMainCore;
 
@@ -10,6 +10,8 @@ namespace GomokuGame.Plugins.OutcomeCorrection
         public const string PluginName = "OutcomeCorrection";
 
         public override string Name => PluginName;
+
+        public override bool Owns(IGamePlugin plugin) => plugin is OutcomeCorrectionPlugin;
 
         protected override bool ShowDiscount => true;
 

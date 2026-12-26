@@ -285,46 +285,18 @@ namespace GomokuGame.AI
         }
 
         /// <summary>
-        /// Создаёт глубокую копию игрока с независимой сетью.
-        /// Используется для параллельных матчей.
+        /// Создаёт глубокую копию игрока через сериализацию состояния в JSON в памяти:
+        /// сеть, настройки, статистику, буфер и подключённый плагин (по имени дескриптора,
+        /// поверх новой сети и нового буфера клона). Используется для параллельных
+        /// матчей и league-снимков.
         /// </summary>
         public AiPlayer Clone(int seed)
         {
-            var rng = new Random(seed);
+            string json = NetworkSerializer.ToJson(this);
 
-            var layers = new Layer[Network.LayerCount];
-            for (int i = 0; i < Network.LayerCount; i++)
-            {
-                var src = Network.GetLayer(i);
-                var dst = new Layer(src.InputSize, src.OutputSize, src.Act, rng);
-
-                for (int r = 0; r < src.OutputSize; r++)
-                    Array.Copy(src.W[r], dst.W[r], src.InputSize);
-
-                Array.Copy(src.B, dst.B, src.OutputSize);
-                layers[i] = dst;
-            }
-
-            var newNet = new NeuralNetwork(layers);
-            var copy = new AiPlayer(newNet, rng, Topology)
-            {
-                LearningRate = LearningRate,
-                Epsilon = Epsilon,
-                EpsilonMin = EpsilonMin,
-                EpsilonDecay = EpsilonDecay,
-                Mode = Mode,
-                Correction = Correction,
-                Discount = Discount,
-                AttackWeight = AttackWeight,
-                DefenseWeight = DefenseWeight,
-                UseRotatingEvaluation = UseRotatingEvaluation, 
-                NetworkPath = NetworkPath
-            };
-
-            // Клон детерминирован по seed и в подмеси буфера (буфер клона пуст).
-            copy.CriticalBuffer.Reseed(unchecked(seed ^ 0x5EED));
-
-            return copy;
+            return NetworkSerializer.FromJson(json, seed)
+                ?? throw new InvalidOperationException(
+                    "Не удалось клонировать игрока: сериализация состояния вернула null.");
         }
 
 

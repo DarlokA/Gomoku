@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 using GomokuGame.AI;
@@ -21,6 +21,8 @@ namespace GomokuGame.Plugins.TdOutcome
         public const string DefaultNetwork = "default";
 
         public string Name => PluginName;
+
+        public bool Owns(IGamePlugin plugin) => plugin is TdOutcomePlugin;
 
         public bool HasNetworks => true;
 

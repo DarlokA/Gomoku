@@ -1,5 +1,6 @@
 ﻿using GomokuGame.AI;
 using GomokuGame.AI.Configuration;
+using GomokuGame.AI.Plugins;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -105,10 +106,9 @@ namespace GomokuGame.Trainer
         /// <summary>
         /// Создать обучаемого потомка: копия (sigma == 0 — чистый клон)
         /// или мутация сети parent + свой обучающий плагин над сетью и
-        /// буфером клона. Единственная точка, где новая особь получает
-        /// IGamePlugin: Clone/MutateFrom плагин не переносят (он привязан
-        /// к сети и буферу конкретного игрока), поэтому без этого шага
-        /// разведённая особь не обучаема (GameSession.RequireTrainingPlugin).
+        /// буфером клона. Clone переносит плагин родителя (поверх новой сети
+        /// и нового буфера клона), поэтому AttachPlugin — страховка на случай,
+        /// если плагин не перенёсся (например, дескриптор не найден загрузчиком).
         /// </summary>
         public static AiPlayer CreateTrainableOffspring(
                 AiPlayer parent,
@@ -119,7 +119,10 @@ namespace GomokuGame.Trainer
             var ai = sigma > 0.0
                 ? MutateFrom(parent, sigma, cloneSeed)
                 : parent.Clone(cloneSeed);
-            AttachPlugin(ai, pluginName);
+
+            if (ai.MovePlugin is not IGamePlugin)
+                AttachPlugin(ai, pluginName);
+
             return ai;
         }
 

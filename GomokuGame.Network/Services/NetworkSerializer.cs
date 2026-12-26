@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using static GomokuGame.AI.AiPlayer;
 using GomokuGame.AI.Configuration;
+using GomokuGame.AI.Plugins;
 
 namespace GomokuGame.Services
 {
@@ -20,9 +21,30 @@ namespace GomokuGame.Services
 
         public static void Save(AiPlayer player, string path)
         {
+            var json = ToJson(player);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, json);
+        }
+
+        /// <summary>
+        /// Сериализует игрока (сеть, настройки, статистику, буфер и подключённый плагин)
+        /// в JSON-строку в памяти. Используется <see cref="AiPlayer.Clone"/> и файлом.
+        /// </summary>
+        public static string ToJson(AiPlayer player)
+        {
             var dto = ToDto(player.Network);
             dto.Mode = player.Mode.ToString();
+            dto.Correction = player.Correction.ToString();
             dto.Topology = SingleNetworkFactory.Format(player.Topology);
+            dto.LearningRate = player.LearningRate;
+            dto.Discount = player.Discount;
+            dto.AttackWeight = player.AttackWeight;
+            dto.DefenseWeight = player.DefenseWeight;
+            dto.Epsilon = player.Epsilon;
+            dto.EpsilonMin = player.EpsilonMin;
+            dto.EpsilonDecay = player.EpsilonDecay;
+            dto.UseRotatingEvaluation = player.UseRotatingEvaluation;
+            dto.NetworkPath = player.NetworkPath;
 
             // Накопленная статистика по всем сессиям обучения — чтобы продолжение
             // "бесконечного" обучения не стартовало со статистикой с нуля.
@@ -59,9 +81,17 @@ namespace GomokuGame.Services
             dto.CriticalLearnedSamplesCount = buffer.LearnedSamplesCount;
             dto.CriticalTotalAttemptsToLearn = buffer.TotalAttemptsToLearn;
 
-            var json = JsonSerializer.Serialize(dto, Options);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, json);
+            // Имя дескриптора плагина — чтобы Load/Clone восстановил плагин поверх
+            // клонированной/загруженной сети и буфера (сам плагин в JSON не хранится).
+            if (player.MovePlugin is IGamePlugin gamePlugin)
+            {
+                var descriptor = PluginLoader.LoadPlugins()
+                    .FirstOrDefault(d => d.Owns(gamePlugin));
+                if (descriptor != null)
+                    dto.Plugin = descriptor.Name;
+            }
+
+            return JsonSerializer.Serialize(dto, Options);
         }
 
         public static AiPlayer? Load(string path)
@@ -71,52 +101,7 @@ namespace GomokuGame.Services
             try
             {
                 var json = File.ReadAllText(path);
-                var dto = JsonSerializer.Deserialize<NetworkDto>(json, Options);
-                if (dto == null) return null;
-
-                var net = FromDto(dto);
-
-                var topology = dto.Topology == null
-                    ? SingleNetworkFactory.DescribeGradeMainNetwork(net)
-                    : TopologyParser.Parse(dto.Topology);
-
-                var player = new AiPlayer(
-                    net,
-                    topology: topology);
-
-                // Восстанавливаем Mode
-                if (Enum.TryParse<LearningMode>(dto.Mode, out var mode))
-                    player.Mode = mode;
-
-                // Восстанавливаем накопленную статистику (у старых файлов без этих полей
-                // System.Text.Json подставит значения по умолчанию — 0 / пустой массив,
-                // это безопасно и не ломает совместимость).
-                player.TotalGamesPlayed = dto.TotalGamesPlayed;
-                player.TotalXWins = dto.TotalXWins;
-                player.TotalOWins = dto.TotalOWins;
-                player.TotalDraws = dto.TotalDraws;
-                player.TotalMissedWins = dto.TotalMissedWins;
-                player.TotalMoves = dto.TotalMoves;
-                player.EpisodesTrained = dto.EpisodesTrained;
-                player.LastAverageLoss = dto.LastAverageLoss;
-                player.BestWinRate = dto.BestWinRate;
-                player.RecentLossHistory = dto.RecentLossHistory?.ToList() ?? new List<double>();
-
-                // ← НОВОЕ: восстанавливаем буфер критичных семплов.
-                // У старых файлов без этих полей dto.CriticalSamples будет пустым
-                // массивом (по умолчанию) — буфер просто стартует пустым, как раньше.
-                var restoredSamples = (dto.CriticalSamples ?? Array.Empty<CriticalSampleDto>())
-                    .Select(d => new CriticalSample(d.States, d.Target, d.Weight, d.Key)
-                    {
-                        ConsecutiveGoodChecks = d.ConsecutiveGoodChecks,
-                        AttemptsSinceAdded = d.AttemptsSinceAdded
-                    });
-                player.CriticalBuffer.RestoreState(
-                    restoredSamples,
-                    dto.CriticalLearnedSamplesCount,
-                    dto.CriticalTotalAttemptsToLearn);
-
-                return player;
+                return FromJson(json);
             }
             catch (FormatException)
             {
@@ -130,14 +115,117 @@ namespace GomokuGame.Services
             }
         }
 
+        /// <summary>
+        /// Восстанавливает игрока из JSON-строки (файл или память). seed != null —
+        /// детерминированный клон (AiPlayer.Clone): RNG игрока и подмесь буфера получают сид.
+        /// </summary>
+        public static AiPlayer? FromJson(string json, int? seed = null)
+        {
+            var dto = JsonSerializer.Deserialize<NetworkDto>(json, Options);
+            if (dto == null) return null;
+
+            var net = FromDto(dto);
+
+            var topology = dto.Topology == null
+                ? SingleNetworkFactory.DescribeGradeMainNetwork(net)
+                : TopologyParser.Parse(dto.Topology);
+
+            var player = new AiPlayer(
+                net,
+                seed.HasValue ? new Random(seed.Value) : null,
+                topology);
+
+            // Настройки и гиперпараметры восстанавливаем ДО подключения плагина:
+            // сеттер AiPlayer.MovePlugin (SyncFrom) переносит их в TrainingSettings плагина.
+            if (Enum.TryParse<LearningMode>(dto.Mode, out var mode))
+                player.Mode = mode;
+            if (!string.IsNullOrEmpty(dto.Correction)
+                && Enum.TryParse<CorrectionMode>(dto.Correction, out var correction))
+                player.Correction = correction;
+            player.LearningRate = dto.LearningRate;
+            player.Discount = dto.Discount;
+            player.AttackWeight = dto.AttackWeight;
+            player.DefenseWeight = dto.DefenseWeight;
+            player.Epsilon = dto.Epsilon;
+            player.EpsilonMin = dto.EpsilonMin;
+            player.EpsilonDecay = dto.EpsilonDecay;
+            player.UseRotatingEvaluation = dto.UseRotatingEvaluation;
+            player.NetworkPath = dto.NetworkPath;
+
+            // Накопленная статистика (у старых файлов без этих полей
+            // System.Text.Json подставит значения по умолчанию — 0 / пустой массив).
+            player.TotalGamesPlayed = dto.TotalGamesPlayed;
+            player.TotalXWins = dto.TotalXWins;
+            player.TotalOWins = dto.TotalOWins;
+            player.TotalDraws = dto.TotalDraws;
+            player.TotalMissedWins = dto.TotalMissedWins;
+            player.TotalMoves = dto.TotalMoves;
+            player.EpisodesTrained = dto.EpisodesTrained;
+            player.LastAverageLoss = dto.LastAverageLoss;
+            player.BestWinRate = dto.BestWinRate;
+            player.RecentLossHistory = dto.RecentLossHistory?.ToList() ?? new List<double>();
+
+            // Буфер критичных семплов: у старых файлов без этих полей
+            // dto.CriticalSamples пуст — буфер просто стартует пустым, как раньше.
+            var restoredSamples = (dto.CriticalSamples ?? Array.Empty<CriticalSampleDto>())
+                .Select(d => new CriticalSample(d.States, d.Target, d.Weight, d.Key)
+                {
+                    ConsecutiveGoodChecks = d.ConsecutiveGoodChecks,
+                    AttemptsSinceAdded = d.AttemptsSinceAdded
+                });
+            player.CriticalBuffer.RestoreState(
+                restoredSamples,
+                dto.CriticalLearnedSamplesCount,
+                dto.CriticalTotalAttemptsToLearn);
+
+            // Плагин: имя дескриптора из JSON → дескриптор создаёт плагин поверх этой
+            // сети и этого буфера. Настройки обучения плагин получает через SyncFrom выше.
+            if (!string.IsNullOrWhiteSpace(dto.Plugin))
+            {
+                var descriptor = PluginLoader.FindPlugin(dto.Plugin!);
+                if (descriptor != null)
+                {
+                    var plugin = descriptor.CreateTrainingPlugin(
+                        player.Network,
+                        player.UseRotatingEvaluation,
+                        player.CriticalBuffer);
+                    if (plugin != null)
+                        player.MovePlugin = plugin;
+                }
+            }
+
+            // Детерминированный клон: сид подмеси буфера (как AiPlayer.CreateFresh/Clone).
+            if (seed.HasValue)
+                player.CriticalBuffer.Reseed(unchecked(seed.Value ^ 0x5EED));
+
+            return player;
+        }
+
         // ----- DTO -----
 
         private class NetworkDto
         {
             public string? Topology { get; set; }
-            public int Version { get; set; } = 2;   // подняли версию
+            public int Version { get; set; } = 3;   // подняли версию
             public int InputSize { get; set; }
             public string Mode { get; set; } = "DiscountedWithShaping";
+            public string? Correction { get; set; } = "Full";
+
+            // Гиперпараметры обучения и ε-greedy (Clone переносит их вместе с сетью).
+            public double LearningRate { get; set; } = 0.01;
+            public double Discount { get; set; } = 0.9;
+            public double AttackWeight { get; set; } = 0.4;
+            public double DefenseWeight { get; set; } = 0.6;
+            public double Epsilon { get; set; } = 0.3;
+            public double EpsilonMin { get; set; } = 0.02;
+            public double EpsilonDecay { get; set; } = 0.995;
+            public bool UseRotatingEvaluation { get; set; }
+
+            public string? NetworkPath { get; set; }
+
+            /// <summary>Имя дескриптора плагина (PluginLoader.FindPlugin), если плагин подключён.</summary>
+            public string? Plugin { get; set; }
+
             public LayerDto[] Layers { get; set; } = Array.Empty<LayerDto>();
 
             // ----- Накопленная статистика обучения -----
@@ -201,7 +289,7 @@ namespace GomokuGame.Services
 
             return new NetworkDto
             {
-                Version = 2,
+                Version = 3,
                 InputSize = net.InputSize,
                 Layers = layers
             };

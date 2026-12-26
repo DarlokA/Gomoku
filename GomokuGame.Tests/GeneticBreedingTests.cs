@@ -6,10 +6,9 @@ namespace GomokuGame.Tests
 {
     /// <summary>
     /// Регрессия: разведённые особи генетики обязаны быть обучаемыми.
-    /// Clone/MutateFrom не переносят MovePlugin (плагин привязан к сети и
-    /// буферу конкретного игрока), поэтому новая особь получает плагин
-    /// только через GeneticTrainer.CreateTrainableOffspring. Без этого
-    /// TrainPhase следующего цикла падал с RequireTrainingPlugin.
+    /// Clone переносит MovePlugin родителя (поверх новой сети и буфера клона),
+    /// поэтому «сырой» клон обучаем сам; AttachPlugin в CreateTrainableOffspring
+    /// остаётся страховкой на случай, если плагин не перенёсся.
     /// </summary>
     [TestClass]
     public class GeneticBreedingTests
@@ -47,18 +46,25 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void Raw_Clone_Without_Plugin_Is_Not_Trainable()
+        public void Raw_Clone_Keeps_Plugin_And_Is_Trainable()
         {
-            // Документирует причину бага: «сырой» Clone не переносит плагин,
-            // и обучение напрямую через него запрещено. CreateTrainableOffspring
-            // закрывает этот разрыв — см. тесты выше.
+            // Clone переносит плагин родителя: сеть и буфер клона независимы,
+            // обучение «сырого» клона проходит без CreateTrainableOffspring.
+            ClonePluginTests.EnsureRealPluginsLoaded();
+
             var parent = TrainingPlayerFactory.CreateWithPlugin(42);
             var rawClone = parent.Clone(1001);
 
-            Assert.IsNull(rawClone.MovePlugin,
-                "Clone внезапно начал переносить плагин — пересмотрите контракт CreateTrainableOffspring");
-            Assert.ThrowsException<InvalidOperationException>(
-                () => GameSession.TrainMany(rawClone, games: 1, boardWidth: 5, boardHeight: 5, winLength: 3));
+            Assert.IsInstanceOfType(rawClone.MovePlugin, typeof(IGamePlugin),
+                "Clone должен переносить обучающий плагин родителя");
+            Assert.AreNotSame(rawClone.Network, parent.Network,
+                "Сеть клона должна быть независимой");
+            Assert.AreNotSame(rawClone.CriticalBuffer, parent.CriticalBuffer,
+                "Буфер клона должен быть независимым");
+
+            var stats = GameSession.TrainMany(rawClone, games: 1, boardWidth: 5, boardHeight: 5, winLength: 3);
+
+            Assert.AreEqual(1, stats.GamesPlayed);
         }
     }
 }
