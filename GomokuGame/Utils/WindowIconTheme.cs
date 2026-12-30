@@ -14,15 +14,27 @@ namespace GomokuGame.Utils
     /// </summary>
     public static class WindowIconTheme
     {
-        private static readonly BitmapImage LightIcon =
-            new(new Uri("/GomokuGame;component/Assets/window-icon-light.png", UriKind.Relative));
-        private static readonly BitmapImage DarkIcon =
-            new(new Uri("/GomokuGame;component/Assets/window-icon-dark.png", UriKind.Relative));
+        private static readonly ImageSource LightIcon = LoadIcon("window-icon-light.png");
+        private static readonly ImageSource DarkIcon = LoadIcon("window-icon-dark.png");
 
-        static WindowIconTheme()
+        /// <summary>
+        /// Загружает иконку из ресурсов приложения (pack URI из кода
+        /// BitmapImage не разрешается — используется GetResourceStream).
+        /// </summary>
+        private static ImageSource LoadIcon(string fileName)
         {
-            LightIcon.Freeze();
-            DarkIcon.Freeze();
+            var uri = new Uri($"pack://application:,,,/Assets/{fileName}", UriKind.Absolute);
+            var stream = Application.GetResourceStream(uri).Stream;
+            using (stream)
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+                return bitmap;
+            }
         }
 
         /// <summary>
