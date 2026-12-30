@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using GomokuGame.Utils;
 
 namespace GomokuGame
 {
@@ -7,6 +8,7 @@ namespace GomokuGame
         public SettingsWindow()
         {
             InitializeComponent();
+            WindowIconTheme.Apply(this);
         }
     }
 }

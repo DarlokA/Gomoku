@@ -20,6 +20,7 @@ namespace GomokuGame
         public MainWindow()
         {
             InitializeComponent();
+            WindowIconTheme.Apply(this);
             Loaded += OnLoaded;
         }
 

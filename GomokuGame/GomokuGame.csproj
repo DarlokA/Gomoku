@@ -55,7 +55,8 @@
   <ItemGroup>
     <Resource Include="Assets\gomoku-icon.png" />
     <Resource Include="Assets\gomoku-icon.ico" />
-    <Resource Include="Assets\window-icon.png" />
+    <Resource Include="Assets\window-icon-dark.png" />
+    <Resource Include="Assets\window-icon-light.png" />
   </ItemGroup>
 
   <!-- Явный список проектов-плагинов: для получения путей их DLL. -->

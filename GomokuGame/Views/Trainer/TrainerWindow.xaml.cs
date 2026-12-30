@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using GomokuGame.Utils;
 using GomokuGame.ViewModels;
 
 namespace GomokuGame
@@ -11,6 +12,7 @@ namespace GomokuGame
         public TrainerWindow()
         {
             InitializeComponent();
+            WindowIconTheme.Apply(this);
             Loaded += OnLoaded;
             Closing += OnClosingWindow;
         }
