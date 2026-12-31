@@ -75,5 +75,42 @@ namespace GomokuGame.Tests
             string validNetworkPath = PluginNetworkStore.NetworkPath("TestPlugin", "network_v1");
             Assert.IsTrue(validNetworkPath.EndsWith("network_v1.json"));
         }
+
+        [TestMethod]
+        public void TryFindNetworkInPlugins_FindsNetworkInPluginFolder()
+        {
+            string plugin = "TestPlugin_" + Guid.NewGuid().ToString("N");
+            string networkName = "net_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            string dir = PluginNetworkStore.PluginDirectory(plugin);
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string networkPath = Path.Combine(dir, networkName + ".json");
+                File.WriteAllText(networkPath, "{}");
+
+                string? found = GomokuGame.Trainer.PathHelper.TryFindNetworkInPlugins(networkName);
+
+                Assert.IsNotNull(found, "сеть в папке плагина должна находиться");
+                Assert.AreEqual(Path.GetFullPath(networkPath), Path.GetFullPath(found!));
+            }
+            finally
+            {
+                if (Directory.Exists(dir))
+                    Directory.Delete(dir, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void TryFindNetworkInPlugins_MissingAndReservedReturnNull()
+        {
+            // Сеть, которой нет ни в корне, ни в папках плагинов → null.
+            Assert.IsNull(GomokuGame.Trainer.PathHelper.TryFindNetworkInPlugins(
+                "no_such_network_" + Guid.NewGuid().ToString("N")));
+
+            // Служебные имена и мусорные имена не считаются сетями.
+            Assert.IsNull(GomokuGame.Trainer.PathHelper.TryFindNetworkInPlugins("settings"));
+            Assert.IsNull(GomokuGame.Trainer.PathHelper.TryFindNetworkInPlugins("training"));
+            Assert.IsNull(GomokuGame.Trainer.PathHelper.TryFindNetworkInPlugins("../net"));
+        }
     }
 }

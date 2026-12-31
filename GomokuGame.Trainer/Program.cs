@@ -208,6 +208,8 @@ namespace GomokuGame.Trainer
         /// <summary>
         /// Загружает сеть по имени; "random" или отсутствующий файл дают
         /// случайного игрока (Epsilon = 1.0), как было до рефакторинга.
+        /// Порядок поиска: корень хранилища, затем подпапки плагинов
+        /// (тренер сохраняет обученные сети в папке плагина).
         /// </summary>
         private static AiPlayer LoadOrRandom(string name, int seed)
         {
@@ -222,11 +224,20 @@ namespace GomokuGame.Trainer
             string path = GetSavePath(name);
             if (!File.Exists(path))
             {
-                Console.WriteLine($"!! File not found: {path}, using random");
-                var ai = AiPlayer.CreateFresh(seed);
-                ai.Epsilon = 1.0;
-                ai.UseRotatingEvaluation = false;
-                return ai;
+                // Сеть может лежать в подпапке плагина (save: у тренера сохраняет
+                // туда) — ищем там, прежде чем сдаваться в random.
+                string? pluginPath = TryFindNetworkInPlugins(name);
+                if (pluginPath == null)
+                {
+                    Console.WriteLine($"!! File not found: {path}, using random");
+                    var ai = AiPlayer.CreateFresh(seed);
+                    ai.Epsilon = 1.0;
+                    ai.UseRotatingEvaluation = false;
+                    return ai;
+                }
+
+                Console.WriteLine($"-- Network found in plugin folder: {pluginPath}");
+                path = pluginPath;
             }
 
             var loaded = AiPlayer.LoadOrCreate(path, seed);

@@ -13,12 +13,14 @@ namespace GomokuGame.Tests
 {
     /// <summary>
     /// Плагин H (WinnerMoves): GradeMain-сеть «окно 9×9×4 вокруг клетки → одна оценка»
-    /// с обучением по ЗАВЕРШЕНИЮ ПАРТИИ на ходах победителя. Проверяются выбор хода
+    /// с обучением по ЗАВЕРШЕНИЮ ПАРТИИ на контрастных целях. Проверяются выбор хода
     /// (обход свободных клеток, маскирование занятых, строгий argmax), накопление ходов в
-    /// ObserveMove без обучения, линейный градиент цели в LearnFromGame
+    /// ObserveMove без обучения, линейный градиент положительной цели в LearnFromGame
     /// (последний ход победителя — WinnerMoveValue, первый — NeutralValue 0.5,
-    /// остальные — пропорционально; случайные ходы пропускаются; при победе learner/ничьей
-    /// обучение не выполняется), интеграция с движком и контракт дескриптора.
+    /// остальные — пропорционально), отрицательные цели 0.0 (ходы проигравшего и
+    /// NegativeSamplesPerMove случайных свободных клеток на позицию хода победителя;
+    /// случайные ходы пропускаются; при ничьей обучение не выполняется),
+    /// интеграция с движком и контракт дескриптора.
     /// </summary>
     [TestClass]
     public class WinnerMovesPluginTests
@@ -317,34 +319,40 @@ namespace GomokuGame.Tests
         }
 
         [TestMethod]
-        public void LearnFromGame_LoserMoves_NotTrained()
+        public void LearnFromGame_LoserMoves_TrainedAsNegative()
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
             double before = Evaluate(network, field, 4, 4);
 
-            // Ходы соперника (Enemy), но выиграл learner (Own) — мы сыграли хорошо.
-            plugin.ObserveMove(MakeMove(4, 4, player: CellState.Enemy));
-            plugin.ObserveMove(MakeMove(3, 3, player: CellState.Enemy));
-            var transcript = new GameTranscript(9, 9, 5);
-            transcript.Complete(CellState.Own);
-
-            double loss = plugin.LearnFromGame(transcript);
+            // Ходы соперника (Enemy), но выиграл learner (Own): ходы проигравшего
+            // теперь обучаются как отрицательные примеры (цель 0.0).
+            for (int i = 0; i < 300; i++)
+            {
+                plugin.ObserveMove(MakeMove(4, 4, player: CellState.Enemy));
+                plugin.ObserveMove(MakeMove(3, 3, player: CellState.Enemy));
+                var transcript = new GameTranscript(9, 9, 5);
+                transcript.Complete(CellState.Own);
+                plugin.LearnFromGame(transcript);
+            }
 
             double after = Evaluate(network, field, 4, 4);
-            Assert.AreEqual(0.0, loss);
-            Assert.AreEqual(0, plugin.TotalTrainedMoves, "ходы проигравшего не обучаются");
-            Assert.AreEqual(before, after, 1e-12, "веса не должны меняться");
-            Assert.AreEqual(1, plugin.TrainingSettings.EpisodesTrained);
+            Assert.IsTrue(Math.Abs(after - WinnerMovesPlugin.NegativeValue)
+                    < Math.Abs(before - WinnerMovesPlugin.NegativeValue),
+                $"ходы проигравшего должны сдвинуться к {WinnerMovesPlugin.NegativeValue}: было {before}, стало {after}");
+            Assert.AreEqual(0, plugin.TotalTrainedMoves,
+                "TotalTrainedMoves считает только ходы победителя");
+            Assert.AreEqual(300, plugin.TrainingSettings.EpisodesTrained);
         }
 
         [TestMethod]
-        public void LearnFromGame_OwnWinnerMoves_Trained_EnemyMovesSkipped()
+        public void LearnFromGame_OwnWinnerMoves_Positive_EnemyMoves_Negative()
         {
             var plugin = CreatePlugin(out var network);
             var field = EmptyField();
 
             double bOwn = Evaluate(network, field, 4, 4);
+            double bEnemy = Evaluate(network, field, 2, 2);
 
             for (int i = 0; i < 300; i++)
             {
@@ -356,12 +364,81 @@ namespace GomokuGame.Tests
             }
 
             double aOwn = Evaluate(network, field, 4, 4);
+            double aEnemy = Evaluate(network, field, 2, 2);
 
             Assert.IsTrue(Math.Abs(aOwn - 1.0) < Math.Abs(bOwn - 1.0),
                 $"свой победный ход должен сдвинуться к 1.0: было {bOwn}, стало {aOwn}");
-            // Обучено ровно 300 ходов (по одному своему за партию), а не 600:
-            // ходы соперника при нашей победе не обучаются.
+            Assert.IsTrue(Math.Abs(aEnemy - WinnerMovesPlugin.NegativeValue)
+                    < Math.Abs(bEnemy - WinnerMovesPlugin.NegativeValue),
+                $"ход проигравшего должен сдвинуться к {WinnerMovesPlugin.NegativeValue}: было {bEnemy}, стало {aEnemy}");
+            // Считаются только ходы победителя (по одному своему за партию): 300, а не 600.
             Assert.AreEqual(300, plugin.TotalTrainedMoves);
+        }
+
+        [TestMethod]
+        public void LearnFromGame_NonWinnerCells_TrainedToNegative()
+        {
+            var plugin = CreatePlugin(out var network);
+            var field = EmptyField();
+
+            // Среднее по всем свободным клеткам, кроме клетки хода победителя (4,4):
+            // отрицательные примеры (2 случайные клетки на позицию хода) должны
+            // тянуть их вниз, к 0.0.
+            double AverageOthers()
+            {
+                double sum = 0.0;
+                int count = 0;
+                for (int y = 0; y < 9; y++)
+                    for (int x = 0; x < 9; x++)
+                    {
+                        if (x == 4 && y == 4) continue;
+                        sum += Evaluate(network, field, x, y);
+                        count++;
+                    }
+                return sum / count;
+            }
+
+            double beforeOthers = AverageOthers();
+            double beforeMove = Evaluate(network, field, 4, 4);
+
+            for (int i = 0; i < 300; i++)
+            {
+                plugin.ObserveMove(MakeMove(4, 4, player: CellState.Own));
+                var transcript = new GameTranscript(9, 9, 5);
+                transcript.Complete(CellState.Own);
+                plugin.LearnFromGame(transcript);
+            }
+
+            double afterOthers = AverageOthers();
+            double afterMove = Evaluate(network, field, 4, 4);
+
+            Assert.IsTrue(afterOthers < beforeOthers,
+                $"остальные свободные клетки должны тянуться к {WinnerMovesPlugin.NegativeValue}: было {beforeOthers}, стало {afterOthers}");
+            Assert.IsTrue(Math.Abs(afterMove - 1.0) < Math.Abs(beforeMove - 1.0),
+                $"клетка хода победителя должна сдвинуться к 1.0: было {beforeMove}, стало {afterMove}");
+        }
+
+        [TestMethod]
+        public void LearnFromGame_Draw_DoesNotTrainLoserMoves()
+        {
+            var plugin = CreatePlugin(out var network);
+            var field = EmptyField();
+            double beforeOwn = Evaluate(network, field, 4, 4);
+            double beforeEnemy = Evaluate(network, field, 2, 2);
+
+            plugin.ObserveMove(MakeMove(4, 4, player: CellState.Own));
+            plugin.ObserveMove(MakeMove(2, 2, player: CellState.Enemy));
+            var transcript = new GameTranscript(9, 9, 5);
+            transcript.Complete(CellState.Empty);   // ничья
+
+            double loss = plugin.LearnFromGame(transcript);
+
+            double afterOwn = Evaluate(network, field, 4, 4);
+            double afterEnemy = Evaluate(network, field, 2, 2);
+            Assert.AreEqual(0.0, loss);
+            Assert.AreEqual(0, plugin.TotalTrainedMoves, "при ничьей обучение не выполняется");
+            Assert.AreEqual(beforeOwn, afterOwn, 1e-12, "веса не должны меняться");
+            Assert.AreEqual(beforeEnemy, afterEnemy, 1e-12, "веса не должны меняться");
         }
 
         [TestMethod]

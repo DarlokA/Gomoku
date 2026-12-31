@@ -12,11 +12,14 @@ namespace GomokuGame.Plugins.WinnerMoves
     /// <summary>
     /// Плагин H (WinnerMoves): GradeMain-сеть «окно 9×9×4 вокруг клетки-кандидата → вес хода».
     ///
-    /// Обучение оффлайн, по завершении партии:
+    /// Обучение оффлайн, по завершении партии (контрастные цели):
     /// - <see cref="ObserveMove"/> копит все неслучайные ходы партии, ничего не обучая;
-    /// - <see cref="LearnFromGame"/> берёт ходы победителя и обучает их с линейным градиентом
-    ///   цели: первый ход победителя → <see cref="NeutralValue"/> (0.5), последний →
-    ///   <see cref="TrainingRunSettings.WinnerMoveValue"/> (по умолчанию 1.0).
+    /// - положительные примеры — ходы победителя с линейным градиентом цели: первый ход
+    ///   победителя → <see cref="NeutralValue"/> (0.5), последний →
+    ///   <see cref="TrainingRunSettings.WinnerMoveValue"/> (по умолчанию 1.0);
+    /// - отрицательные примеры → <see cref="NegativeValue"/> (0.0): ходы проигравшего и
+    ///   <see cref="NegativeSamplesPerMove"/> случайных не-выбранных свободных клеток на
+    ///   каждую позицию хода победителя.
     ///   При ничьей обучения нет; при своей победе обучаются свои ходы, при чужой — ходы
     ///   соперника (сеть всегда смотрит на поле с точки зрения ходящего).
     /// </summary>
@@ -25,12 +28,22 @@ namespace GomokuGame.Plugins.WinnerMoves
         /// <summary>Цель первого хода победителя (нейтральная оценка).</summary>
         public const double NeutralValue = 0.5;
 
+        /// <summary>Цель отрицательного примера: ход проигравшего / не-выбранная свободная клетка.</summary>
+        public const double NegativeValue = 0.0;
+
+        /// <summary>Сколько случайных свободных клеток (кроме выбранной) добавлять
+        /// отрицательными к позиции каждого хода победителя.</summary>
+        public const int NegativeSamplesPerMove = 2;
+
         /// <summary>Число ориентаций GradeMain-энкодера (гориз, верт, две диагонали).</summary>
         private const int OrientationCount = 4;
 
         private readonly NeuralNetwork _network;
         private readonly bool _useRotatingEvaluation;
         private readonly List<TranscriptMove> _pending = new();
+
+        /// <summary>Детерминированный RNG для выбора отрицательных клеток (воспроизводимость тестов).</summary>
+        private readonly Random _negativeRng = new(12345);
 
         /// <param name="network">Сеть с входом 324 (окно 9×9×4) и одним выходом.</param>
         /// <param name="useRotatingEvaluation">TTA: усреднение оценки по 4 ориентациям.</param>
@@ -107,8 +120,13 @@ namespace GomokuGame.Plugins.WinnerMoves
         }
 
         /// <summary>
-        /// Обучение по завершении партии: только ходы победителя, цель линейно растёт
-        /// от 0.5 (первый ход) до WinnerMoveValue (последний ход). При ничьей — без обучения.
+        /// Обучение по завершении партии (контрастные цели):
+        /// - ходы победителя — положительные примеры, цель линейно растёт от 0.5 (первый ход)
+        ///   до WinnerMoveValue (последний ход);
+        /// - ходы проигравшего — отрицательные примеры, цель <see cref="NegativeValue"/> (0.0);
+        /// - на каждую позицию хода победителя — ещё <see cref="NegativeSamplesPerMove"/>
+        ///   случайных не-выбранных свободных клеток с целью 0.0 (клетка самого хода исключается).
+        /// При ничьей обучения нет. TotalTrainedMoves считает только ходы победителя.
         /// </summary>
         public double LearnFromGame(GameTranscript game)
         {
@@ -118,9 +136,16 @@ namespace GomokuGame.Plugins.WinnerMoves
             var winner = game.Winner;
 
             var winnerMoves = new List<TranscriptMove>();
+            var loserMoves = new List<TranscriptMove>();
             foreach (var move in _pending)
-                if (move.Player == winner && !move.IsRandom)
+            {
+                if (move.IsRandom)
+                    continue;
+                if (move.Player == winner)
                     winnerMoves.Add(move);
+                else
+                    loserMoves.Add(move);
+            }
 
             _pending.Clear();
 
@@ -128,40 +153,103 @@ namespace GomokuGame.Plugins.WinnerMoves
             int examples = 0;
             int n = winnerMoves.Count;
 
-            if (n > 0)
+            // Ничья — не обучаем ничему (ни положительным, ни отрицательным примерам).
+            if (winner == CellState.Empty)
             {
-                double neutral = NeutralValue;
-                double final = TrainingSettings.WinnerMoveValue;
-                double lr = TrainingSettings.LearningRate;
+                double avgLoss = examples > 0 ? totalLoss / examples : 0.0;
+                TrainingSettings.LastAverageLoss = avgLoss;
+                TrainingSettings.EpisodesTrained++;
+                TrainingSettings.OnEpisodeCompleted?.Invoke();
+                return avgLoss;
+            }
 
-                for (int k = 0; k < n; k++)
+            double neutral = NeutralValue;
+            double final = TrainingSettings.WinnerMoveValue;
+            double lr = TrainingSettings.LearningRate;
+
+            // Положительные примеры: ходы победителя с линейным градиентом цели.
+            for (int k = 0; k < n; k++)
+            {
+                // n = 1: единственный ход — последний (цель = WinnerMoveValue).
+                double w = n == 1 ? 1.0 : (double)k / (n - 1);
+                double target = neutral + (final - neutral) * w;
+
+                var move = winnerMoves[k];
+                var board = GradeMainBoard.ToGameBoard(move.Field);
+
+                // GradeMain-энкодер: 4 ориентации одной позиции (семпл убран с доски,
+                // центр окна — клетка хода, «свои» = ходящий).
+                for (int orientation = 0; orientation < OrientationCount; orientation++)
                 {
-                    // n = 1: единственный ход — последний (цель = WinnerMoveValue).
-                    double w = n == 1 ? 1.0 : (double)k / (n - 1);
-                    double target = neutral + (final - neutral) * w;
+                    var state = GradeMainEncoder.Encode(
+                        board, move.Y, move.X, CellState.Own, orientation);
+                    totalLoss += _network.TrainOnExample(state, new[] { target }, lr);
+                    examples++;
+                }
 
-                    var move = winnerMoves[k];
-                    var board = GradeMainBoard.ToGameBoard(move.Field);
-
-                    // GradeMain-энкодер: 4 ориентации одной позиции (семпл убран с доски,
-                    // центр окна — клетка хода, «свои» = ходящий).
+                // Отрицательные примеры: K случайных не-выбранных свободных клеток
+                // на позиции этого хода (клетка самого хода исключается).
+                foreach (var (nx, ny) in PickNegativeCells(move))
+                {
                     for (int orientation = 0; orientation < OrientationCount; orientation++)
                     {
                         var state = GradeMainEncoder.Encode(
-                            board, move.Y, move.X, CellState.Own, orientation);
-                        totalLoss += _network.TrainOnExample(state, new[] { target }, lr);
+                            board, ny, nx, CellState.Own, orientation);
+                        totalLoss += _network.TrainOnExample(state, new[] { NegativeValue }, lr);
                         examples++;
                     }
                 }
-
-                TotalTrainedMoves += n;
             }
+
+            // Отрицательные примеры: ходы проигравшего (перспектива проигравшего, Own = он).
+            foreach (var move in loserMoves)
+            {
+                var board = GradeMainBoard.ToGameBoard(move.Field);
+                for (int orientation = 0; orientation < OrientationCount; orientation++)
+                {
+                    var state = GradeMainEncoder.Encode(
+                        board, move.Y, move.X, CellState.Own, orientation);
+                    totalLoss += _network.TrainOnExample(state, new[] { NegativeValue }, lr);
+                    examples++;
+                }
+            }
+
+            TotalTrainedMoves += n;
 
             double averageLoss = examples > 0 ? totalLoss / examples : 0.0;
             TrainingSettings.LastAverageLoss = averageLoss;
             TrainingSettings.EpisodesTrained++;
             TrainingSettings.OnEpisodeCompleted?.Invoke();
             return averageLoss;
+        }
+
+        /// <summary>
+        /// До <see cref="NegativeSamplesPerMove"/> случайных свободных клеток поля,
+        /// кроме клетки самого хода <paramref name="move"/>. Выбор детерминирован
+        /// (_negativeRng), без повторов.
+        /// </summary>
+        private IEnumerable<(int X, int Y)> PickNegativeCells(TranscriptMove move)
+        {
+            var field = move.Field;
+            var candidates = new List<(int X, int Y)>();
+            for (int y = 0; y < field.Height; y++)
+                for (int x = 0; x < field.Width; x++)
+                {
+                    if (field.CellAt(x, y) != PlayfieldCell.Empty)
+                        continue;
+                    if (x == move.X && y == move.Y)
+                        continue;
+                    candidates.Add((x, y));
+                }
+
+            // Перемешивание Фишера–Йетса на _negativeRng, берём первые K.
+            int take = Math.Min(NegativeSamplesPerMove, candidates.Count);
+            for (int i = 0; i < take; i++)
+            {
+                int j = i + _negativeRng.Next(candidates.Count - i);
+                (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+                yield return candidates[i];
+            }
         }
     }
 }

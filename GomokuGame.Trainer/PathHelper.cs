@@ -54,5 +54,35 @@ namespace GomokuGame.Trainer
             return Path.Combine(
                 PluginNetworkStore.RootDirectory, pluginName, name + ".json");
         }
+
+        /// <summary>
+        /// Найти файл сети по имени в подпапках плагинов хранилища:
+        /// %Documents%\My Games\GomokuGame\[Имя плагина]\{name}.json.
+        /// Тренер сохраняет обученные сети в папке обучающего плагина, а match/matchlog
+        /// исторически ищут их только в корне — этот поиск закрывает разрыв.
+        /// Служебные имена (settings/training) не рассматриваются как сети.
+        /// </summary>
+        /// <param name="name">Имя файла сети без расширения .json.</param>
+        /// <returns>Полный путь к найденному файлу или null, если сеть не найдена.</returns>
+        public static string? TryFindNetworkInPlugins(string name)
+        {
+            if (!PluginNetworkStore.TryValidateName(name, out _))
+                return null;
+            if (PluginNetworkStore.IsReservedFileName(name))
+                return null;
+
+            string root = PluginNetworkStore.RootDirectory;
+            if (!Directory.Exists(root))
+                return null;
+
+            foreach (string pluginDir in Directory.GetDirectories(root))
+            {
+                string candidate = Path.Combine(pluginDir, name + ".json");
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+
+            return null;
+        }
     }
 }
