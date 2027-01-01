@@ -38,7 +38,7 @@ namespace GomokuGame.Trainer
             {
                 Console.WriteLine(
                     "Использование: GomokuGame.Trainer.exe " +
-                    "<train|match|matchlog|cards> ключ:значение ...");
+                    "<train|match|matchlog|play|cards> ключ:значение ...");
                 return;
             }
 
@@ -90,6 +90,11 @@ namespace GomokuGame.Trainer
                         RunMatchLog(ParseMatchLogArguments(arguments)));
                     break;
 
+                                case "play":
+                    RunGuarded("Ошибка play", () =>
+                        PlaySession.Run(PlayArgumentsParser.ParsePlayArguments(arguments)));
+                    break;
+
                 case "cards":
                     PrintCards();
                     break;
@@ -97,7 +102,7 @@ namespace GomokuGame.Trainer
                 default:
                     Console.WriteLine(
                         $"!! Неизвестная команда: \"{command}\". " +
-                        "Ожидалась train, match, matchlog или cards.");
+                        "Ожидалась train, match, matchlog, play или cards.");
                     break;
             }
             } // конец try
@@ -211,7 +216,7 @@ namespace GomokuGame.Trainer
         /// Порядок поиска: корень хранилища, затем подпапки плагинов
         /// (тренер сохраняет обученные сети в папке плагина).
         /// </summary>
-        private static AiPlayer LoadOrRandom(string name, int seed)
+        internal static AiPlayer LoadOrRandom(string name, int seed)
         {
             if (name.Equals("random", StringComparison.OrdinalIgnoreCase))
             {
